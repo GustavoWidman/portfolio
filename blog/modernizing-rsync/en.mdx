@@ -43,12 +43,12 @@ rsync uses what's called **fixed-size chunking (fsc)**. here's the algorithm in 
 
 ### phase 1: signature generation
 
-the sender takes the "basis" file (the old version) and splits it into fixed-size blocks. typically 512 bytes or something similar. for each block, it computes:
+the receiver takes its "basis" file (the old version) and splits it into fixed-size blocks. rsync picks the block size from the file's length: about its square root, and never below 700 bytes. for each block, it computes:
 
 1. a **weak checksum**, a rolling hash (usually an adler-32 variant) that's fast to compute and can be "rolled" (updated incrementally when bytes enter/exit the window)
 2. a **strong hash**, a cryptographic hash (historically MD4, modern implementations use blake3 or xxhash) that uniquely identifies the block
 
-these signatures get sent to the receiver.
+these signatures get sent to the sender.
 
 ```rust title="signature.rs (conceptual)"
 pub struct BlockSig<S, W> {
@@ -60,9 +60,9 @@ pub struct BlockSig<S, W> {
 
 ### phase 2: delta computation
 
-the receiver has the "new" file and the signature table from the old file. now it needs to find which blocks from the old file still exist in the new file.
+the sender has the "new" file and the signature table from the old file. now it needs to find which blocks from the old file still exist in the new file.
 
-this is where the rolling hash shines. instead of comparing every possible substring (which would be O(n²)), the receiver slides a window byte-by-byte through the new file:
+this is where the rolling hash shines. instead of comparing every possible substring (which would be O(n²)), the sender slides a window byte-by-byte through the new file:
 
 1. compute the weak checksum for the current window
 2. look it up in the signature table

@@ -43,12 +43,12 @@ o rsync usa o que chamamos de **fixed-size chunking (fsc)**. aqui está o algori
 
 ### fase 1: geração de assinatura
 
-o sender pega o arquivo "base" (a versão antiga) e divide em blocos de tamanho fixo. tipicamente 512 bytes ou algo similar. para cada bloco, ele computa:
+o receiver pega o seu arquivo "base" (a versão antiga) e divide em blocos de tamanho fixo. o rsync escolhe o tamanho do bloco pelo tamanho do arquivo: perto da raiz quadrada dele, e nunca menos que 700 bytes. para cada bloco, ele computa:
 
 1. um **checksum fraco**, um rolling hash (geralmente uma variante do adler-32) que é rápido de computar e pode ser "rolado" (atualizado incrementalmente quando bytes entram/saem da janela)
 2. um **hash forte**, um hash criptográfico (historicamente MD4, implementações modernas usam blake3 ou xxhash) que identifica unicamente o bloco
 
-essas assinaturas são enviadas para o receiver.
+essas assinaturas são enviadas para o sender.
 
 ```rust title="signature.rs (conceitual)"
 pub struct BlockSig<S, W> {
@@ -60,9 +60,9 @@ pub struct BlockSig<S, W> {
 
 ### fase 2: computação de delta
 
-o receiver tem o arquivo "novo" e a tabela de assinaturas do arquivo antigo. agora precisa encontrar quais blocos do arquivo antigo ainda existem no arquivo novo.
+o sender tem o arquivo "novo" e a tabela de assinaturas do arquivo antigo. agora precisa encontrar quais blocos do arquivo antigo ainda existem no arquivo novo.
 
-é aqui que o rolling hash brilha. ao invés de comparar cada substring possível (que seria O(n²)), o receiver desliza uma janela byte-a-byte através do arquivo novo:
+é aqui que o rolling hash brilha. ao invés de comparar cada substring possível (que seria O(n²)), o sender desliza uma janela byte-a-byte através do arquivo novo:
 
 1. computa o checksum fraco para a janela atual
 2. procura na tabela de assinaturas
