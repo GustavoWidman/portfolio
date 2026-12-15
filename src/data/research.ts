@@ -90,7 +90,7 @@ export const PAPERS: Paper[] = [
       "rsync, redesigned for multi-gigabit links",
       "rsync, redesenhado para links multigigabit",
     ),
-    status: "review",
+    status: "progress",
     statusNote: both("no public code yet", "ainda sem código público"),
     summary: both(
       "rsync's 1996 algorithm is CPU-bound on multi-gigabit links. FerriSync redesigns delta computation around content-defined chunking, cache-aware lookup and multiple cores.",
