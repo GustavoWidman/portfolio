@@ -28,6 +28,7 @@ bun run check:search  # what the search of the posts finds, in both languages (r
 bun run check:replays # replay model assertions, plus every built replay figure against its data (after build)
 bun run check:routes --server upstreamer  # the same matrix through upstreamer ($UPSTREAMER or upstreamer on PATH)
 bun run og:preview    # render every Open Graph card into dist-og/ (template review, no build)
+bun scripts/river-banner.ts <dir>   # the opening as an animated SVG, light and dark, for the readme of the GitHub profile
 bun scripts/replay-from-gungnir.ts <trial dir> --out blog/<slug>/replays/<name>.json --meta … --quote …
                       # session replay of one released gungnir trial (see "Session Replays")
 caddy run --config dist/caddy/Caddyfile.local   # preview: main host :4801, blog host :4802 (from the project root)
@@ -49,7 +50,7 @@ No test framework is configured; checks are standalone scripts in `scripts/`. Wh
 dist/
   _astro/                 the client module and its chunks, the subset fonts, optimized images,
                           replay data (`<name>.<hash>.json`) (immutable)
-  static/                 files from public/ (favicon, résumé PDFs, robots.txt)
+  static/                 files from public/ (favicons, résumé PDFs, robots.txt)
   site/manifest.json      epochs (name, start), hosts, languages, machine file names, og images
   site/<epoch>/og/        Open Graph images released in that epoch (served at /og/<file>)
   site/<epoch>/<host>/<lang>/
@@ -359,9 +360,12 @@ Caption of the figure, any number of lines.
 ## Page Metadata
 
 - `src/lib/seo.ts` builds a `PageMeta` per page (title, description, canonical, Open Graph image, markdown alternate, JSON-LD); `src/components/Head.astro` renders it with the RSS alternate, Open Graph and Twitter tags.
-- Canonical URLs always use `https://guswid.com` with the blog under `/blog`, on both hosts. 404 pages are `noindex` without a canonical URL.
-- JSON-LD: home has `Person` and `WebSite`; the blog index has `Blog` (listing the released posts) and `BreadcrumbList`; posts have `BlogPosting` and `BreadcrumbList`. `serializeJsonLd()` escapes `<`.
-- The Open Graph card design lives entirely in `src/og/template.ts` (size, fonts from `@fontsource`, colors, layout); `src/og/images.ts` decides which cards exist and their text.
+- What describes a page (title, canonical, Open Graph, Twitter) comes before the inlined styles in the head: Slack reads only the first 32 KB of a page for its preview. `check:meta` asserts it.
+- Canonical URLs always use `https://guswid.com` with the blog under `/blog`, on both hosts. The plain URL is that of the English page, `?lang=pt` that of the Portuguese one (`canonical.*(…, lang)` in `src/lib/urls.ts`), and each names the other with `hreflang`; a post released in one language names none. `og:url`, JSON-LD, the feeds and the sitemap use the same URLs. 404 pages are `noindex` without a canonical URL.
+- JSON-LD: home has `Person`, `WebSite` and `ProfilePage`; the blog index has `Blog` (listing the released posts) and `BreadcrumbList`; posts have `BlogPosting` and `BreadcrumbList`. `serializeJsonLd()` escapes `<`.
+- Open Graph cards (`src/og/`): `images.ts` decides which cards exist and what they say, `template.ts` how the text is laid out (satori) and which course the river takes, `river.ts` draws the water as SVG with the solver, the characters and the salmon of `src/scripts/river/`. The lines of the text are stones the water parts round. The card of a post has the headings of its sections drifting in the river, that of the blog the titles of the posts released at the build reference time. The name of a card seeds its course, so it looks the same in every build. `bun run og:preview` draws all of them in seconds.
+- Chats and social networks keep a picture for as long as its address stays the same: raise `OG_VERSION` in `src/lib/urls.ts` when the look of the cards changes.
+- `llms.txt` and `llms-full.txt` (`src/lib/machine/llms.ts`) tell the home page from `src/data/`, then the posts.
 - `bun run check:meta` validates all of the above on the built `dist/`, including that each epoch has exactly the Open Graph images of its released pages.
 
 ## Scheduled Blog Posts
