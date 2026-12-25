@@ -29,6 +29,7 @@ bun run check:replays # replay model assertions, plus every built replay figure 
 bun run check:routes --server upstreamer  # the same matrix through upstreamer ($UPSTREAMER or upstreamer on PATH)
 bun run og:preview    # render every Open Graph card into dist-og/ (template review, no build)
 bun scripts/river-banner.ts <dir>   # the opening as an animated SVG, light and dark, for the readme of the GitHub profile
+bun scripts/encode-images.ts --out <dir> blog/*/imgs  # every file of the post images, for a build with PORTFOLIO_IMAGES=<dir>
 bun scripts/replay-from-gungnir.ts <trial dir> --out blog/<slug>/replays/<name>.json --meta … --quote …
                       # session replay of one released gungnir trial (see "Session Replays")
 caddy run --config dist/caddy/Caddyfile.local   # preview: main host :4801, blog host :4802 (from the project root)
@@ -38,7 +39,7 @@ bun run format        # oxfmt
 nix build -L .        # production build via the Nix flake
 ```
 
-`PORTFOLIO_BUILD_TIME` (unix seconds) sets the build reference time; without it the build uses the latest committer time of `jj log -r @-` (every parent of a merge, then `git log -1`). The wall clock is never used. `PORTFOLIO_EXTRA_POSTS_DIR` adds a directory of extra posts (`<slug>/<lang>.mdx`, no local images; replay files resolve against the post's own directory) for tests. `PORTFOLIO_SERVE_ROOT` (an absolute directory) is where the build will be served from, written into the upstreamer fragments; without it they name the absolute path of `dist/`.
+`PORTFOLIO_BUILD_TIME` (unix seconds) sets the build reference time; without it the build uses the latest committer time of `jj log -r @-` (every parent of a merge, then `git log -1`). The wall clock is never used. `PORTFOLIO_EXTRA_POSTS_DIR` adds a directory of extra posts (`<slug>/<lang>.mdx`, no local images; replay files resolve against the post's own directory) for tests. `PORTFOLIO_SERVE_ROOT` (an absolute directory) is where the build will be served from, written into the upstreamer fragments; without it they name the absolute path of `dist/`. `PORTFOLIO_IMAGES` names a directory written by `scripts/encode-images.ts`: the build takes every post image from it, encodes none, and fails when one is missing.
 
 ### Testing
 
@@ -115,6 +116,8 @@ After completing a feature:
 1. Bump version in `package.json` (the flake and the footer of every page read it from there)
 2. Commit the changes: `jj commit -m "[COMMIT_MESSAGE]"`
 
+`master` only changes through a pull request (see "Checks and Releases").
+
 ### Viewing History
 
 ```bash
@@ -137,7 +140,7 @@ jj history -n 10           # Show last 10 commits
 
 1. Update `AGENTS.md` to reflect the change
 2. Commit AGENTS.md changes separately with: `jj commit -m "docs(agents): [description]"`
-3. Do not bump version for AGENTS.md-only changes
+3. Do not bump version for AGENTS.md-only changes; their pull request is labeled `no-release`
 4. Examples of changes requiring AGENTS.md updates:
    - New directories or file structure changes
    - New commands or scripts
@@ -150,6 +153,15 @@ jj history -n 10           # Show last 10 commits
 - **NEVER** move or set bookmarks
 - **NEVER** push to remote
 - These actions are the sole responsibility of the user
+
+## Checks and Releases
+
+- **`master`** is protected by a ruleset: a pull request, linear history and passing checks. Pull requests are merged by rebase and their branches deleted.
+- A pull request raises the SemVer version in `package.json`, or carries the `no-release` label and leaves it alone (`version-check.yml`).
+- **`check.yml`** runs side by side what a pull request must pass: `commits` (conventional commits), `source` (types, lint, format), `nix <system>` (the package and the checks evaluated from it, on each system) and `routes caddy` and `routes upstreamer` (`check:routes` through each server; upstreamer on aarch64-linux, as in production). A new check goes in the flake, and in the `builds` of one of these jobs. A new job is added to the required checks of the ruleset.
+- **`release.yml`** runs when `master` gets a version with no release. It reuses the pull request's check of the same tree (an artifact named after the tree), builds the site for each system, publishes it to `cache.r3dlust.com` as the pin `portfolio-<system>`, then tags `v<version>` and writes the release. The cache accepts only this workflow on `master`; the rule is in `hosts/oracle-1/niks3` of the nix configuration.
+- A host gets the published site from the cache when it builds the released commit with this flake's own `nixpkgs`: no `follows`.
+- `.github/actions/nix` restores the flake's `node-modules` and `images` from the cache of GitHub Actions and `.github/actions/nix/save` stores them when either changed. `cache.r3dlust.com` is small and slow, so it only holds finished sites.
 
 ## Code Style Guidelines
 
@@ -279,10 +291,11 @@ import type { Language } from "./config";
 
 ```
 /
+├── .github/                 # workflows, their scripts, and the action that installs nix
 ├── astro.config.ts          # static build, asset naming, integrations
 ├── blog/<slug>/             # posts: en.mdx, pt.mdx, imgs/, replays/ (never modified by tooling)
 ├── public/                  # copied to dist/static/
-├── scripts/                 # standalone checks (+ fixtures/), og-preview.ts, replay-from-gungnir.ts, compile-resumes.sh
+├── scripts/                 # standalone checks (+ fixtures/), og-preview.ts, encode-images.ts, replay-from-gungnir.ts, compile-resumes.sh
 ├── src/
 │   ├── content.config.ts    # `blog` collection (custom loader + zod schema)
 │   ├── content/             # loader.ts, schema.ts, source.ts (file reading, frontmatter)
@@ -296,7 +309,8 @@ import type { Language } from "./config";
 │   │   ├── config.ts        # site constants (SITE_URL, SITE_TIMEZONE, languages, hosts)
 │   │   ├── publication-date.ts, epochs.ts, posts.ts, release.ts, routes.ts, urls.ts, seo.ts
 │   │   ├── markdown/        # render.ts (unified + GFM), code.ts (Shiki), tables.ts, breaks.ts (breaks in listings), hold.ts (breaks in
-│   │   │                    # running text), images.ts, replays.ts
+│   │   │                    # running text), images.ts, image-files.ts and
+│   │   │                    # image-service.ts (their encoding), replays.ts
 │   │   ├── machine/         # llms, feeds (sitemap, RSS), curl.ts (curl card) and curl-water.ts (its river), search.json, files.ts (endpoint wiring)
 │   │   ├── agents.ts        # AI User-Agent list and markdown negotiation rules
 │   │   └── serving.ts       # web-server rule data shared by the Caddy and upstreamer generators
@@ -310,7 +324,7 @@ import type { Language } from "./config";
 │   └── styles/              # global.css, river.css, sea.css, home.css, art/, blog-home.css, blog.css, post-list.css,
 │                            # search.css, look.css, quirks.css
 ├── typst/                   # résumé sources
-└── nix/bun.nix              # patched Bun for Nix builds
+└── nix/                     # bun.nix (patched Bun), npm.nix, node-modules.nix, post-images.nix
 ```
 
 ## Curl Card
@@ -333,7 +347,7 @@ import type { Language } from "./config";
 - Heading ids come from github-slugger over the heading text (inline code included), deduplicated per document; `scripts/check-heading-ids.ts` guards all of them.
 - h2 and h3 are numbered in document order. The number is an empty `<a class="heading-number" href="#id" data-number="2.1" aria-label="2.1">` before the heading text, drawn by CSS, so the heading's text stays the post's own. h4 to h6 wrap their text in `a.heading-anchor`.
 - Images carry `width`, `height` and an inline `aspect-ratio`, so their box is reserved even when the file fails to load.
-- Local images (`./imgs/<file>`) are resolved through `virtual:post-images` (only referenced files are imported) and optimized to AVIF/WebP `srcset`s; SVG files are served as-is via `<img>`. A GIF stays the `<img>` inside a `<picture>` whose `<source type="image/webp">` is its lossless animated WebP (same frames, delays and loop; made with sharp by `postImagesPlugin` and cached under Vite's cache directory), unless the WebP would not be smaller.
+- Local images (`./imgs/<file>`) are resolved through `virtual:post-images` (only referenced files are imported) and optimized to AVIF/WebP `srcset`s (`image-files.ts` says which files are made and encodes them, `image-service.ts` is the Astro image service that asks for them); SVG files are served as-is via `<img>`. A GIF stays the `<img>` inside a `<picture>` whose `<source type="image/webp">` is its lossless animated WebP (same frames, delays and loop; made by `postImagesPlugin` and cached under Vite's cache directory), unless the WebP would not be smaller.
 - Every post image is `loading="lazy"`: a post opens with its title, excerpt and text, so the first image is below the first viewport and no image is the largest paint.
 - An image on a line of its own becomes `<figure>` with its title, else alt text, as caption. One with more in it than the column shows is a link to its largest version (`data-look`; `data-small` when a wide window shows all of it), which the viewer (`src/scripts/look.ts`) opens over the page at a size it can be read at, held at the point that was pressed. Images that are dark themselves (`data-dark`, measured in the build) are not dimmed by the dark theme.
 - A fenced block with the language `replay` is a session replay, not a listing (see "Session Replays").
@@ -387,8 +401,9 @@ Caption of the figure, any number of lines.
 ## Build Notes
 
 - Nix builds use the patched Bun runtime from `nix/bun.nix` (1.4.4 or newer). The flake exports `packages.<system>.bun` and `overlays.default` for consumers, for `aarch64-darwin`, `aarch64-linux` and `x86_64-linux`.
-- `packages.default` is the static `dist/` (no executables): bun2nix installs the dependencies, `bun --bun run build` runs with `PORTFOLIO_BUILD_TIME = self.lastModified` and `PORTFOLIO_SERVE_ROOT=$out`, then `check:headings`, `check:meta`, `check:dates`, `check:replays` and `check:search` run before install. On Linux the build sets `LD_LIBRARY_PATH` to libstdc++/libgcc_s for the prebuilt sharp and resvg modules. `checks.<system>.caddy-config` validates the generated Caddy snippet with `caddy validate`. `checks.<system>.module-eval` evaluates a NixOS host with each `proxy` (upstreamer's options from a stub) and checks the virtual hosts, the assertions, and that every included fragment exists in the package.
-- The flake source is filtered to `package.json`, `bun.lock`, `astro.config.ts`, `tsconfig.json`, `src/`, `blog/`, `public/` and `scripts/`; files needed by the build must be in one of them (and tracked, for `nix build .`).
+- `packages.node-modules` is `bun.lock` installed (`nix/node-modules.nix`, through bun2nix), without the binaries of other platforms (`nix/npm.nix`). `packages.images` is every file of the post images (`nix/post-images.nix`), one derivation per post that depends on its images, sharp, `scripts/encode-images.ts` and `src/lib/markdown/image-files.ts`, which therefore import nothing else. A new version of the site rebuilds neither.
+- `packages.default` is the static `dist/` (no executables): `bun --bun run build` runs over those two with `PORTFOLIO_BUILD_TIME = self.lastModified` and `PORTFOLIO_SERVE_ROOT=$out`, then `check:headings`, `check:meta`, `check:dates`, `check:replays` and `check:search` run before install. On Linux the build sets `LD_LIBRARY_PATH` to libstdc++/libgcc_s for the prebuilt sharp and resvg modules. `checks.<system>.source` runs the types, lint and format checks. `checks.<system>.scheduled-posts` is the site with the fixture posts, for `check:routes`. `checks.<system>.caddy-config` validates the generated Caddy snippet with `caddy validate`. `checks.<system>.module-eval` evaluates a NixOS host with each `proxy` (upstreamer's options from a stub) and checks the virtual hosts, the assertions, and that every included fragment exists in the package.
+- The source of the site is filtered to `package.json`, `astro.config.ts`, `tsconfig.json`, `src/`, `blog/`, `public/` and `scripts/`; files needed by the build must be in one of them (and tracked, for `nix build .`).
 - `astro build` runs under Node or Bun (`bun --bun x astro build`) with the same output, except that Node's ICU puts thin spaces around the en dash of a date range where Bun puts plain spaces, and the gzip sidecars differ byte for byte (different zlib builds). Sharp is needed at build time only. Font subsetting uses `harfbuzzjs` and `wawoff2` (WebAssembly, no native code); precompression uses `node:zlib` (Brotli and zstd are built into Node and Bun).
 - `bun.lock` must stay at `lockfileVersion: 1`: `bun2nix` (postinstall) does not read version 2. Do not delete the lockfile; `bun install` keeps the existing version.
 - Dependency updates must refresh both `bun.lock` and `.bun.nix` (`bun install` runs `bun2nix -o .bun.nix`).
