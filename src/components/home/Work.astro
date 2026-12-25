@@ -24,7 +24,7 @@ const art = (id: string): typeof Panel | undefined =>
     <h2 class="sec__title" id="work-h">{work.title}</h2>
   </div>
   <div class="track">
-    <canvas class="shore shore--in" data-shore="in" aria-hidden="true"></canvas>
+    <canvas class="shore shore--in" data-shore="in" data-blank aria-hidden="true"></canvas>
     {/* One for each project, one before the first and one after the last. */}
     {Array.from({ length: PROJECTS.length + 2 }, () => <span class="stop" data-stop aria-hidden="true" />)}
     <div class="stage" data-stage>
@@ -38,8 +38,8 @@ const art = (id: string): typeof Panel | undefined =>
           );
         })
       }
-      <canvas class="shore" data-shore="rise" aria-hidden="true"></canvas>
-      <nav class="names" data-stage-index aria-label={work.index}>
+      <canvas class="shore" data-shore="rise" data-blank aria-hidden="true"></canvas>
+      <nav class="names" aria-label={work.index}>
         <ul>
           {PROJECTS.map((project) => (
             <li>
@@ -47,9 +47,10 @@ const art = (id: string): typeof Panel | undefined =>
             </li>
           ))}
         </ul>
+        <span class="names__mark" data-names-mark aria-hidden="true"></span>
       </nav>
     </div>
-    <canvas class="shore shore--out" data-shore="out" aria-hidden="true"></canvas>
+    <canvas class="shore shore--out" data-shore="out" data-blank aria-hidden="true"></canvas>
   </div>
 </section>
 <script>

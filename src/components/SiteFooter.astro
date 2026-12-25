@@ -1,9 +1,8 @@
 ---
-import { PROFILE } from "../data/profile";
 import { AUTHOR } from "../lib/config";
 import type { HostKind, Language } from "../lib/config";
-import { feedHref, portfolioFileHref } from "../lib/urls";
 import { t } from "../i18n";
+import ResumeMenu from "./ResumeMenu.astro";
 
 interface Props {
   lang: Language;
@@ -21,21 +20,17 @@ const c = dict.home.contact;
     <h2 class="foot__title" data-calm>{c.title}</h2>
     <p class="foot__mail">
       <a href={`mailto:${AUTHOR.email}`} data-copy-mail data-calm>{AUTHOR.email}</a>
-      <button type="button" class="foot__copy" data-copy-mail-button data-calm hidden aria-live="polite" data-copied={c.copied}>
-        {c.copy}
-      </button>
+      <button type="button" class="foot__copy" data-copy-mail-button data-calm hidden aria-live="polite" data-copied={dict.contacts.copied}>{c.copy}</button>
     </p>
     <ul class="foot__links" data-calm>
       <li><a class="ul" href={AUTHOR.github}>github</a></li>
       <li><a class="ul" href={AUTHOR.linkedin}>linkedin</a></li>
-      <li><a class="ul" href={portfolioFileHref(host, PROFILE.contact.resume[lang])}>{c.resume}</a></li>
+      <li><ResumeMenu lang={lang} host={host} up /></li>
     </ul>
     <ul class="foot__small" data-calm>
-      <li><a class="ul" href={feedHref(host)}>{dict.footer.feed}</a></li>
-      <li><a class="ul" href="/llms.txt">{dict.footer.llms}</a></li>
       <li><a class="ul" href={AUTHOR.source}>{dict.footer.source}</a></li>
       <li>
-        <button class="ul" type="button" data-still hidden data-flow={dict.home.flow}>{dict.home.still}</button>
+        <button class="ul" type="button" data-still hidden data-stop={dict.home.still} data-flow={dict.home.flow}>{dict.home.still}</button>
       </li>
     </ul>
   </div>

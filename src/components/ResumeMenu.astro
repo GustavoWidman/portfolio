@@ -1,0 +1,38 @@
+---
+import { PROFILE } from "../data/profile";
+import { t } from "../i18n";
+import { htmlLang, LANGUAGES } from "../lib/config";
+import { portfolioFileHref } from "../lib/urls";
+import type { HostKind, Language } from "../lib/config";
+
+/** The résumé, in the language the visitor picks. The one of the page comes first. */
+interface Props {
+  lang: Language;
+  host: HostKind;
+  /** Opens above its button, where there is no room under it. */
+  up?: boolean;
+}
+
+const { lang, host, up = false } = Astro.props;
+const { resume, resumeIn } = t(lang).contacts;
+const languages = [lang, ...LANGUAGES.filter((other) => other !== lang)];
+---
+
+<details class:list={["menu", up && "menu--up"]} data-menu>
+  <summary><span class="ul">{resume}</span></summary>
+  <ul>
+    {
+      languages.map((code) => (
+        <li>
+          <a
+            href={portfolioFileHref(host, PROFILE.contact.resume[code])}
+            hreflang={htmlLang(code)}
+            download={`${PROFILE.shownName.replace(" ", "-")}-${code}.pdf`}
+          >
+            {resumeIn[code]} <span>pdf</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</details>

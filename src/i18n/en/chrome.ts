@@ -5,7 +5,7 @@ export const chrome = {
   site: {
     title: "gustavo widman",
     description:
-      "software engineer @ azion. i run my own servers with a proxy, a deployment system and monitoring i built, and one of them boots my own kernel.",
+      "systems engineer obsessed with rebuilding the wheel. software engineer @ azion, an edge computing platform.",
     skipToContent: "skip to content",
   },
   nav: {
@@ -16,13 +16,19 @@ export const chrome = {
     work: "work",
     research: "research",
     writing: "writing",
+    blog: "blog",
     contact: "contact",
     language: "language",
     theme: "dark mode",
   },
   footer: {
     source: "source",
-    feed: "rss",
-    llms: "llms.txt",
+  },
+  contacts: {
+    label: "contact",
+    email: "email",
+    copied: "copied",
+    resume: "résumé",
+    resumeIn: { en: "in english", pt: "in portuguese" },
   },
 } as const;

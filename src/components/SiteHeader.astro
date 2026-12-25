@@ -13,20 +13,25 @@ interface Props {
 const { lang, host, page } = Astro.props;
 const dict = t(lang);
 const home = homeHref(host);
-/** On the home page the links scroll; elsewhere they lead back to it, and writing to the blog. */
+/** On the home page the links scroll; elsewhere they lead back to it. */
 const section = (id: string): string => (page === "home" ? `#${id}` : `${home}#${id}`);
 const links = [
   { id: "about", href: section("about"), label: dict.nav.about },
   { id: "work", href: section("work"), label: dict.nav.work },
   { id: "research", href: section("research"), label: dict.nav.research, wide: true },
-  { id: "writing", href: page === "home" ? "#writing" : blogIndexHref(host), label: dict.nav.writing },
+  { id: "writing", href: section("writing"), label: dict.nav.writing, wide: true },
   { id: "contact", href: "#contact", label: dict.nav.contact },
+  {
+    id: "blog",
+    href: blogIndexHref(host),
+    label: dict.nav.blog,
+    current: page === "blog" ? "page" : page === "post" ? "true" : undefined,
+  } as const,
 ];
-const writing = page === "blog" ? "page" : page === "post" ? "true" : undefined;
 const other = LANGUAGES.find((code) => code !== lang)!;
 ---
 
-<header class="bar" data-bar>
+<header class="bar" data-bar data-rest={page === "home" || page === "blog" ? "" : undefined}>
   <div class="frame bar__in">
     <a class="bar__name" href={page === "home" ? "#top" : home} aria-label={dict.nav.brand}>{dict.site.title}</a>
     <nav class="bar__nav" aria-label={dict.nav.label}>
@@ -34,7 +39,7 @@ const other = LANGUAGES.find((code) => code !== lang)!;
         {
           links.map((link) => (
             <li class:list={[link.wide && "bar__wide"]}>
-              <a href={link.href} data-section={link.id} aria-current={link.id === "writing" ? writing : undefined}>
+              <a href={link.href} data-section={link.id} aria-current={link.current}>
                 {link.label}
               </a>
             </li>
@@ -44,6 +49,12 @@ const other = LANGUAGES.find((code) => code !== lang)!;
       <span class="bar__mark" data-bar-mark aria-hidden="true"></span>
     </nav>
     <div class="bar__tools">
+      <button class="bar__search" type="button" data-search-open aria-label={dict.search.label}>
+        <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false">
+          <circle cx="8.6" cy="8.6" r="5.4"></circle>
+          <path d="M12.7 12.7 17 17"></path>
+        </svg>
+      </button>
       <a
         class="bar__lang"
         href={`?lang=${other}`}

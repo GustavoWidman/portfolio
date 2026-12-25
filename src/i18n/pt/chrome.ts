@@ -7,7 +7,7 @@ export const chrome: Widen<typeof en> = {
   site: {
     title: "gustavo widman",
     description:
-      "engenheiro de software @ azion. meus servidores rodam com um proxy, um sistema de deploy e um monitoramento que eu fiz, e um deles inicia no meu próprio kernel.",
+      "engenheiro de sistemas obcecado por reinventar a roda. engenheiro de software @ azion, uma plataforma de edge computing.",
     skipToContent: "pular para o conteúdo",
   },
   nav: {
@@ -18,13 +18,19 @@ export const chrome: Widen<typeof en> = {
     work: "projetos",
     research: "pesquisa",
     writing: "textos",
+    blog: "blog",
     contact: "contato",
     language: "idioma",
     theme: "modo escuro",
   },
   footer: {
     source: "código",
-    feed: "rss",
-    llms: "llms.txt",
+  },
+  contacts: {
+    label: "contato",
+    email: "email",
+    copied: "copiado",
+    resume: "currículo",
+    resumeIn: { en: "em inglês", pt: "em português" },
   },
 };

@@ -2,17 +2,17 @@
 export const home = {
   home: {
     hero: {
-      lead: "i run my own servers with a proxy, a deployment system and monitoring i built. one of them boots my own kernel.",
-      role: "software engineer @ azion, an edge computing platform. são paulo.",
+      lead: "systems engineer obsessed with rebuilding the\u00a0wheel. because\u00a0why\u00a0not?",
+      role: "software engineer @ azion, an edge computing platform.",
     },
     about: {
       title: "about",
-      lead: "i hate magic.",
-      // `[words](slug)` links to a post when it is released.
+      lead: "i hate magic, and i love rust.",
+      // Rich text (`components/home/Rich.astro`).
       body: [
-        "college asked for [udp from scratch](udp-impl). i asked if i could use rust, and it spiraled: then came [tcp](tcp-impl), then [http](http-impl), then [a reverse proxy](upstreamer), and that one served you this page.",
-        "another assignment was [a small bootloader in c](based-kernel). i hate writing c, so i asked again. some time later i wrote a kernel that boots nixos.",
-        "i've been writing software for a living since 2021. i write about what i build, always in lowercase, and i keep the numbers that make me look bad. most of it is named after myths: coeus turns the sky, phoebe is his wife, and the norns carve fate into the roots of a tree.",
+        "college asked for [udp from scratch](udp-impl). i asked if i could use rust, and it spiraled: then came [tcp](tcp-impl), then [http](http-impl), then [a full reverse proxy](upstreamer), which today is the one that served you this page.",
+        "another assignment was [a small bootloader in c](based-kernel). i hate writing c, so i asked again, got to do it in rust. some time later i decided to write an entire kernel that boots nixos and runs linux binaries faster than linux itself. it runs the reverse proxy that served you this page, without a single line from linux itself.",
+        "i've been writing software for a living since 2021, and as a passion for a bit longer than that. sometimes i like to write about what i build. i try to keep the numbers that make me look bad, forgive me if i don't.",
       ],
     },
     career: {
@@ -36,8 +36,6 @@ export const home = {
     contact: {
       title: "write to me",
       copy: "copy",
-      copied: "copied",
-      resume: "résumé",
     },
     still: "still the water",
     flow: "let it flow",

@@ -24,11 +24,44 @@
   font-size: clamp(20px, 1.95vw, 32px);
   line-height: 1.38;
   letter-spacing: -0.015em;
+  text-wrap: balance;
 }
 
 .hero__role {
   margin-top: 16px;
   color: var(--fg-2);
+}
+
+.hero__links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 clamp(20px, 2.2vw, 32px);
+  margin-top: 22px;
+  padding: 0;
+  list-style: none;
+}
+
+.hero__links > li > a,
+.hero__links .menu .ul {
+  display: inline-block;
+  line-height: 24px;
+}
+
+.hero__links > li > a,
+.hero__links summary {
+  margin-block: 10px;
+}
+
+.hero__links [data-done] {
+  color: var(--salmon);
+}
+
+@media (max-width: 360px) {
+  .hero__links .menu ul {
+    right: -16px;
+    left: auto;
+  }
 }
 
 .hero .reach {
@@ -229,10 +262,35 @@
   line-height: 24px;
 }
 
+.panel__note {
+  margin-left: 0.5em;
+  color: var(--fg-2);
+  font-size: var(--fs-meta);
+}
+
 .panel__art {
   position: relative;
   min-width: 0;
   min-height: 0;
+}
+
+/* The drawn stills of the pieces stand for them on a page without a script, where a piece cannot
+   start (`data-kept`) and on paper. Painting one takes a phone long enough to be felt in the
+   middle of a swipe, so where a piece is about to start it is left out. */
+@media screen {
+  .js [data-art]:not([data-kept]) .drawn {
+    visibility: hidden;
+  }
+
+  .js:not(.live) .drawn {
+    animation: drawn-anyway 0s 3s forwards !important;
+  }
+}
+
+@keyframes drawn-anyway {
+  to {
+    visibility: visible;
+  }
 }
 
 /* On stage: one project at a time, the page scrolls behind the glass. */
@@ -292,13 +350,6 @@
   right: 0;
   max-width: calc(var(--maxw) + 2 * var(--gx));
   margin-inline: auto;
-  overflow-x: auto;
-  scrollbar-width: none;
-  overscroll-behavior-x: contain;
-}
-
-.names::-webkit-scrollbar {
-  display: none;
 }
 
 .names ul {
@@ -322,7 +373,18 @@
 
 .names a[aria-current] {
   color: var(--fg);
-  font-weight: 600;
+}
+
+.names__mark {
+  position: absolute;
+  bottom: 9px;
+  left: 0;
+  width: 1px;
+  height: 2px;
+  background: var(--salmon);
+  transform: translateX(var(--x, 0)) scaleX(var(--w, 0));
+  transform-origin: 0 50%;
+  transition: transform var(--dur-3) var(--ease-out);
 }
 
 @media (hover: hover) {
@@ -340,7 +402,7 @@
   pointer-events: none;
 }
 
-html[data-walk] {
+html[data-walk]:not([data-travel]) {
   scroll-snap-type: y mandatory;
 }
 
@@ -383,9 +445,15 @@ html[data-walk] {
   .names {
     display: none;
   }
+
+  .paper,
+  .stop-card,
+  .pr {
+    break-inside: avoid;
+  }
 }
 
-html[data-walk] .stop {
+html[data-walk]:not([data-travel]) .stop {
   scroll-snap-align: start;
   scroll-snap-stop: always;
 }
@@ -403,7 +471,7 @@ html[data-walk] .stop {
   margin-bottom: 16px;
 }
 
-.writing .plist > :first-child .pr-title > * {
+.writing .plist > :first-child .pr-title {
   max-width: 16em;
   font-size: var(--fs-newest);
   letter-spacing: -0.04em;
@@ -453,6 +521,19 @@ html[data-walk] .stop {
     margin-top: 6px;
     font-size: 21px;
     line-height: 1.3;
+  }
+
+  /* All of them in sight, in one row from one edge of the text to the other. */
+  .names ul {
+    justify-content: space-between;
+    gap: 0;
+    width: auto;
+    padding: 0 calc(var(--gx) - 5px);
+  }
+
+  .names a {
+    padding-inline: 5px;
+    font-size: clamp(10.5px, 3.15vw, 15px);
   }
 
   .panel__art {

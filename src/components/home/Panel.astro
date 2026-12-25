@@ -3,6 +3,7 @@ import { text, pick } from "../../data/types";
 import type { Project } from "../../data/projects";
 import type { Language } from "../../lib/config";
 import { t } from "../../i18n";
+import Rich from "./Rich.astro";
 
 interface Props {
   project: Project;
@@ -20,8 +21,8 @@ const work = t(lang).home.work;
     <div class="panel__text">
       <h3 class="panel__name" id={`${project.id}-name`}>{project.id}</h3>
       <div class="panel__body">
-      <p class="panel__line">{pick(project.line, lang)}</p>
-      <p class="panel__more">{pick(project.more, lang)}</p>
+      <Rich class="panel__line" text={pick(project.line, lang)} />
+      <Rich class="panel__more" text={pick(project.more, lang)} />
       <ul class="panel__links">
         {
           project.links.map((link) => (
@@ -38,6 +39,7 @@ const work = t(lang).home.work;
               <a class="ul" href={post}>
                 {work.writeup}
               </a>
+              {project.postNote && <span class="panel__note">{pick(project.postNote, lang)}</span>}
             </li>
           )
         }

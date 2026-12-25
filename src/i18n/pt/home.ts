@@ -4,16 +4,16 @@ import type { Widen } from "../types";
 export const home: Widen<typeof en> = {
   home: {
     hero: {
-      lead: "meus servidores rodam com um proxy, um sistema de deploy e um monitoramento que eu fiz. um deles inicia no meu próprio kernel.",
-      role: "engenheiro de software @ azion, uma plataforma de edge computing. são paulo.",
+      lead: "engenheiro de sistemas obcecado por reinventar a\u00a0roda. afinal,\u00a0por\u00a0que\u00a0não?",
+      role: "engenheiro de software @ azion, uma plataforma de edge computing.",
     },
     about: {
       title: "sobre",
-      lead: "eu odeio mágica.",
+      lead: "eu odeio mágica, e amo rust.",
       body: [
-        "a faculdade pediu um [udp do zero](udp-impl). perguntei se podia ser em rust, e saiu do controle: depois veio o [tcp](tcp-impl), depois o [http](http-impl), depois [um proxy reverso](upstreamer), e foi ele que serviu esta página pra você.",
-        "outro trabalho era [um bootloader pequeno em c](based-kernel). odeio escrever c, então perguntei de novo. um tempo depois escrevi um kernel que inicia o nixos.",
-        "escrevo software profissionalmente desde 2021. escrevo sobre o que construo, sempre em minúsculas, e guardo os números que me fazem passar vergonha. quase tudo tem nome de mito: coeus gira o céu, phoebe é a esposa dele, e as nornas entalham o destino nas raízes de uma árvore.",
+        "a faculdade pediu um [udp do zero](udp-impl). perguntei se podia usar rust, e saiu do controle: depois veio o [tcp](tcp-impl), depois o [http](http-impl), depois [um proxy reverso completo](upstreamer), que hoje é quem serviu esta página pra você.",
+        "outro trabalho era [um bootloader pequeno em c](based-kernel). odeio escrever c, então perguntei de novo, e pude fazer em rust. um tempo depois resolvi escrever um kernel inteiro, que inicia o nixos e roda binários de linux mais rápido que o próprio linux. é ele que roda o proxy reverso que serviu esta página pra você, sem uma única linha do próprio linux.",
+        "escrevo software profissionalmente desde 2021, e por paixão há um pouco mais de tempo. às vezes gosto de escrever sobre o que construo. tento manter os números que me deixam mal na foto, me perdoe se eu não mantiver.",
       ],
     },
     career: {
@@ -37,8 +37,6 @@ export const home: Widen<typeof en> = {
     contact: {
       title: "escreva pra mim",
       copy: "copiar",
-      copied: "copiado",
-      resume: "currículo",
     },
     still: "parar a água",
     flow: "deixar correr",

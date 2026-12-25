@@ -1,5 +1,6 @@
 ---
 import blogCss from "../styles/blog.css?inline";
+import blogHomeCss from "../styles/blog-home.css?inline";
 import globalCss from "../styles/global.css?inline";
 import homeCss from "../styles/home.css?inline";
 import postListCss from "../styles/post-list.css?inline";
@@ -8,8 +9,9 @@ import riverCss from "../styles/river.css?inline";
 import seaCss from "../styles/sea.css?inline";
 import Head from "../components/Head.astro";
 import SiteFooter from "../components/SiteFooter.astro";
+import River from "../components/River.astro";
+import Sea from "../components/Sea.astro";
 import SiteHeader from "../components/SiteHeader.astro";
-import Sea from "../components/home/Sea.astro";
 import { htmlLang } from "../lib/config";
 import type { HostKind, Language } from "../lib/config";
 import type { PageMeta } from "../lib/seo";
@@ -32,34 +34,43 @@ const artCss = Object.values(
 );
 
 /**
- * Stylesheets per page kind, after the shared `global.css`, inlined into the page so the
- * first paint waits for no request but the page itself. They are imported per page kind
- * because every page is rendered by one route module, which would otherwise merge them into
- * a single stylesheet for all pages.
+ * The stylesheets, inlined into the page so the first paint waits for no request but the page
+ * itself: those of what stays from page to page, and those of the page. They are imported per
+ * page kind because every page is rendered by one route module, which would otherwise merge
+ * them into a single stylesheet for all pages.
  */
+const SHELL_STYLES = [globalCss, riverCss, seaCss];
 const PAGE_STYLES: Record<Props["page"], string[]> = {
-  home: [homeCss, riverCss, postListCss, ...artCss, seaCss],
-  blog: [blogCss, postListCss],
+  home: [homeCss, postListCss, ...artCss],
+  blog: [postListCss, blogHomeCss],
   post: [blogCss],
   "not-found": [quirksCss],
 };
-const styles = [globalCss, ...PAGE_STYLES[page]].join("");
+/** The river runs through every page but the one that is not there. */
+const flows = page !== "not-found";
 ---
 
 <!doctype html>
 <html lang={htmlLang(lang)} data-host={host}>
   <head>
-    <Head lang={lang} host={host} meta={meta} styles={styles} />
+    <Head lang={lang} host={host} meta={meta} shell={SHELL_STYLES.join("")} page={PAGE_STYLES[page].join("")} />
   </head>
   <body data-page={page}>
     <a class="skip-link" href="#content">{dict.site.skipToContent}</a>
     <SiteHeader lang={lang} host={host} page={page} />
-    <main id="content">
-      <slot />
-    </main>
+    <div class="course">
+      {flows && <River />}
+      <main id="content">
+        <slot />
+      </main>
+    </div>
     <SiteFooter lang={lang} host={host}>
-      {page === "home" && <Sea slot="sea" />}
+      {flows && <Sea slot="sea" />}
     </SiteFooter>
+    {/* After a reload, or a way back from another site, the window is where it was from the first paint on. */}
+    <script is:inline>
+      if (history.state?.left) scrollTo({ top: history.state.left, behavior: "instant" });
+    </script>
     <script>
       import "../scripts/client.ts";
     </script>

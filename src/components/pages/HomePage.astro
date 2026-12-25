@@ -1,4 +1,5 @@
 ---
+import { AUTHOR } from "../../lib/config";
 import { CAREER } from "../../data/experience";
 import { pick, text } from "../../data/types";
 import { t } from "../../i18n";
@@ -7,11 +8,11 @@ import { getPosts } from "../../lib/posts";
 import { servedPosts } from "../../lib/release";
 import { homeMeta } from "../../lib/seo";
 import { blogIndexHref, postHref } from "../../lib/urls";
-import Story from "../home/Story.astro";
-import River from "../home/River.astro";
 import Research from "../home/Research.astro";
+import Rich from "../home/Rich.astro";
 import Work from "../home/Work.astro";
 import PostCard from "../PostCard.astro";
+import ResumeMenu from "../ResumeMenu.astro";
 import type { HostKind, Language } from "../../lib/config";
 import type { Epoch } from "../../lib/epochs";
 import type { Post } from "../../lib/posts";
@@ -29,20 +30,27 @@ interface Props {
 const WRITING_ROWS = 5;
 
 const { lang, host, epoch, latest, releasedSlugs } = Astro.props;
-const h = t(lang).home;
+const { home: h, contacts } = t(lang);
 const posts = new Map(
   servedPosts(await getPosts(), epoch, lang).map((post) => [post.slug, postHref(host, post.slug)]),
 );
 ---
 
 <Base lang={lang} host={host} meta={homeMeta(lang)} page="home">
-  <River />
   <section class="hero" id="top">
     <div class="frame">
       <div class="bank" data-bank="hero">
         <h1>gustavo <br class="narrow" />widman</h1>
         <p class="hero__lead">{h.hero.lead}</p>
         <p class="hero__role">{h.hero.role}</p>
+        <ul class="hero__links" aria-label={contacts.label}>
+          <li><a class="ul" href={AUTHOR.github}>github</a></li>
+          <li><a class="ul" href={AUTHOR.linkedin}>linkedin</a></li>
+          <li><ResumeMenu lang={lang} host={host} /></li>
+          <li>
+            <a class="ul" href={`mailto:${AUTHOR.email}`} data-copy-mail data-copied={contacts.copied}>{contacts.email}</a>
+          </li>
+        </ul>
       </div>
     </div>
     <div class="reach" data-reach="hero"></div>
@@ -53,7 +61,7 @@ const posts = new Map(
       <div class="bank" data-bank="right">
         <h2 class="sec__title" id="about-h">{h.about.title}</h2>
         <p class="about__lead">{h.about.lead}</p>
-        {h.about.body.map((paragraph) => <Story text={paragraph} posts={posts} />)}
+        {h.about.body.map((paragraph) => <Rich text={paragraph} links={posts} />)}
       </div>
     </div>
     <div class="reach" data-reach="bend"></div>
@@ -62,7 +70,7 @@ const posts = new Map(
   <section class="career" id="career" aria-labelledby="career-h">
     <div class="frame">
       <h2 class="sec__title bank" data-bank="right" id="career-h">{h.career.title}</h2>
-      <ol class="career__path" data-career>
+      <ol class="career__path">
         {
           CAREER.map((stop, i) => (
             <li
@@ -75,7 +83,7 @@ const posts = new Map(
               <h3>{text(stop.place, lang)}</h3>
               <p class="stop-card__role">{pick(stop.role, lang)}</p>
               {stop.body.map((paragraph) => (
-                <p>{pick(paragraph, lang)}</p>
+                <Rich text={pick(paragraph, lang)} links={posts} />
               ))}
             </li>
           ))

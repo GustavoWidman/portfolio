@@ -14,36 +14,15 @@ interface Props {
   lang: Language;
   host: HostKind;
   meta: PageMeta;
-  /** The page's CSS, in cascade order. */
-  styles: string;
+  /** The CSS of what stays from page to page, and that of this kind of page. */
+  shell: string;
+  page: string;
 }
 
-const { lang, host, meta, styles } = Astro.props;
+const { lang, host, meta, shell, page } = Astro.props;
 const dict = t(lang);
 const ogLocale = lang === "pt" ? "pt_BR" : "en_US";
 const ogLocaleAlternate = lang === "pt" ? "en_US" : "pt_BR";
-
-/**
- * Same-origin page links are prefetched when the pointer rests on one (or on touch start),
- * so the next page's HTML is already here when it is followed. Documents are only fetched,
- * never prerendered: a prerender would run the head script and the client module early
- * (language reload, theme read). Links with an extension (feeds, résumés,
- * markdown) and the language links are left alone.
- */
-const speculationRules = JSON.stringify({
-  prefetch: [
-    {
-      where: {
-        and: [
-          { href_matches: "/*" },
-          { not: { href_matches: "/*.*" } },
-          { not: { selector_matches: "[hreflang]" } },
-        ],
-      },
-      eagerness: "moderate",
-    },
-  ],
-});
 ---
 
 <meta charset="utf-8" />
@@ -56,8 +35,8 @@ const speculationRules = JSON.stringify({
 <meta name="theme-color" content="#0b1213" media="(prefers-color-scheme: dark)" />
 <script is:inline set:html={headScript()} />
 {[onest, commitMono].map((font) => <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />)}
-<style is:inline set:html={styles} />
-<script is:inline type="speculationrules" set:html={speculationRules} />
+<style is:inline set:html={shell} />
+<style is:inline data-page-style set:html={page} />
 {meta.canonical && <link rel="canonical" href={meta.canonical} />}
 <meta name="robots" content={meta.noindex ? "noindex" : "index, follow, max-image-preview:large"} />
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />

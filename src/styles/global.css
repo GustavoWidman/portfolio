@@ -71,9 +71,7 @@
   --dur-1: 140ms;
   --dur-2: 240ms;
   --dur-3: 480ms;
-  --dur-4: 900ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-in-out: cubic-bezier(0.65, 0, 0.2, 1);
 
   --bg: #f3f6f5;
   --bg-sheet: #fafcfb;
@@ -97,7 +95,6 @@
 
   --t-kw: #1f5a78;
   --t-ty: #0e6159;
-  --t-fn: #14211f;
   --t-str: #8a4a14;
   --t-num: #a3341f;
   --t-com: #5f6f6d;
@@ -144,7 +141,6 @@
 
     --t-kw: #86bcd8;
     --t-ty: #7fcfc0;
-    --t-fn: #e4edeb;
     --t-str: #e0b184;
     --t-num: #f0937d;
     --t-com: #8a9c9a;
@@ -176,7 +172,6 @@
 
     --t-kw: #86bcd8;
     --t-ty: #7fcfc0;
-    --t-fn: #e4edeb;
     --t-str: #e0b184;
     --t-num: #f0937d;
     --t-com: #8a9c9a;
@@ -213,7 +208,7 @@ body {
   margin: 0;
   position: relative;
   /* With none on <html>, this is the canvas behind the page, which Safari continues behind
-     its own bars. The page itself stands on <main>. */
+     its own bars. The page itself stands on `.course`. */
   background: var(--ground, var(--bg));
   color: var(--fg);
   font: 400 var(--fs-body) / 1.55 var(--sans);
@@ -230,9 +225,6 @@ body {
 
 main {
   position: relative;
-  background: var(--bg);
-  flex: 1 0 auto;
-  width: 100%;
 }
 
 ::selection {
@@ -345,6 +337,11 @@ table {
   clip-path: none;
 }
 
+/* Safari has no WebGL for a canvas it has painted, so one that waits for it is not (`webgl()`). */
+[data-blank] {
+  visibility: hidden !important;
+}
+
 /* ------------------------------------------------------------ shared pieces */
 .frame {
   width: 100%;
@@ -353,19 +350,15 @@ table {
   padding-inline: var(--gx);
 }
 
-.label,
-.unit {
-  color: var(--fg-3);
-  font-size: var(--fs-label);
-}
-
 .sep {
   padding-inline: 0.25em;
   color: var(--fg-3);
 }
 
-.num {
-  font-variant-numeric: tabular-nums;
+/* The words that carry a text. */
+.hl {
+  color: var(--salmon);
+  font-style: normal;
 }
 
 /* A link with a line the colour of the water, that ink fills from the left. */
@@ -403,6 +396,133 @@ table {
   }
 }
 
+/* A link that opens a few more. */
+.menu {
+  position: relative;
+}
+
+.menu summary {
+  position: relative;
+  cursor: pointer;
+  list-style: none;
+}
+
+.menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.menu summary::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 9px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-3px) rotate(45deg);
+  transition: transform var(--dur-2) var(--ease-out);
+}
+
+.menu--up summary::after,
+.menu[open] summary::after {
+  transform: translateY(1px) rotate(225deg);
+}
+
+.menu--up[open] summary::after {
+  transform: translateY(-3px) rotate(45deg);
+}
+
+.menu summary:active .ul,
+.menu[open] .ul {
+  background-size:
+    100% 1.5px,
+    100% 1.5px;
+}
+
+@media (hover: hover) {
+  .menu summary:hover .ul {
+    background-size:
+      100% 1.5px,
+      100% 1.5px;
+  }
+}
+
+.menu ul {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  left: -16px;
+  padding: 6px;
+  border-radius: var(--radius);
+  background: var(--bg-sheet);
+  box-shadow:
+    0 0 0 1px var(--rule),
+    0 14px 34px -14px rgb(6 20 20 / 0.35);
+  list-style: none;
+}
+
+.menu--up ul {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
+.menu ul a {
+  display: flex;
+  justify-content: space-between;
+  gap: 28px;
+  margin: 0;
+  padding: 10px;
+  border-radius: 6px;
+  line-height: 24px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.menu ul a:is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+
+.menu ul span {
+  color: var(--fg-3);
+  font-size: var(--fs-meta);
+}
+
+/* It unrolls from its button, line after line. */
+.menu::details-content {
+  display: block;
+  opacity: 0;
+  transition:
+    opacity var(--dur-2),
+    content-visibility var(--dur-2) allow-discrete;
+}
+
+.menu[open]::details-content {
+  opacity: 1;
+}
+
+.menu ul {
+  transform: translateY(-6px);
+  transition: transform var(--dur-3) var(--ease-out);
+}
+
+.menu--up ul {
+  transform: translateY(6px);
+}
+
+.menu[open] ul {
+  transform: none;
+}
+
+@starting-style {
+  .menu[open] ul {
+    transform: translateY(-6px);
+  }
+
+  .menu--up[open] ul {
+    transform: translateY(6px);
+  }
+}
+
 /* ------------------------------------------------------------ bar */
 .bar {
   position: sticky;
@@ -420,7 +540,37 @@ table {
    itself: Safari paints the strip over the page with it, and keeps up with its changes only
    on an element that has no backdrop filter. */
 .bar {
-  transition: background-color var(--dur-2);
+  transition:
+    background-color var(--dur-2),
+    opacity var(--dur-3) var(--ease-out),
+    transform var(--dur-3) var(--ease-out);
+}
+
+/* The opening of a page has the window to itself (`features/bar.ts`). The links stay within
+   reach of the keyboard, which brings the bar back. */
+.js .bar[data-rest]:not(:focus-within) {
+  opacity: 0;
+  transform: translateY(-10px);
+  pointer-events: none;
+}
+
+/* Without its script nothing would bring it back. It is no motion, so nothing turns it off. */
+.js:not(.live) .bar[data-rest] {
+  animation: bar-anyway 0s 3s forwards !important;
+}
+
+@keyframes bar-anyway {
+  to {
+    background-color: var(--ground, var(--bg));
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+}
+
+/* Nor would anything give it its ground, so it stays at the top of the page. */
+html:not(.js) .bar {
+  position: relative;
 }
 
 .bar::before {
@@ -464,6 +614,7 @@ table {
   color: var(--fg);
   font-weight: 600;
   letter-spacing: -0.02em;
+  white-space: nowrap;
 }
 
 /* On the home page the small name waits for the large one to leave. */
@@ -486,6 +637,8 @@ table {
 
 .bar__nav {
   position: relative;
+  /* Room at each side of a link, in pixels. */
+  --pad: 12;
 }
 
 .bar__nav ul {
@@ -499,7 +652,12 @@ table {
   display: flex;
   align-items: center;
   height: 44px;
-  padding-inline: 12px;
+  padding-inline: calc(var(--pad) * 1px);
+}
+
+/* The last one leads to a page of its own. */
+.bar__nav li:last-child {
+  margin-left: 14px;
 }
 
 .bar a[aria-current] {
@@ -514,7 +672,8 @@ table {
   height: 2px;
   background: var(--salmon);
   opacity: 0;
-  transform: translateX(calc(var(--x, 0px) + 12px)) scaleX(calc(var(--w, 0) - 24));
+  transform: translateX(calc(var(--x, 0px) + var(--pad) * 1px))
+    scaleX(calc(var(--w, 0) - 2 * var(--pad)));
   transform-origin: 0 50%;
   transition:
     transform var(--dur-3) var(--ease-out),
@@ -532,6 +691,7 @@ table {
   margin-right: -10px;
 }
 
+.bar__search,
 .bar__lang,
 .bar__theme {
   display: grid;
@@ -540,8 +700,16 @@ table {
   height: 44px;
 }
 
-.bar__theme[hidden] {
+.bar__theme[hidden],
+html:not(.js) .bar__search {
   display: none;
+}
+
+.bar__search svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 
 .bar__bite {
@@ -560,6 +728,16 @@ table {
   }
 }
 
+@media (max-width: 860px) {
+  .bar__nav {
+    --pad: 9;
+  }
+
+  .bar__nav ul {
+    gap: 0;
+  }
+}
+
 @media (max-width: 720px) {
   .bar__name,
   .bar__wide {
@@ -571,19 +749,11 @@ table {
   }
 
   .bar__nav {
-    margin-left: -10px;
+    margin-left: calc(var(--pad) * -1px);
   }
 
-  .bar__nav ul {
-    gap: 0;
-  }
-
-  .bar__nav a {
-    padding-inline: 10px;
-  }
-
-  .bar__mark {
-    transform: translateX(calc(var(--x, 0px) + 10px)) scaleX(calc(var(--w, 0) - 20));
+  .bar__nav li:last-child {
+    margin-left: 0;
   }
 
   .bar__tools {
@@ -601,22 +771,14 @@ table {
   }
 
   .bar__nav {
-    margin-left: -6px;
-  }
-
-  .bar__nav a {
-    padding-inline: 6px;
-  }
-
-  .bar__mark {
-    transform: translateX(calc(var(--x, 0px) + 6px)) scaleX(calc(var(--w, 0) - 12));
+    --pad: 6;
   }
 }
 
-/* The page's own name at the left of the bar on the blog, where there is room for it. */
-@media (max-width: 720px) {
-  body:not([data-page="home"]) .bar__in {
-    gap: 0;
+/* The blog has its own field, one press away. */
+@media (max-width: 350px) {
+  .bar__search {
+    display: none;
   }
 }
 
@@ -699,10 +861,23 @@ table {
   font-size: var(--fs-meta);
 }
 
-.foot :is(.foot__links, .foot__small) :is(a, button) {
+.foot :is(.foot__links, .foot__small) :is(li > a, button),
+.foot .menu .ul {
   display: inline-block;
   line-height: 24px;
+}
+
+.foot :is(.foot__links, .foot__small) :is(li > a, button, summary) {
   margin-block: 10px;
+}
+
+.foot .menu ul :is(a, li) {
+  display: flex;
+  margin: 0;
+}
+
+.foot .menu li a {
+  flex: 1;
 }
 
 .foot [data-still][hidden] {
@@ -723,6 +898,12 @@ table {
   .foot__copy {
     min-width: 74px;
     margin-left: 0;
+  }
+
+  /* The résumé is the last of the row, so its menu opens toward the middle of the window. */
+  .foot .menu ul {
+    right: -16px;
+    left: auto;
   }
 
   .foot__links {
@@ -754,93 +935,33 @@ table {
 }
 
 /* ------------------------------------------------------------ motion */
-@media screen and (prefers-reduced-motion: no-preference) {
-  .js [data-reveal="rise"] {
-    transition:
-      opacity var(--dur-3) var(--ease-out),
-      transform var(--dur-3) var(--ease-out);
-    transition-delay: calc(var(--i, 0) * 40ms);
-  }
-
-  .js [data-reveal="rise"]:not([data-in]) {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-
-  /*
-   * Until the client module marks <html> `live`, every start state ends on its own after 2 s,
-   * so content never stays hidden behind a module that failed to load.
-   */
-  .js:not(.live) [data-reveal="rise"]:not([data-in]) {
-    animation: reveal-fallback 0s 2s forwards;
-  }
-
-  /* Page to page: a short cross-fade; the bar keeps its place. */
-  @view-transition {
-    navigation: auto;
-  }
-}
-
-.bar {
-  view-transition-name: bar;
-}
-
-@keyframes reveal-fallback {
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: var(--dur-2);
-  animation-timing-function: var(--ease-in-out);
-}
-
 /*
- * Theme switch: the new theme is revealed in a circle growing from `--vt-x`/`--vt-y` until
- * it covers the viewport from any origin (142vmax). `data-vt="theme"` is on <html> for the
- * length of that transition; the whole page is captured as one image, so named parts do not
- * move on their own.
+ * The light changes (`features/theme.ts`): the colour tokens go from one theme to the other by
+ * themselves, and what would follow them at its own pace takes them as they come. The ground
+ * that a part of the page has claimed is not a token, so it takes the same time here.
  */
-:root[data-vt="theme"] * {
-  view-transition-name: none !important;
+:root[data-dusk] :not(.bar__bite) {
+  transition: none !important;
 }
 
-:root[data-vt="theme"]::view-transition-old(root),
-:root[data-vt="theme"]::view-transition-new(root) {
-  mix-blend-mode: normal;
-  animation: none;
+:root[data-dusk] :is(body, .bar)[style*="--ground"] {
+  transition: background-color 620ms cubic-bezier(0.45, 0.05, 0.35, 1) !important;
 }
 
-:root[data-vt="theme"]::view-transition-new(root) {
-  animation: theme-reveal var(--dur-4) var(--ease-in-out) both;
+/* Out of sight meanwhile (`dusk.ts`). */
+[data-asleep] {
+  content-visibility: hidden;
+  height: var(--tall);
 }
 
-@keyframes theme-reveal {
-  from {
-    clip-path: circle(0 at var(--vt-x) var(--vt-y));
-  }
-
-  to {
-    clip-path: circle(142vmax at var(--vt-x) var(--vt-y));
-  }
-}
-
-/* The one place that turns motion off. View-transition pseudo-elements need their own rule. */
+/* The one place that turns motion off. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after {
+  *::after,
+  *::details-content {
     animation: none !important;
     transition: none !important;
-  }
-
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
-    animation: none !important;
   }
 }
 
@@ -855,7 +976,14 @@ table {
 
   html,
   body,
-  main {
+  .course {
     background: none;
+  }
+
+  h1,
+  h2,
+  h3 {
+    break-inside: avoid;
+    break-after: avoid;
   }
 }
