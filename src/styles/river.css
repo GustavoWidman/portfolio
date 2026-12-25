@@ -1,0 +1,51 @@
+/*
+ * The river and the room it takes. The canvas lies behind the whole of <main> and never takes
+ * a press. The tall gaps it crosses exist only where it can run (`js`, and not `dry`).
+ */
+main:has(> .river) {
+  isolation: isolate;
+}
+
+.river {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.river canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  opacity: 0;
+  transition: opacity 900ms var(--ease-out);
+  will-change: transform;
+}
+
+.river[data-live] canvas {
+  opacity: 1;
+}
+
+.reach {
+  height: 72px;
+}
+
+.js:not(.dry) .reach[data-reach="bend"] {
+  height: 380px;
+}
+
+.js:not(.dry) .reach[data-reach="mouth"] {
+  height: 640px;
+}
+
+@media (max-width: 899px) {
+  .js:not(.dry) .reach[data-reach="bend"] {
+    height: 330px;
+  }
+
+  .js:not(.dry) .reach[data-reach="mouth"] {
+    height: 520px;
+  }
+}
