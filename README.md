@@ -1,12 +1,14 @@
 # portfolio
 
-my personal portfolio and blog. a fully static site built with astro and served straight from caddy or upstreamer: no app server, no framework javascript, every page in english and portuguese at the same url, light and dark themes, and a `curl guswid.com` easter egg.
+my personal portfolio and blog. a fully static site built with astro and served straight from caddy or upstreamer: no app server, no framework javascript, every page in english and portuguese at the same url, light and dark themes, and a `curl guswid.com` easter egg. the home page is one river from its source to the sea, with a salmon in it.
 
 ## stack
 
 - **astro** v7: static output, content collection for the blog
 - **unified / remark-gfm**: commonmark + gfm rendering of the posts in `blog/`
 - **shiki**: code highlighting with light/dark themes as css variables
+- **webgl and canvas**: the river, the sea and the pictures of the projects, all drawn in characters. no framework, no animation library
+- **lenis**: a wheel that glides
 - **sharp**: avif/webp image variants at build time
 - **typescript**: strict, everywhere
 - **bun**: package manager and script runner
@@ -30,7 +32,7 @@ bun run build
 
 outputs `dist/`:
 
-- `dist/_astro/`: hashed css, the client module and optimized images
+- `dist/_astro/`: the scripts, the subset fonts, replay data and optimized images
 - `dist/static/`: favicon, résumés, robots.txt
 - `dist/site/<epoch>/og/`: open graph images (1200x630, satori + resvg) of the pages released in that epoch
 - `dist/site/<epoch>/<host>/<lang>/`: one complete tree per release epoch (scheduled posts appear in later epochs), host (`main` with the blog under `/blog`, `blog` for blog.guswid.com) and language, including sitemap, rss, llms.txt, llms-full.txt, markdown versions of every post and the curl card
