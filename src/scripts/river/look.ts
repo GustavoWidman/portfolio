@@ -1,25 +1,8 @@
 /**
- * How the water is drawn: which characters, how large, in which colours. Everything that
- * continues the river (the sea at the end of the page) reads it from here.
+ * How the water is drawn in a window: how large its characters are and in which colours.
+ * Everything that continues the river (the sea at the end of the page) reads it from here.
  */
 import { rgb, token } from "../art/ink";
-
-/**
- * The characters of the water. Each lies along the current: flat ones where it runs sideways,
- * strokes where it falls. `angle` is the slope the character has by itself, in radians with y
- * down; what is left between it and the current is turned. `size` evens out how long the
- * strokes look next to each other.
- */
-export const GLYPHS = [
-  { char: "-", angle: 0, size: 1 },
-  { char: "~", angle: 0, size: 0.94 },
-  { char: "=", angle: 0, size: 0.94 },
-  { char: "/", angle: -1.107, size: 0.66 },
-  { char: "\\", angle: 1.107, size: 0.66 },
-  { char: "|", angle: Math.PI / 2, size: 0.52 },
-  { char: "'", angle: Math.PI / 2, size: 1 },
-  { char: ".", angle: 0, size: 1 },
-] as const;
 
 /** Windows narrower than this get the phone's course and its smaller characters. */
 export const NARROW = 900;

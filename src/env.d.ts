@@ -25,12 +25,27 @@ declare module "wawoff2" {
 
 declare module "harfbuzzjs" {
   interface Face {
+    upem: number;
     collectUnicodes(): Uint32Array;
+    destroy(): void;
+  }
+  interface Font {
+    /** SVG path data in font units, y up. */
+    glyphToPath(glyph: number): string;
+  }
+  interface Shaped {
+    addText(text: string): void;
+    guessSegmentProperties(): void;
+    /** Glyph id and advance of every glyph. */
+    json(): { g: number; ax: number }[];
     destroy(): void;
   }
   interface HarfBuzz {
     createBlob(data: Uint8Array): unknown;
     createFace(blob: unknown, index: number): Face;
+    createFont(face: Face): Font;
+    createBuffer(): Shaped;
+    shape(font: Font, buffer: Shaped, features?: string): void;
   }
   const harfbuzz: Promise<HarfBuzz>;
   export default harfbuzz;

@@ -14,7 +14,7 @@ import { DUSK_MS } from "../dusk";
 import { calm, onCalm } from "../motion";
 import { currentPage, onPage } from "../page";
 import { Body } from "./body";
-import { NODES } from "./fish";
+import { NODES, room } from "./fish";
 import { onDrift } from "./drift";
 import { cell, inks, NARROW } from "./look";
 import { Stir } from "./stir";
@@ -144,10 +144,6 @@ async function wordsOf(
 /** The salmon for a window of this width. */
 const salmon = (width: number): Build =>
   width < NARROW ? { length: 160, step: 6.4, size: 0.94 } : { length: 238, step: 8, size: 1 };
-
-/** Half the room the body takes in the water, in body lengths, from nose to tail. */
-const room = (s: number): number =>
-  0.028 + (s < 0.72 ? 0.066 * Math.sin((s / 0.72) * Math.PI) ** 0.8 : 0);
 
 async function start(
   holder: HTMLElement,

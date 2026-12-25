@@ -12,7 +12,7 @@ import { link, webgl } from "../art/link";
 import { clamp } from "../clock";
 import { currentPage } from "../page";
 import { MARK, MARKS } from "../river/fish";
-import { GLYPHS as FISH } from "../river/look";
+import { GLYPHS as FISH } from "../river/glyphs";
 import type { Program } from "../art/link";
 import type { Crossing } from "./crossing";
 

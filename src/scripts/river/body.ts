@@ -4,7 +4,7 @@
  * the water would tremble by that much whenever it keeps its place in the window.
  */
 import { MARK, MARKS, NODES, paintFish } from "./fish";
-import { GLYPHS } from "./look";
+import { GLYPHS } from "./glyphs";
 import type { Build } from "./fish";
 import type { Cell, Inks } from "./look";
 

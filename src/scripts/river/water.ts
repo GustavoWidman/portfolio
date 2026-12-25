@@ -7,7 +7,7 @@
 import { INK, letters } from "../art/letters";
 import { webgl } from "../art/link";
 import { BAND, STRIDE } from "./format";
-import { GLYPHS } from "./look";
+import { GLYPHS } from "./glyphs";
 import type { Cell, Inks } from "./look";
 import type { Reach } from "./solve";
 

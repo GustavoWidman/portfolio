@@ -28,6 +28,11 @@ function girth(s: number): number {
   return 0.07 * front * Math.max(back, 0.17);
 }
 
+/** Half the room the body takes in the water, in body lengths, from nose to tail. */
+export function room(s: number): number {
+  return 0.028 + (s < 0.72 ? 0.066 * Math.sin((s / 0.72) * Math.PI) ** 0.8 : 0);
+}
+
 /** The character that lies along a slope, as in the water. */
 function glyph(angle: number, soft: boolean): number {
   let a = angle % Math.PI;
