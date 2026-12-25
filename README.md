@@ -111,7 +111,7 @@ services.upstreamer.virtualHosts = {
 
 ## deployment
 
-production is deployed via nixos configuration at `/Users/r3dlust/GitHub/nix/hosts/oracle-2/portfolio.nix`.
+production runs on nixos, from `hosts/oracle-1/portfolio` in [my nix config](https://github.com/GustavoWidman/nix).
 
 - **portfolio**: `r3dlust.com`, `www.r3dlust.com`, `guswid.com`, `www.guswid.com`
 - **blog only**: `blog.r3dlust.com`, `blog.guswid.com`
