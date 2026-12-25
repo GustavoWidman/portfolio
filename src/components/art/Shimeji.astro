@@ -1,0 +1,66 @@
+---
+import { formatNumber } from "../../data/format";
+import { SHIMEJI_TEXT, SPEEDS, WORD, WORD_MAX } from "../../data/shimeji";
+import { pick } from "../../data/types";
+import type { Language } from "../../lib/config";
+import { clusterText } from "../../scripts/art/shimeji/cluster";
+import { hex, lsh256 } from "../../scripts/art/shimeji/lsh";
+
+interface Props {
+  lang: Language;
+}
+
+const { lang } = Astro.props;
+const digest = lsh256(new TextEncoder().encode(WORD));
+const slowest = Math.max(...SPEEDS.map(({ cycles }) => cycles));
+---
+
+<div class="shimeji" data-art="shimeji">
+  <div class="shimeji__picture" role="img" aria-label={pick(SHIMEJI_TEXT.figure, lang)}>
+    <pre class="shimeji__still shimeji__still--wide" aria-hidden="true" set:text={clusterText(120, 40, true, digest)} />
+    <pre class="shimeji__still shimeji__still--tall" aria-hidden="true" set:text={clusterText(88, 26, false, digest)} />
+    <canvas aria-hidden="true"></canvas>
+  </div>
+  <div class="shimeji__hash">
+    <label>
+      <span class="visually-hidden">{pick(SHIMEJI_TEXT.word, lang)}</span>
+      <span aria-hidden="true">lsh-256("</span><input
+        type="text"
+        value={WORD}
+        maxlength={WORD_MAX}
+        size={WORD.length}
+        style={`width:${WORD.length}ch`}
+        autocomplete="off"
+        autocapitalize="none"
+        autocorrect="off"
+        spellcheck="false"
+        enterkeyhint="done"
+        readonly
+      /><span aria-hidden="true">")</span>
+    </label>
+    <span aria-hidden="true">=</span>
+    <output aria-label={pick(SHIMEJI_TEXT.digest, lang)}>{hex(digest).slice(0, 16)}</output>
+    <button type="button" hidden>{pick(SHIMEJI_TEXT.change, lang)}</button>
+  </div>
+  <figure class="shimeji__chart">
+    <ul>
+      {
+        SPEEDS.map(({ name, by, cycles, extra }, k) => (
+          <li class:list={[{ "shimeji__own": k === 0, shimeji__extra: extra }]}>
+            <span class="shimeji__name">
+              {name} <small>{by}</small>
+            </span>
+            <span class="shimeji__track">
+              <span class="shimeji__bar" style={`--w:${(cycles / slowest).toFixed(4)}`} />
+              <span class="shimeji__value">{formatNumber(cycles, lang, 1)}</span>
+            </span>
+          </li>
+        ))
+      }
+    </ul>
+    <figcaption>
+      <span class="shimeji__long">{pick(SHIMEJI_TEXT.caption, lang)}</span>
+      <span class="shimeji__short">{pick(SHIMEJI_TEXT.short, lang)}</span>
+    </figcaption>
+  </figure>
+</div>
