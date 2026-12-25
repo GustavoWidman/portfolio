@@ -5,10 +5,12 @@
  * sends one across the reflection with a salmon after it.
  *
  * It is made while the page is idle, on a canvas of a few pixels that takes its full size
- * when the water is a screen away.
+ * when the water is a screen away. Nobody may look at it for a long time, so it is the first to
+ * lose its graphics when the page asks for too many: it then starts over, on another canvas,
+ * once the visitor comes near.
  */
 import { monoReady, rgb } from "../art/ink";
-import { link, webgl } from "../art/link";
+import { link, onLoss, webgl } from "../art/link";
 import { pace } from "../art/pace";
 import { clamp, damp, mix, onFrame, smoothstep } from "../clock";
 import { resolveTheme } from "../features/theme";
@@ -16,6 +18,7 @@ import { fadeOver } from "../dusk";
 import { claimGround } from "../ground";
 import { calm, onCalm } from "../motion";
 import { cell as cellFor, inks, NARROW } from "../river/look";
+import { onSight } from "../sight";
 import { breather, idler } from "../spare";
 import { DISC, moonDisc, sunDisc } from "./moon";
 import {
@@ -60,9 +63,14 @@ const PALETTE = {
 const STILL_TIME = 41.5;
 const LEAP_SECONDS = 1.9;
 const MAX_PIXELS = 5.2e6;
+/** How far from the window the sea is made ready. */
+const NEAR = "120% 0px";
 /** Middle of the bar at the top, and how much of the sea's top edge is still river. */
 const BAR = 28;
 const FADE = 120;
+
+/** What the water reflects in each theme, as bytes. */
+let discs: Record<Theme, Uint8Array> | undefined;
 
 interface Ring {
   x: number;
@@ -86,6 +94,8 @@ export async function start(root: HTMLElement): Promise<void> {
   });
   if (!context) return;
   const gl = context;
+  const life = new AbortController();
+  const { signal } = life;
 
   let ground: Program;
   let glyphs: Program;
@@ -93,7 +103,6 @@ export async function start(root: HTMLElement): Promise<void> {
   let atlas: WebGLTexture;
   /** Size of the characters on the atlas, in device pixels. */
   let cut = 0;
-  /** What the water reflects in each theme. */
   let skies: Record<Theme, WebGLTexture>;
 
   let width = 0;
@@ -275,16 +284,21 @@ export async function start(root: HTMLElement): Promise<void> {
     colours();
   };
 
+  const reflections = async (): Promise<Record<Theme, Uint8Array>> => {
+    const [dark, light] = await Promise.all([moonDisc(Date.now(), breathe), sunDisc(breathe)]);
+    return (discs = { dark, light });
+  };
+
   const build = async (): Promise<void> => {
-    const [programs, dark, light] = await Promise.all([
+    const [programs, { dark, light }] = await Promise.all([
       link(gl, [
         [GROUND_VERTEX, GROUND_FRAGMENT],
         [GLYPH_VERTEX, GLYPH_FRAGMENT],
         [FISH_VERTEX, GLYPH_FRAGMENT],
       ]),
-      moonDisc(Date.now(), breathe),
-      sunDisc(breathe),
+      discs ?? reflections(),
     ]);
+    if (signal.aborted) return;
     [ground, glyphs, fish] = programs as [Program, Program, Program];
     atlas = texture(0);
     cut = 0;
@@ -382,22 +396,27 @@ export async function start(root: HTMLElement): Promise<void> {
     }
   };
 
-  const approach = new IntersectionObserver(
-    (entries) => {
-      if (!entries.at(-1)?.isIntersecting) return;
-      approach.disconnect();
-      near = true;
-      if (ready) reveal();
-    },
-    { rootMargin: "120% 0px" },
-  );
-  approach.observe(root);
+  const come = (): void => {
+    near = true;
+    if (ready) reveal();
+  };
+  onSight(root, come, { margin: NEAR, signal });
+  const lost = (): void => {
+    ready = false;
+    stop?.();
+    life.abort();
+    claimGround("sea", undefined);
+    root.removeAttribute("data-live");
+    onSight(root, () => void start(root), { margin: NEAR });
+  };
+  onLoss(canvas, lost);
   const reveal = (): void => {
     open();
     draw(calm() ? STILL_TIME : performance.now() / 1000);
     root.setAttribute("data-live", "");
   };
   await build();
+  if (signal.aborted) return;
   if (near) reveal();
 
   const remeasure = (): void => {
@@ -414,26 +433,31 @@ export async function start(root: HTMLElement): Promise<void> {
     for (const element of [foot, ...foot.querySelectorAll("[data-calm]")]) sizes.observe(element);
   };
   watch();
-  document.addEventListener("languagechange", watch);
+  document.addEventListener("languagechange", watch, { signal });
   // The footer keeps its size when something above it grows, but not its place.
-  new ResizeObserver(() => {
+  const above = new ResizeObserver(() => {
     bottom = scrollY + root.getBoundingClientRect().bottom;
-  }).observe(document.body);
+  });
+  above.observe(document.body);
   // Every other change of size reaches the footer.
   let ratio = devicePixelRatio;
-  addEventListener("resize", () => {
+  const resized = (): void => {
     if (ratio === devicePixelRatio) return;
     ratio = devicePixelRatio;
     remeasure();
-  });
+  };
+  addEventListener("resize", resized, { signal });
   void document.fonts.ready.then(remeasure);
-  new IntersectionObserver((entries) => {
+  const sight = new IntersectionObserver((entries) => {
     visible = entries.at(-1)?.isIntersecting ?? false;
     sync();
-  }).observe(root);
-  onCalm(sync);
-  document.addEventListener("themechange", () => {
-    if (!ready) return;
+  });
+  sight.observe(root);
+  signal.addEventListener("abort", () => {
+    for (const observer of [sizes, above, sight]) observer.disconnect();
+  });
+  onCalm(sync, signal);
+  const recolour = (): void => {
     const now = (): void => draw(performance.now() / 1000);
     if (!stop) {
       colours();
@@ -443,12 +467,8 @@ export async function start(root: HTMLElement): Promise<void> {
         colours();
         now();
       });
-  });
-  canvas.addEventListener("webglcontextlost", (event) => {
-    event.preventDefault();
-    ready = false;
-  });
-  canvas.addEventListener("webglcontextrestored", () => void build().then(sync));
+  };
+  document.addEventListener("themechange", recolour, { signal });
 
   const place = (x: number, y: number): [number, number] => {
     const box = root.getBoundingClientRect();
@@ -468,18 +488,20 @@ export async function start(root: HTMLElement): Promise<void> {
       from = at;
       when = event.timeStamp;
     },
-    { passive: true },
+    { passive: true, signal },
   );
-  foot.addEventListener("pointerdown", (event) => {
+  const press = (event: PointerEvent): void => {
     if (!stop) return;
     from = place(event.clientX, event.clientY);
     ring(...from, 0.8, 130, 2.2);
-  });
-  document.addEventListener("mailcopied", (event) => {
+  };
+  foot.addEventListener("pointerdown", press, { signal });
+  const copied = (event: Event): void => {
     if (!stop) return;
     const { x, y } = (event as CustomEvent<{ x: number; y: number }>).detail;
     rings.length = Math.min(rings.length, RINGS - 3);
     ring(...place(x, y), 1.5, 430, 3.2);
     if (leap < 0) leap = 0;
-  });
+  };
+  document.addEventListener("mailcopied", copied, { signal });
 }
