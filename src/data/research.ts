@@ -41,8 +41,8 @@ export const PAPERS: Paper[] = [
       "sem ninguém por perto, agentes deixaram um programa *2,24, 4,55 e 5,45 vezes mais rápido* em três rodadas.",
     ),
     note: both(
-      "with laiza ribeiro silva. ssrn, october 2026",
-      "com laiza ribeiro silva. ssrn, outubro de 2026",
+      "with laíza ribeiro da silva. ssrn, october 2026",
+      "com laíza ribeiro da silva. ssrn, outubro de 2026",
     ),
     doi: "10.2139/ssrn.7610439",
     code: "https://github.com/GustavoWidman/volund",
