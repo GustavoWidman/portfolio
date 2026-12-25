@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 
 import { defineConfig } from "astro/config";
-import type { PluginOption } from "vite";
+import type { ViteUserConfig } from "astro";
 
 import { caddyConfig } from "./src/integrations/caddy";
 import { devRoutes } from "./src/integrations/dev-routes";
@@ -12,6 +12,9 @@ import { SITE_URL } from "./src/lib/config";
 import { postImagesPlugin } from "./src/lib/markdown/image-refs";
 import { postReplaysPlugin } from "./src/lib/markdown/replay-refs";
 
+/** Typed through Astro's config, so `vite` needs no direct dependency. */
+type VitePlugin = NonNullable<ViteUserConfig["plugins"]>[number];
+
 const root = fileURLToPath(new URL(".", import.meta.url));
 
 /**
@@ -20,7 +23,7 @@ const root = fileURLToPath(new URL(".", import.meta.url));
  * inlined, and what the chunks share is loaded with the page, so the helper is replaced by a
  * plain call.
  */
-function plainDynamicImports(): PluginOption {
+function plainDynamicImports(): VitePlugin {
   const id = "\0vite/preload-helper.js";
   return {
     name: "portfolio:plain-dynamic-imports",
