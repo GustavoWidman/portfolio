@@ -2,9 +2,7 @@
  * The address: pressing a link with it, or "copy", copies it. What was pressed says so for a
  * moment. Without a clipboard the links stay mail links.
  */
-import { closest } from "../util";
-
-const SHOWN_MS = 2200;
+import { closest, sayCopied } from "../util";
 
 export function init(): void {
   if (!navigator.clipboard) return;
@@ -24,16 +22,7 @@ export function init(): void {
           ? { x: event.clientX, y: event.clientY }
           : { x: box.left + box.width / 2, y: box.top + box.height / 2 };
         document.dispatchEvent(new CustomEvent("mailcopied", { detail }));
-        if (says.hasAttribute("data-done")) return;
-        const label = says.textContent;
-        const copied = says.dataset.copied!;
-        says.textContent = copied;
-        says.toggleAttribute("data-done", true);
-        setTimeout(() => {
-          says.removeAttribute("data-done");
-          // The page may have changed its language in the meantime.
-          if (says.textContent === copied) says.textContent = label;
-        }, SHOWN_MS);
+        sayCopied(says);
       },
       () => location.assign(link.href),
     );

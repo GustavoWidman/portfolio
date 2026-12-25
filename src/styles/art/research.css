@@ -7,8 +7,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 132px var(--gut);
-  /* The river leaves the stage as wide as the page and needs this much to reach its margin. */
-  margin-top: 150px;
+  margin-top: 64px;
   padding: 0;
   list-style: none;
 }

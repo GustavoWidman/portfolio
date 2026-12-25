@@ -2,6 +2,7 @@
 import { PROJECTS } from "../../data/projects";
 import type { Language } from "../../lib/config";
 import { t } from "../../i18n";
+import Adopt from "./Adopt.astro";
 import Panel from "./Panel.astro";
 
 interface Props {
@@ -52,6 +53,7 @@ const art = (id: string): typeof Panel | undefined =>
     </div>
     <canvas class="shore shore--out" data-shore="out" data-blank aria-hidden="true"></canvas>
   </div>
+  <Adopt lang={lang} />
 </section>
 <script>
   import "../../scripts/stage/index.ts";

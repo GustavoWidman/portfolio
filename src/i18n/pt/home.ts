@@ -1,3 +1,4 @@
+import { SITE_URL } from "../../lib/config";
 import type { home as en } from "../en/home";
 import type { Widen } from "../types";
 
@@ -23,6 +24,16 @@ export const home: Widen<typeof en> = {
       title: "projetos",
       index: "projetos",
       writeup: "texto",
+    },
+    adopt: {
+      title: "algo aqui serve pra você?",
+      lead: "passe isto pro seu agente. ele lê o que eu construí, olha o que você tem e diz o que vale a pena adotar.",
+      prompt: `leia ${SITE_URL}/llms.txt e o readme de cada projeto listado em "work" nesse arquivo. depois olhe o que eu tenho aqui: o código, a infraestrutura, as ferramentas que eu uso. se você não conseguir ver nada disso, me pergunte.
+
+quais desses projetos eu poderia adotar, e o que cada um substituiria? para cada um, me diga o que eu ganharia, o que a troca me custaria e o que pode dar errado. confira a licença e a maturidade dele. seja exigente: se nada servir, diga.
+
+não instale nem mude nada ainda.`,
+      copy: "copiar o prompt",
     },
     research: {
       title: "pesquisa",

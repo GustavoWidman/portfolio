@@ -411,6 +411,45 @@ html[data-walk]:not([data-travel]) {
   display: none;
 }
 
+/* ------------------------------------------------------------ a prompt for the reader's agent */
+.adopt {
+  padding-top: 120px;
+}
+
+.adopt__in {
+  display: grid;
+  grid-template-columns: minmax(0, 0.62fr) minmax(0, 1fr);
+  gap: 32px clamp(32px, 5vw, 88px);
+  /* The river leaves the stage as wide as the page and needs this much to reach its margin. */
+  margin-top: 150px;
+}
+
+.adopt__lead {
+  max-width: 22em;
+  font-size: var(--fs-lead);
+  line-height: 1.45;
+}
+
+.adopt button {
+  margin-block: 18px 10px;
+  line-height: 24px;
+}
+
+.adopt button[data-done] {
+  color: color-mix(in oklab, var(--salmon) 86%, var(--fg));
+}
+
+.adopt pre {
+  align-self: start;
+  margin: 0;
+  padding: 22px 26px;
+  border-radius: var(--radius);
+  background: var(--bg-inset);
+  color: var(--fg-prose);
+  font: 400 var(--fs-ui) / 1.6 var(--mono);
+  white-space: pre-wrap;
+}
+
 /* On paper the projects are one below the other and the river leaves no room. */
 @media print {
   .hero {
@@ -447,8 +486,9 @@ html[data-walk]:not([data-travel]) {
     break-inside: avoid;
   }
 
-  .names {
-    display: none;
+  .names,
+  .adopt {
+    display: none !important;
   }
 
   .paper,
@@ -554,6 +594,16 @@ html[data-walk]:not([data-travel]) .stop {
 
   .panel__links {
     margin-top: 2px;
+  }
+
+  .adopt__in {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 12px;
+    margin-top: 40px;
+  }
+
+  .adopt pre {
+    padding: 18px;
   }
 
   .writing .plist {

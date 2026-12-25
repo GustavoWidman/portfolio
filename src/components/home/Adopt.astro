@@ -1,0 +1,23 @@
+---
+import type { Language } from "../../lib/config";
+import { t } from "../../i18n";
+
+interface Props {
+  lang: Language;
+}
+
+const { lang } = Astro.props;
+const dict = t(lang);
+const adopt = dict.home.adopt;
+---
+
+<div class="frame adopt" id="adopt">
+  <h3 class="sec__title bank" data-bank="left">{adopt.title}</h3>
+  <div class="adopt__in bank" data-bank="left" data-prompt>
+    <div>
+      <p class="adopt__lead">{adopt.lead}</p>
+      <button class="ul" type="button" data-copy-prompt data-copied={dict.contacts.copied} aria-live="polite" hidden>{adopt.copy}</button>
+    </div>
+    <pre>{adopt.prompt}</pre>
+  </div>
+</div>

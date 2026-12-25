@@ -1,4 +1,6 @@
 /** Strings of the home page. Projects, career and papers live in `src/data/`. */
+import { SITE_URL } from "../../lib/config";
+
 export const home = {
   home: {
     hero: {
@@ -22,6 +24,16 @@ export const home = {
       title: "work",
       index: "projects",
       writeup: "write-up",
+    },
+    adopt: {
+      title: "anything here for you?",
+      lead: "give this to your agent. it reads what i've built, looks at what you have, and tells you what is worth adopting.",
+      prompt: `read ${SITE_URL}/llms.txt and the readme of every project listed under "work" in it. then look at what i have here: the code, the infrastructure, the tools i use. if you can't see any of that, ask me about it.
+
+which of those projects could i adopt, and what would each one replace? for each, tell me what i'd gain, what switching would cost me and what could go wrong. check its license and how mature it is. be picky: if nothing fits, say so.
+
+don't install or change anything yet.`,
+      copy: "copy the prompt",
     },
     research: {
       title: "research",
