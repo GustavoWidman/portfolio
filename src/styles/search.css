@@ -1,0 +1,305 @@
+/*
+ * The search (`src/scripts/search/`), part of its script and not of any page. The field on the
+ * river of the blog's first page is in `blog-home.css`.
+ */
+
+/* ------------------------------------------------------------ the surface */
+.surface {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 32px;
+  pointer-events: none;
+}
+
+/* The drawn line takes the place of the written one, and waves rise out of it. */
+.field__line {
+  position: relative;
+}
+
+.field__line:has([data-live]) {
+  overflow: visible;
+  font-size: 0;
+  letter-spacing: 0;
+}
+
+.field__line .surface {
+  top: -9px;
+}
+
+/* ------------------------------------------------------------ what is found */
+.hits__say {
+  margin-bottom: 6px;
+  color: var(--fg-2);
+  font-size: var(--fs-ui);
+}
+
+.hits__list {
+  position: relative;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  margin-left: calc(-1 * var(--side));
+  padding-left: var(--side);
+  scrollbar-width: none;
+}
+
+.hits {
+  --side: 30px;
+}
+
+.hits__mark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding-top: 10px;
+  color: var(--salmon);
+  font: 400 var(--fs-lead) / 28px var(--mono);
+  transition: transform 150ms var(--ease-out);
+}
+
+.hits__mark[hidden] {
+  display: none;
+}
+
+.hit {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 24px;
+  align-items: baseline;
+  padding-block: 10px;
+  color: var(--fg);
+  text-decoration: none;
+}
+
+/* What the current looks like where it writes; a row is written by one on each of its lines. */
+.hit::before,
+.hit::after {
+  content: "-~=~";
+  position: absolute;
+  top: 10px;
+  left: 0;
+  color: var(--water);
+  font: 400 15.5px / 28px var(--mono);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.hit::after {
+  top: 38px;
+  line-height: 22px;
+}
+
+.hit__title {
+  font-size: var(--fs-lead);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 28px;
+  text-wrap: balance;
+}
+
+.hit__date {
+  color: var(--fg-3);
+  font-size: var(--fs-meta);
+  white-space: nowrap;
+}
+
+.hit__where {
+  display: block;
+  overflow: hidden;
+  grid-column: 1 / -1;
+  color: var(--fg-2);
+  font-size: var(--fs-ui);
+  line-height: 22px;
+  text-overflow: ellipsis;
+  text-transform: lowercase;
+  white-space: nowrap;
+}
+
+.hit__where b {
+  margin-right: 0.5em;
+  color: var(--fg);
+  font-weight: 500;
+}
+
+.hit mark {
+  background: none;
+  color: var(--salmon);
+}
+
+/* On the river: the water makes room for what is written in it. */
+.field .hits {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: max(var(--gx), calc((100% - var(--maxw)) / 2));
+  width: min(640px, 100% - 2 * var(--gx));
+}
+
+.field .hits__list {
+  max-height: calc(var(--room, 400px) - 20px);
+}
+
+.field::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 100%;
+  left: 0;
+  width: min(100%, max(var(--gx), (100% - var(--maxw)) / 2) + 820px);
+  height: 100vh;
+  background: var(--bg);
+  mask: linear-gradient(90deg, #000 calc(100% - 180px), transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms;
+}
+
+.field[data-open]::after {
+  opacity: 1;
+}
+
+.opening:has([data-open]) {
+  overflow: clip;
+}
+
+/* ------------------------------------------------------------ over a page */
+.find {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: clip;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  touch-action: pan-y;
+  --find-ground: oklch(var(--tint-l) var(--tint-c) 205);
+  --level: clamp(40px, 13vh, 130px);
+}
+
+.find__veil {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in oklab, var(--bg) 93%, transparent);
+}
+
+.find__body {
+  position: absolute;
+  top: calc(var(--off, 0px) + var(--level));
+  left: 0;
+  width: 100%;
+  height: calc(var(--tall, 100%) - var(--level));
+}
+
+.find .field__in {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 58px;
+}
+
+.find input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: none;
+  color: var(--fg);
+  font: 500 clamp(24px, 2.1vw, 30px) / 1.2 var(--sans);
+  letter-spacing: -0.025em;
+  caret-color: var(--salmon);
+}
+
+.find input::placeholder {
+  color: var(--fg-3);
+  opacity: 1;
+}
+
+.find button {
+  min-width: 44px;
+  height: 44px;
+  color: var(--fg-2);
+  font-size: var(--fs-ui);
+  text-align: right;
+}
+
+.find .surface {
+  top: 48px;
+}
+
+.find__water {
+  position: absolute;
+  top: 80px;
+  left: 0;
+  width: 100%;
+  /* Far enough down to fill the window while it rises and behind the keyboard. */
+  height: 200vh;
+  background: var(--find-ground);
+}
+
+.find .hits {
+  max-width: 760px;
+  padding-top: 8px;
+}
+
+.find .hits__list {
+  max-height: calc(var(--tall, 100vh) - var(--level) - 130px);
+}
+
+@media (hover: hover) {
+  .find button:hover {
+    color: var(--fg);
+  }
+}
+
+@media (max-width: 899px) {
+  .find {
+    --level: max(6px, env(safe-area-inset-top));
+  }
+
+  .find__veil {
+    background: var(--bg);
+  }
+
+  .hits {
+    --side: 17px;
+  }
+
+  .hits__mark {
+    font-size: 17px;
+  }
+
+  .hit__title {
+    font-size: 18px;
+    line-height: 24px;
+  }
+
+  .hits__mark {
+    line-height: 24px;
+  }
+
+  .hit__date {
+    display: none;
+  }
+
+  .hit__title {
+    grid-column: 1 / -1;
+  }
+
+  /* Two lines of the text: a phone has little of the width and all of the scrolling. */
+  .hit__where {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 20px;
+    white-space: normal;
+  }
+}
