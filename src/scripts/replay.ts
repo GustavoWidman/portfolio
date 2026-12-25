@@ -8,12 +8,22 @@
  * motion), pauses when it leaves and resumes when it comes back. Play/pause, the barcode
  * (a range input over it) and the list of notes take over from there.
  */
+import { onFrame } from "./clock";
 import { calm, onCalm } from "./motion";
-import { commandAt, failedBuilds, SCREEN_LINES, schedule, sessionLines } from "./replay-model";
+import {
+  commandAt,
+  failedBuilds,
+  SCREEN_LINES,
+  schedule,
+  sessionLines,
+  splitOptions,
+} from "./replay-model";
 import type { ReplayData, ReplayLine } from "./replay-model";
 
 /** Seconds on the last command before the result shows. */
 const END_HOLD = 0.8;
+/** Seconds after which there is something on the screen. */
+const BEGUN = 4;
 
 /** One terminal line; the renderer builds the same markup (`lineElement` in replays.ts). */
 function lineElement(line: ReplayLine): HTMLElement {
@@ -23,7 +33,14 @@ function lineElement(line: ReplayLine): HTMLElement {
     const prompt = document.createElement("span");
     prompt.className = "rl__p";
     prompt.textContent = "$ ";
-    div.append(prompt, line.text);
+    div.append(prompt);
+    splitOptions(line.text).forEach((part, i) => {
+      if (i % 2 === 0) return div.append(part);
+      const option = document.createElement("span");
+      option.className = "nb";
+      option.textContent = part;
+      div.append(option);
+    });
   } else if (line.kind === "say" && line.mark && line.text.includes(line.mark)) {
     const at = line.text.indexOf(line.mark);
     const mark = document.createElement("mark");
@@ -35,7 +52,7 @@ function lineElement(line: ReplayLine): HTMLElement {
   return div;
 }
 
-export function mountReplay(figure: HTMLElement, data: ReplayData): void {
+export function mountReplay(figure: HTMLElement, data: ReplayData, signal: AbortSignal): void {
   const part = <T extends Element = HTMLElement>(name: string): T =>
     figure.querySelector<T>(`[data-replay-${name}]`)!;
   const term = part("term");
@@ -73,8 +90,7 @@ export function mountReplay(figure: HTMLElement, data: ReplayData): void {
   let t = total;
   let shown = -1;
   let playing = false;
-  let frame = 0;
-  let previous = 0;
+  let halt = (): void => {};
   let started = false;
   /** Paused because the figure left the viewport, not by the reader. */
   let resume = false;
@@ -105,20 +121,15 @@ export function mountReplay(figure: HTMLElement, data: ReplayData): void {
     button.textContent = playing ? labels.lPause! : t >= total ? labels.lAgain! : labels.lPlay!;
   };
 
-  const tick = (now: number): void => {
-    t = Math.min(total, t + Math.min(0.1, (now - previous) / 1000));
-    previous = now;
+  const tick = (_time: number, step: number): void => {
+    t = Math.min(total, t + step);
     draw(commandAt(starts, t), t >= total);
-    if (t >= total) {
-      stop();
-      return;
-    }
-    frame = requestAnimationFrame(tick);
+    if (t >= total) stop();
   };
 
   function stop(): void {
     playing = false;
-    cancelAnimationFrame(frame);
+    halt();
     label();
   }
 
@@ -128,8 +139,7 @@ export function mountReplay(figure: HTMLElement, data: ReplayData): void {
     started = true;
     playing = true;
     figure.dataset.active = "";
-    previous = performance.now();
-    frame = requestAnimationFrame(tick);
+    halt = onFrame(tick, 2, signal);
     label();
   }
 
@@ -150,27 +160,38 @@ export function mountReplay(figure: HTMLElement, data: ReplayData): void {
   seek.addEventListener("input", () => seekTo(Number(seek.value), playing));
   for (const n of notes) n.b.addEventListener("click", () => seekTo(n.at, true));
 
-  new IntersectionObserver(
-    ([entry]) => {
-      if (entry.isIntersecting) {
+  // It starts when most of the screen is in view, and goes on until most of it is not.
+  const observer = new IntersectionObserver(
+    (entries) => {
+      const { intersectionRatio: seen } = entries.at(-1)!;
+      if (seen >= 0.6) {
         if (resume || (!started && !calm())) {
           resume = false;
           if (!started) t = 0;
           play();
         }
-      } else if (playing) {
+      } else if (seen < 0.25 && playing) {
         stop();
-        resume = true;
+        // hardly begun, it goes back to how it was found, and not to an empty screen
+        if (t < BEGUN) {
+          t = total;
+          started = false;
+          delete figure.dataset.active;
+          draw(count, true);
+          label();
+        } else resume = true;
       }
     },
-    { threshold: 0.6 },
-  ).observe(part("term"));
+    { threshold: [0.24, 0.6] },
+  );
+  observer.observe(term);
+  signal.addEventListener("abort", () => observer.disconnect(), { once: true });
 
   onCalm((still) => {
     if (!still) return;
     resume = false;
     if (playing) stop();
-  });
+  }, signal);
 
   for (const control of [button, seek, ...noteButtons]) control.disabled = false;
   figure.dataset.ready = "";

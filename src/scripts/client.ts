@@ -1,34 +1,37 @@
 /**
- * The site's only deferred module: a registry of features. Each entry is a selector and
- * the `init` of one feature module, which runs only when the page contains a match, so a
- * feature costs nothing on pages without its elements. Features own their elements and
- * talk to each other through exported functions and document events (`themechange`,
- * `mailcopied`), never through each other's DOM.
+ * The one module every page asks for. What stays from page to page (the bar, the theme, the
+ * language, scrolling, travelling) starts here once; what belongs to a page is registered with
+ * `feature` and starts on every page that has an element for it.
+ *
+ * Features own their elements and talk to each other through exported functions and document
+ * events (`themechange`, `languagechange`, `mailcopied`), never through each other's DOM.
  */
 import { init as bar } from "./features/bar";
 import { init as code } from "./features/code";
 import { init as countdown } from "./features/countdown";
 import { init as language } from "./features/language";
+import { init as look } from "./features/look";
 import { init as mail } from "./features/mail";
+import { init as menu } from "./features/menu";
 import { init as replay } from "./features/replay";
-import { init as reveal } from "./features/reveal";
 import { init as scroll } from "./features/scroll";
 import { init as still } from "./features/still";
 import { init as theme } from "./features/theme";
+import { feature } from "./page";
+import { init as search } from "./search/keys";
+import { init as travel } from "./travel";
 
-const FEATURES: readonly (readonly [selector: string, init: () => void])[] = [
-  ["[data-theme-toggle]", theme],
-  ["a[data-lang-switch]", language],
-  ["body", scroll],
-  ["[data-bar]", bar],
-  ["[data-reveal]", reveal],
-  ["[data-copy-mail]", mail],
-  ["[data-still]", still],
-  ["[data-copy-code]", code],
-  ["[data-countdown]", countdown],
-  ["figure[data-replay]", replay],
-];
-
-for (const [selector, init] of FEATURES) {
-  if (document.querySelector(selector)) init();
+for (const start of [theme, language, scroll, travel, bar, mail, menu, still, search]) {
+  try {
+    start();
+  } catch (error) {
+    reportError(error); // one broken feature does not take the others with it
+  }
 }
+// Tells the styles that the bar has its script.
+document.documentElement.classList.add("live");
+
+feature("[data-copy-code], .table-wrap", code);
+feature("[data-countdown]", countdown);
+feature("figure[data-replay]", replay);
+feature("[data-look]", look);

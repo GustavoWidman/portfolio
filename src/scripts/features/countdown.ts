@@ -2,9 +2,11 @@
  * Scheduled posts: `[data-countdown]` shows a live countdown to `data-release` and reloads
  * the page once at zero.
  */
+import type { Page } from "../page";
+
 const pad = (value: number): string => String(value).padStart(2, "0");
 
-export function init(): void {
+export function init(_: HTMLElement, { signal }: Page): void {
   const timers = [...document.querySelectorAll<HTMLElement>("[data-countdown]")];
   const tick = (): void => {
     const now = Date.now();
@@ -37,7 +39,8 @@ export function init(): void {
           reloaded = true;
         }
         if (!reloaded) {
-          setTimeout(() => location.reload(), 1000);
+          const soon = setTimeout(() => location.reload(), 1000);
+          signal.addEventListener("abort", () => clearTimeout(soon), { once: true });
         } else {
           const note = timer.querySelector<HTMLElement>("[data-countdown-done]");
           if (note) note.hidden = false;
@@ -46,5 +49,6 @@ export function init(): void {
     }
   };
   tick();
-  setInterval(tick, 1000);
+  const timer = setInterval(tick, 1000);
+  signal.addEventListener("abort", () => clearInterval(timer), { once: true });
 }

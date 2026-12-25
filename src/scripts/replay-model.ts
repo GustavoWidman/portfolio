@@ -44,6 +44,14 @@ export type ReplayLine =
   | { kind: "err"; text: string }
   | { kind: "say"; text: string; mark?: string };
 
+/**
+ * A text cut around its command-line options, which are at the odd places: a browser may
+ * break a line after any hyphen, so `--release` has to be held together.
+ */
+export function splitOptions(text: string): string[] {
+  return text.split(/((?<=\s)--?\w[\w-]{0,24})/);
+}
+
 /** Every terminal line of the session in order, and `ends[k]`: the line count after command k. */
 export function sessionLines(data: ReplayData): { lines: ReplayLine[]; ends: number[] } {
   const quotes = new Map<number, ReplayQuote[]>();

@@ -1,0 +1,60 @@
+/*
+ * A post image at a size it can be read at (`src/scripts/look.ts`), part of its script and not
+ * of any page.
+ */
+.look {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--bg);
+  scrollbar-width: none;
+  cursor: zoom-out;
+}
+
+.look::backdrop {
+  background: none;
+}
+
+.look__room {
+  display: grid;
+  width: max-content;
+  min-width: 100%;
+  min-height: 100%;
+  place-items: center;
+}
+
+.look img {
+  display: block;
+  max-width: none;
+  border-radius: var(--radius);
+  background: 0 0 / 100% 100% no-repeat;
+  filter: var(--img-filter);
+}
+
+.look img[data-dark] {
+  filter: none;
+}
+
+.look button {
+  position: fixed;
+  z-index: 1;
+  top: max(8px, env(safe-area-inset-top));
+  right: 8px;
+  height: 44px;
+  padding-inline: 16px;
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.look button:hover {
+  color: var(--salmon);
+}

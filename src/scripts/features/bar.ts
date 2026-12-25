@@ -1,18 +1,31 @@
 /**
- * The bar at the top. On the home page the name appears once the large one has scrolled
- * away, and the mark under the links glides to the section being read. On other pages the
- * mark rests under the current page's link.
+ * The bar at the top. The opening of the home page and of the blog has the window to itself:
+ * there the bar waits until the page moves, a pointer comes near the top edge, or the keyboard
+ * reaches one of its links. On the home page the name appears once the large one has scrolled
+ * away, and the mark under the links glides to the section being read. On other pages the mark
+ * rests under the link that leads to where the page belongs.
  */
+import { onPage, currentPage } from "../page";
+import type { Page } from "../page";
+
 const LINE = 0.4; // the section crossing this height of the window is the one being read
+/** Pixels of scrolling that bring the bar in and send it away again. */
+const COME = 56;
+const GO = 24;
+/** Height of the strip at the top edge where a pointer brings it in. */
+const NEAR = 76;
 
 export function init(): void {
   const bar = document.querySelector<HTMLElement>("[data-bar]")!;
   const mark = bar.querySelector<HTMLElement>("[data-bar-mark]")!;
   const nav = mark.parentElement!;
   const links = [...bar.querySelectorAll<HTMLAnchorElement>("[data-section]")];
-  const home = document.body.dataset.page === "home";
-  const title = document.querySelector("h1");
+  let sections: { link: HTMLAnchorElement; top: number }[] = [];
+  let title = 0; // where the large name ends
+  let end = 0; // where the page does
+  let page: Page;
   let current: HTMLElement | undefined;
+  let hovered = false;
 
   const place = (): void => {
     const shown = current && current.getClientRects().length > 0;
@@ -25,36 +38,71 @@ export function init(): void {
   };
   const choose = (link: HTMLElement | undefined): void => {
     if (link === current) return;
-    if (home) {
+    if (page.kind === "home") {
       current?.removeAttribute("aria-current");
       link?.setAttribute("aria-current", "true");
     }
     current = link;
     place();
   };
-  const read = (): void => {
+  const rest = (): void => {
+    const opens = page.kind === "home" || page.kind === "blog";
+    const away = bar.hasAttribute("data-rest") ? scrollY < COME : scrollY < GO;
+    bar.toggleAttribute("data-rest", opens && away && !hovered);
     bar.toggleAttribute("data-away", scrollY > 8);
-    if (!home) return;
-    bar.toggleAttribute(
-      "data-named",
-      !title || title.getBoundingClientRect().bottom < bar.offsetHeight,
-    );
-    const line = innerHeight * LINE;
+  };
+  const read = (): void => {
+    rest();
+    if (page.kind !== "home") return;
+    bar.toggleAttribute("data-named", scrollY > title - bar.offsetHeight);
+    const line = scrollY + innerHeight * LINE;
     let found: HTMLElement | undefined;
-    for (const link of links) {
-      const section = document.getElementById(link.dataset.section ?? "");
-      if (section && section.getBoundingClientRect().top <= line) found = link;
-    }
+    for (const { link, top } of sections) if (top <= line) found = link;
     // The last section may be too short to reach the line.
-    if (scrollY + innerHeight >= document.documentElement.scrollHeight - 4) found = links.at(-1);
+    if (scrollY + innerHeight >= end - 4) found = sections.at(-1)?.link;
     choose(found);
   };
-  if (!home) {
-    bar.setAttribute("data-named", "");
-    choose(links.find((link) => link.hasAttribute("aria-current")));
-  }
-  read();
+  const measure = (): void => {
+    end = document.documentElement.scrollHeight;
+    title = (document.querySelector("h1")?.getBoundingClientRect().bottom ?? 0) + scrollY;
+    sections =
+      page.kind === "home"
+        ? links.flatMap((link) => {
+            const section = document.getElementById(link.dataset.section ?? "");
+            return section ? [{ link, top: section.getBoundingClientRect().top + scrollY }] : [];
+          })
+        : [];
+    read();
+    place();
+  };
+  const size = new ResizeObserver(measure);
+  const enter = (next: Page): void => {
+    page = next;
+    size.disconnect();
+    size.observe(document.querySelector("main")!);
+    size.observe(nav);
+    if (page.kind !== "home") {
+      bar.setAttribute("data-named", "");
+      choose(links.find((link) => link.hasAttribute("aria-current")));
+    }
+    measure();
+  };
+  enter(currentPage());
+  onPage(enter);
+  // The bar of the other language does not say which section is being read.
+  document.addEventListener("languagechange", () => {
+    if (page.kind === "home") current?.setAttribute("aria-current", "true");
+  });
   addEventListener("scroll", read, { passive: true });
-  addEventListener("resize", () => (read(), place()));
+  addEventListener(
+    "pointermove",
+    ({ clientY, pointerType }) => {
+      const near = pointerType !== "touch" && clientY < NEAR;
+      if (near === hovered) return;
+      hovered = near;
+      rest();
+    },
+    { passive: true },
+  );
   void document.fonts?.ready.then(place);
 }
