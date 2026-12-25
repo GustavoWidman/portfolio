@@ -1,0 +1,152 @@
+name: release
+
+# A push to master that brings a version with no release yet is checked, built for each system,
+# and pushed to the cache, where portfolio-<system> pins the newest site, then tagged and
+# released at that commit. A push that releases nothing, such as a pull request labeled
+# no-release, builds nothing.
+
+on:
+  push:
+    branches: [master]
+
+concurrency:
+  group: release-master
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Find a version to release
+    runs-on: ubuntu-24.04
+    outputs:
+      release: ${{ steps.find.outputs.release }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(python3 .github/scripts/version.py current)"
+          # a lookup by tag never returns a draft; see release-tag.sh
+          releases=$(gh api --paginate 'repos/{owner}/{repo}/releases?per_page=100')
+          if jq -es --arg tag "$tag" 'any(.[][]; .tag_name == $tag)' <<< "$releases" > /dev/null; then
+            echo "$tag is already released; nothing to build"
+            printf 'release=false\n' >> "$GITHUB_OUTPUT"
+          else
+            echo "Releasing $tag"
+            printf 'release=true\n' >> "$GITHUB_OUTPUT"
+          fi
+
+  # A pull request merged by rebase lands with the tree its check already ran on, so the
+  # release reuses that check instead of repeating it. Any other push, or a failed lookup,
+  # runs the full check.
+  checked:
+    name: Find a passing check of this tree
+    needs: version
+    if: needs.version.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.find.outputs.run }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if run=$(.github/scripts/checked-tree "$GITHUB_SHA"); then
+            echo "Reusing $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run"
+            printf 'run=%s\n' "$run" >> "$GITHUB_OUTPUT"
+          fi
+
+  validate:
+    needs: checked
+    uses: ./.github/workflows/check.yml
+    with:
+      site: ${{ needs.checked.outputs.run == '' }}
+
+  cache:
+    name: Cache ${{ matrix.system }}
+    needs: validate
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: x86_64-linux
+            runner: ubuntu-24.04
+          - system: aarch64-linux
+            runner: ubuntu-24.04-arm
+          - system: aarch64-darwin
+            runner: macos-15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+      - id: nix
+        uses: ./.github/actions/nix
+      - name: Configure the niks3 cache
+        id: cache
+        uses: Mic92/niks3-action@v1
+        with:
+          server-url: https://cache.r3dlust.com
+          # behind cache.nixos.org: this cache only needs to answer for our own packages
+          substituter: https://cache.r3dlust.com?priority=60
+          # otherwise the action pushes every path the job builds; only the package
+          # is published, below
+          skip-push: true
+      - name: Check upload authorization before building
+        env:
+          NIKS3_BIN: ${{ steps.cache.outputs.binary-dir }}/niks3
+          NIKS3_AUTH_TOKEN_SCRIPT: ${{ steps.cache.outputs.auth-token-script }}
+        run: |
+          set -euo pipefail
+          : "${NIKS3_AUTH_TOKEN_SCRIPT:?cache discovery gave no OIDC token command}"
+          # Three tries, as in publish-cache: the token request to GitHub fails now and then.
+          for attempt in 1 2 3; do
+            if "$NIKS3_BIN" pins list --server-url https://cache.r3dlust.com \
+              --auth-token-script "$NIKS3_AUTH_TOKEN_SCRIPT" --json > /dev/null; then
+              exit 0
+            fi
+            sleep $((attempt * 15))
+          done
+          exit 1
+      - run: nix build .#default --print-build-logs
+      # Pull requests start from what master saved.
+      - if: steps.nix.outputs.hit != 'true'
+        uses: ./.github/actions/nix/save
+        with:
+          key: ${{ steps.nix.outputs.key }}
+      - name: Publish and pin the site
+        env:
+          NIKS3_BIN: ${{ steps.cache.outputs.binary-dir }}/niks3
+          NIKS3_AUTH_TOKEN_SCRIPT: ${{ steps.cache.outputs.auth-token-script }}
+          NIKS3_SERVER_URL: https://cache.r3dlust.com
+        run: .github/scripts/publish-cache "${{ matrix.system }}" "$(readlink result)"
+
+  release:
+    needs: cache
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Tag and release a new version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ github.sha }}
+        run: bash .github/scripts/release-tag.sh

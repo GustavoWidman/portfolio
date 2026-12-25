@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# The packages `node-modules` and `images` of the flake, as a local binary cache.
+#
+#   inputs key <prefix>   prints key=<prefix>-<hash of both store paths>
+#   inputs export <dir>   replaces <dir> with a binary cache of both, and fails when one of them
+#                         would have to be built, as after a job that stopped early
+set -euo pipefail
+
+packages=(.#node-modules .#images)
+
+case "${1:-}" in
+  key)
+    prefix=${2:?usage: inputs key <prefix>}
+    paths=$(for package in "${packages[@]}"; do nix eval --raw "$package.outPath"; done)
+    printf 'key=%s-%s\n' "$prefix" "$(shasum -a 256 <<< "$paths" | cut -c1-32)"
+    ;;
+  export)
+    dir=${2:?usage: inputs export <dir>}
+    nix build --no-link --max-jobs 0 "${packages[@]}"
+    rm -rf "$dir"
+    nix copy --to "file://$dir?compression=zstd&parallel-compression=true" "${packages[@]}"
+    du -sh "$dir"
+    ;;
+  *)
+    printf 'usage: %s key <prefix> | export <dir>\n' "$0" >&2
+    exit 64
+    ;;
+esac
