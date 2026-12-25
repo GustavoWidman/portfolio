@@ -165,6 +165,7 @@ ${career.join("\n")}
 - [Email](mailto:${PROFILE.contact.email}): ${PROFILE.contact.email}
 - [GitHub](${PROFILE.contact.github})
 - [LinkedIn](${PROFILE.contact.linkedin})
+- [X](${PROFILE.contact.x})
 - [Résumé in English](${SITE_URL}${PROFILE.contact.resume.en})
 - [Résumé in Portuguese](${SITE_URL}${PROFILE.contact.resume.pt})`;
 }

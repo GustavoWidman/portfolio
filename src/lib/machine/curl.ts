@@ -82,11 +82,12 @@ export function curlCard(posts: Post[], lang: Language): string {
   gap();
 
   say({ text: home.contact.title, ink: "strong" });
-  const { email, github, linkedin } = PROFILE.contact;
+  const { email, github, linkedin, x } = PROFILE.contact;
   const rows: [string, string, string][] = [
     [contacts.email, email, `mailto:${email}`],
     ["github", bare(github), github],
     ["linkedin", bare(linkedin), linkedin],
+    ["x", bare(x), x],
     [pick(WORDS.agent, lang), bare(`${SITE_URL}/llms.txt`), `${SITE_URL}/llms.txt`],
     [pick(WORDS.source, lang), bare(PROFILE.source), PROFILE.source],
   ];

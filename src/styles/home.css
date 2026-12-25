@@ -57,7 +57,13 @@
   color: var(--salmon);
 }
 
-@media (max-width: 360px) {
+@media (max-width: 720px) {
+  .hero__links {
+    gap: 0 clamp(14px, 8vw - 11.2px, 20px);
+  }
+}
+
+@media (max-width: 400px) {
   .hero__links .menu ul {
     right: -16px;
     left: auto;
