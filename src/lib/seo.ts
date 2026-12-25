@@ -70,7 +70,7 @@ function person(lang: Language): JsonLd {
     worksFor: { "@type": "Organization", name: PROFILE.employer },
     alumniOf: { "@type": "CollegeOrUniversity", name: PROFILE.college },
     knowsAbout: [...PROFILE.topics],
-    sameAs: [AUTHOR.github, AUTHOR.linkedin],
+    sameAs: [AUTHOR.github, AUTHOR.linkedin, AUTHOR.x],
   };
 }
 

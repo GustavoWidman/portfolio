@@ -394,6 +394,11 @@ table {
     position: absolute;
     inset: -10px -11px;
   }
+
+  /* A name of one letter is no target by itself, so it takes the gaps on both of its sides. */
+  a.ul--letter::before {
+    inset-inline: -16px;
+  }
 }
 
 /* A link that opens a few more. */
@@ -911,13 +916,13 @@ html:not(.js) .bar__search {
 
   /* The résumé is the last of the row, so its menu opens toward the middle of the window. */
   .foot .menu ul {
-    right: -16px;
+    right: -4px;
     left: auto;
   }
 
   .foot__links {
     grid-column: 2;
-    gap: 0 clamp(10px, 4.4vw, 20px);
+    gap: 0 clamp(10px, 8.5vw - 17.5px, 20px);
     margin-top: 0;
   }
 
@@ -932,7 +937,7 @@ html:not(.js) .bar__search {
   }
 }
 
-@media (max-width: 350px) {
+@media (max-width: 359px) {
   .foot__copy,
   .foot__links {
     font-size: var(--fs-ui);

@@ -27,6 +27,7 @@ export const PROFILE = {
     email: AUTHOR.email,
     github: AUTHOR.github,
     linkedin: AUTHOR.linkedin,
+    x: AUTHOR.x,
     resume: { en: "/resume-en.pdf", pt: "/resume-pt.pdf" } satisfies Localized,
   },
   source: AUTHOR.source,

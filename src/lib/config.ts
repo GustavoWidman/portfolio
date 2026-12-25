@@ -34,6 +34,7 @@ export const AUTHOR = {
   email: "gustavowidman@gmail.com",
   github: "https://github.com/GustavoWidman",
   linkedin: "https://www.linkedin.com/in/gustavo-widman",
+  x: "https://x.com/r3dlvst",
   source: "https://github.com/GustavoWidman/portfolio",
 } as const;
 
