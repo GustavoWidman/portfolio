@@ -27,6 +27,8 @@ const { lang, host, meta, shell, page } = Astro.props;
 const dict = t(lang);
 const ogLocale = lang === "pt" ? "pt_BR" : "en_US";
 const ogLocaleAlternate = lang === "pt" ? "en_US" : "pt_BR";
+/** Raise it when the icons change: browsers keep one for as long as its address stays the same. */
+const ICONS = "?v=2";
 ---
 
 <meta charset="utf-8" />
@@ -72,9 +74,9 @@ const ogLocaleAlternate = lang === "pt" ? "en_US" : "pt_BR";
 <meta name="color-scheme" content="light dark" />
 <meta name="theme-color" content="#f3f6f5" media="(prefers-color-scheme: light)" />
 <meta name="theme-color" content="#0b1213" media="(prefers-color-scheme: dark)" />
-<link rel="icon" href="/favicon.ico" sizes="32x32" />
-<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="icon" href={`/favicon.ico${ICONS}`} sizes="32x32" />
+<link rel="icon" href={`/favicon.svg${ICONS}`} type="image/svg+xml" />
+<link rel="apple-touch-icon" href={`/apple-touch-icon.png${ICONS}`} />
 <script is:inline set:html={headScript()} />
 {[onest, commitMono].map((font) => <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />)}
 <style is:inline set:html={shell} />
