@@ -8,6 +8,7 @@ import { unified } from "unified";
 import type { Element, ElementContent, Root, RootContent } from "hast";
 
 import { READING_WPM } from "../config";
+import { newTab } from "../urls";
 import { parseCodeMeta, renderCodeBlock } from "./code";
 import { holdCompounds, holdInlineCode, holdOptions } from "./hold";
 import { parseReplayBlock, REPLAY_LANG, replaySource } from "./replay-refs";
@@ -52,7 +53,6 @@ export interface RenderOptions {
   warn?: (message: string) => void;
 }
 
-const EXTERNAL_HREF = /^\w+:|^\/\//;
 /** `hamming-rust/pt.mdx` links `./imgs/https://github.com/…`; the intended target is the URL. */
 const IMAGE_DIR_URL = /^\.\/imgs\/(\w+:\/\/.+)$/;
 const HEADING = /^h([1-6])$/;
@@ -345,10 +345,7 @@ export async function renderMarkdown(
           href = misplaced[1];
           child.properties.href = href;
         }
-        if (EXTERNAL_HREF.test(href)) {
-          child.properties.target = "_blank";
-          child.properties.rel = ["noreferrer", "noopener"];
-        }
+        Object.assign(child.properties, newTab(href));
       }
 
       await transform(child);

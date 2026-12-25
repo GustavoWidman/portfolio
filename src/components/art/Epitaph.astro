@@ -1,6 +1,7 @@
 ---
 import { BOOT, COPY, EVERYDAY, README_URL, SIDES, milliseconds } from "../../data/epitaph";
 import { text } from "../../data/types";
+import { newTab } from "../../lib/urls";
 import type { Language } from "../../lib/config";
 
 interface Props {
@@ -61,6 +62,6 @@ const log = Array.from({ length: 60 }, (_, i) => (line + line).slice((i * 17) % 
   <p class="epi__note">
     <span class="epi__long">{copy.machine} {copy.worse}</span>
     <span class="epi__short">{copy.short}</span>{" "}
-    <a class="ul" href={README_URL}>{copy.source}</a>
+    <a class="ul" href={README_URL} {...newTab(README_URL)}>{copy.source}</a>
   </p>
 </div>

@@ -7,7 +7,7 @@ import Base from "../../layouts/Base.astro";
 import { getPosts } from "../../lib/posts";
 import { servedPosts } from "../../lib/release";
 import { homeMeta } from "../../lib/seo";
-import { blogIndexHref, postHref } from "../../lib/urls";
+import { blogIndexHref, newTab, postHref } from "../../lib/urls";
 import Research from "../home/Research.astro";
 import Rich from "../home/Rich.astro";
 import Work from "../home/Work.astro";
@@ -44,8 +44,8 @@ const posts = new Map(
         <p class="hero__lead">{h.hero.lead}</p>
         <p class="hero__role">{h.hero.role}</p>
         <ul class="hero__links" aria-label={contacts.label}>
-          <li><a class="ul" href={AUTHOR.github}>github</a></li>
-          <li><a class="ul" href={AUTHOR.linkedin}>linkedin</a></li>
+          <li><a class="ul" href={AUTHOR.github} {...newTab(AUTHOR.github)}>github</a></li>
+          <li><a class="ul" href={AUTHOR.linkedin} {...newTab(AUTHOR.linkedin)}>linkedin</a></li>
           <li><ResumeMenu lang={lang} host={host} /></li>
           <li>
             <a class="ul" href={`mailto:${AUTHOR.email}`} data-copy-mail data-copied={contacts.copied}>{contacts.email}</a>

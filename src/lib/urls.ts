@@ -29,6 +29,12 @@ export function portfolioFileHref(host: HostKind, path: string): string {
   return host === "main" ? path : `${SITE_URL}${path}`;
 }
 
+/** Attributes of a link to `href`: one that leaves the site opens in a new tab. */
+export function newTab(href: string): { target?: "_blank"; rel?: string } {
+  const leaves = /^(https?:)?\/\//.test(href) && new URL(href, SITE_URL).origin !== SITE_URL;
+  return leaves ? { target: "_blank", rel: "noreferrer noopener" } : {};
+}
+
 export function feedHref(host: HostKind): string {
   return host === "main" ? "/blog/rss.xml" : "/rss.xml";
 }

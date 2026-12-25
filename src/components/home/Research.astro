@@ -3,6 +3,7 @@ import { PAPERS } from "../../data/research";
 import { pick, text } from "../../data/types";
 import type { Paper } from "../../data/research";
 import type { Language } from "../../lib/config";
+import { newTab } from "../../lib/urls";
 import { t } from "../../i18n";
 import Gungnir from "../art/Gungnir.astro";
 import Lsh from "../art/Lsh.astro";
@@ -49,7 +50,7 @@ const links = (paper: Paper): { href: string; label: string }[] => {
                   <p class="paper__note">{pick(paper.note, lang)}</p>
                   <p class="paper__links">
                     {links(paper).map((link) => (
-                      <a class="ul" href={link.href}>
+                      <a class="ul" href={link.href} {...newTab(link.href)}>
                         {link.label}
                       </a>
                     ))}

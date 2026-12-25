@@ -1,6 +1,7 @@
 ---
 import { BENCHMARKS, BENCHMARKS_URL, COPY, SERVERS } from "../../data/upstreamer";
 import { text } from "../../data/types";
+import { newTab } from "../../lib/urls";
 import type { Language } from "../../lib/config";
 
 interface Props {
@@ -56,7 +57,7 @@ const water = "-=~-.:-==+=-~-.-=+*+=-:.-~==-:-=+=~-.".repeat(5);
     <span><span data-note>{first.note[lang]}</span>, {copy.machine}.</span>
     <span class="ups__more">
       <button type="button" data-all hidden><span class="ul"></span></button>
-      <a class="ul" href={BENCHMARKS_URL}>{copy.source}</a>
+      <a class="ul" href={BENCHMARKS_URL} {...newTab(BENCHMARKS_URL)}>{copy.source}</a>
     </span>
   </p>
 </div>

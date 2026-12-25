@@ -1,5 +1,6 @@
 ---
 import { AUTHOR } from "../lib/config";
+import { newTab } from "../lib/urls";
 import type { HostKind, Language } from "../lib/config";
 import { t } from "../i18n";
 import ResumeMenu from "./ResumeMenu.astro";
@@ -23,12 +24,12 @@ const c = dict.home.contact;
       <button type="button" class="foot__copy" data-copy-mail-button data-calm hidden aria-live="polite" data-copied={dict.contacts.copied}>{c.copy}</button>
     </p>
     <ul class="foot__links" data-calm>
-      <li><a class="ul" href={AUTHOR.github}>github</a></li>
-      <li><a class="ul" href={AUTHOR.linkedin}>linkedin</a></li>
+      <li><a class="ul" href={AUTHOR.github} {...newTab(AUTHOR.github)}>github</a></li>
+      <li><a class="ul" href={AUTHOR.linkedin} {...newTab(AUTHOR.linkedin)}>linkedin</a></li>
       <li><ResumeMenu lang={lang} host={host} up /></li>
     </ul>
     <ul class="foot__small" data-calm>
-      <li><a class="ul" href={AUTHOR.source}>{dict.footer.source}</a></li>
+      <li><a class="ul" href={AUTHOR.source} {...newTab(AUTHOR.source)}>{dict.footer.source}</a></li>
       <li>
         <button class="ul" type="button" data-still hidden data-stop={dict.home.still} data-flow={dict.home.flow}>{dict.home.still}</button>
       </li>
