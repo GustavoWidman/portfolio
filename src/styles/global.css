@@ -871,6 +871,15 @@ html:not(.js) .bar__search {
   margin-block: 10px;
 }
 
+.foot__small li:last-child {
+  margin-block: 10px;
+  line-height: 24px;
+}
+
+.foot__small li:has([hidden]) {
+  display: none;
+}
+
 .foot .menu ul :is(a, li) {
   display: flex;
   margin: 0;

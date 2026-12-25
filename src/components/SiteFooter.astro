@@ -1,4 +1,5 @@
 ---
+import { version } from "../../package.json";
 import { AUTHOR } from "../lib/config";
 import { newTab } from "../lib/urls";
 import type { HostKind, Language } from "../lib/config";
@@ -33,6 +34,7 @@ const c = dict.home.contact;
       <li>
         <button class="ul" type="button" data-still hidden data-stop={dict.home.still} data-flow={dict.home.flow}>{dict.home.still}</button>
       </li>
+      <li>v{version}</li>
     </ul>
   </div>
 </footer>
