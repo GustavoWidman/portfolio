@@ -1,0 +1,326 @@
+/* upstreamer: the benchmark chart, one lane of water per server. */
+.ups {
+  --names: 92px;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  container-type: size;
+}
+
+.ups__tabs {
+  display: none;
+  flex-wrap: wrap;
+  gap: 0 26px;
+  opacity: var(--there, 1);
+}
+
+.ups[data-live] .ups__tabs {
+  display: flex;
+}
+
+.ups__tabs button {
+  position: relative;
+  height: 44px;
+  color: var(--fg-2);
+  font-size: var(--fs-ui);
+  transition: color var(--dur-1);
+}
+
+.ups__tabs button::after {
+  content: "";
+  position: absolute;
+  bottom: 9px;
+  left: 0;
+  width: 100%;
+  height: 1.5px;
+  background: currentcolor;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform var(--dur-2) var(--ease-out);
+}
+
+.ups__tabs button[aria-pressed="true"] {
+  color: var(--fg);
+}
+
+.ups__tabs button[aria-pressed="true"]::after {
+  transform: none;
+}
+
+.ups__head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 14px 0 6px;
+  padding-left: var(--names);
+  opacity: var(--there, 1);
+}
+
+.ups__head strong {
+  color: var(--salmon);
+  font-size: clamp(36px, 8.5cqw, 60px);
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+
+.ups__head span {
+  color: var(--fg-2);
+  white-space: nowrap;
+}
+
+.ups__field {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.ups__field canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.ups__lanes {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ups__lanes li {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-height: 0;
+  font-size: var(--fs-ui);
+  line-height: 1;
+}
+
+.ups__name {
+  flex: none;
+  width: var(--names);
+}
+
+.ups__water {
+  overflow: hidden;
+  width: calc((100% - var(--names) - 90px) * var(--v));
+  color: var(--water);
+  font: 400 12px / 1 var(--mono);
+  white-space: nowrap;
+}
+
+.ups__value {
+  padding-left: 10px;
+  color: var(--fg-2);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.ups__lanes [data-server="upstreamer"] {
+  font-weight: 600;
+}
+
+.ups__lanes [data-server="upstreamer"] .ups__water {
+  color: var(--salmon);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.ups__lanes [data-server="upstreamer"] .ups__value {
+  display: none;
+}
+
+.ups__lanes [data-absent],
+.ups__lanes [data-absent] .ups__value {
+  color: var(--fg-3);
+}
+
+.ups__note {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0 24px;
+  padding-top: 12px;
+  color: var(--fg-2);
+  font-size: var(--fs-meta);
+  line-height: 1.45;
+  opacity: var(--there, 1);
+}
+
+.ups__more {
+  display: flex;
+  flex: none;
+  gap: 22px;
+}
+
+/* With the script: lanes are placed by it, and their water is on the canvas. */
+.ups[data-live] .ups__lanes li {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  will-change: transform;
+}
+
+.ups[data-live] .ups__water {
+  display: none;
+}
+
+.ups[data-live] .ups__value {
+  position: absolute;
+  left: var(--names);
+}
+
+.ups[data-live] [data-absent] .ups__value {
+  padding-left: 0;
+}
+
+.ups__name,
+.ups__value {
+  transition: color var(--dur-2);
+}
+
+.ups[data-comparing]
+  li:not([data-against], [data-server="upstreamer"])
+  :is(.ups__name, .ups__value) {
+  color: var(--fg-3);
+}
+
+.ups[data-comparing] [data-against] .ups__value {
+  color: var(--fg);
+}
+
+.ups__hit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+}
+
+.ups__more button:disabled {
+  cursor: default;
+}
+
+.ups__more button:disabled .ul {
+  background: none;
+}
+
+.ups__hit:disabled {
+  cursor: default;
+}
+
+.ups [data-off] {
+  visibility: hidden;
+}
+
+@media (hover: hover) {
+  .ups__tabs button:hover {
+    color: var(--fg);
+  }
+}
+
+@container (max-width: 480px) {
+  .ups__head {
+    padding-left: 0;
+  }
+
+  .ups__tabs {
+    gap: 0 18px;
+  }
+
+  .ups__note {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  .ups__more {
+    justify-content: space-between;
+  }
+}
+
+@media (max-width: 720px) {
+  .ups {
+    --names: 79px;
+  }
+
+  .ups__tabs {
+    justify-content: space-between;
+    gap: 0;
+  }
+
+  .ups__tabs button {
+    height: 40px;
+  }
+
+  .ups__tabs button::after {
+    bottom: 7px;
+  }
+
+  .ups__head {
+    margin: 2px 0 4px;
+    padding-left: 0;
+    gap: 8px;
+  }
+
+  .ups__head strong {
+    font-size: 36px;
+  }
+
+  .ups__head span {
+    font-size: var(--fs-meta);
+  }
+
+  .ups__lanes [data-server="upstreamer"] {
+    letter-spacing: -0.03em;
+  }
+
+  .ups__lanes li {
+    font-size: 14px;
+  }
+
+  .ups[data-tight] .ups__lanes li {
+    font-size: 13px;
+  }
+
+  .ups__note {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding-top: 6px;
+    font-size: 13px;
+  }
+
+  .ups__more {
+    align-items: center;
+    justify-content: space-between;
+    height: 40px;
+  }
+
+  .ups__more button {
+    height: 40px;
+  }
+}
+
+/* A low slot keeps the lanes and gives up the line under them. */
+@container (max-height: 290px) {
+  .ups__note > span:first-child {
+    display: none;
+  }
+}
+
+/* On paper every lane goes back to its place in the list, at full strength. */
+@media print {
+  .ups__lanes li,
+  .ups__value {
+    height: auto !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+}

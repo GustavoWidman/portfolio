@@ -1,0 +1,62 @@
+---
+import { BENCHMARKS, BENCHMARKS_URL, COPY, SERVERS } from "../../data/upstreamer";
+import { text } from "../../data/types";
+import type { Language } from "../../lib/config";
+
+interface Props {
+  lang: Language;
+}
+
+const { lang } = Astro.props;
+const copy = COPY[lang];
+const first = BENCHMARKS[0]!;
+const [, best] = first.results[0]!;
+const rest = SERVERS.filter((server) => !first.results.some(([name]) => name === server));
+const lanes = [...first.results, ...rest.map((server) => [server, 0] as const)];
+/** Water for the bars of the page without a script: a fixed run of characters, cut to length. */
+const water = "-=~-.:-==+=-~-.-=+*+=-:.-~==-:-=+=~-.".repeat(5);
+---
+
+<div class="ups" data-art="upstreamer">
+  <div class="ups__tabs" role="group" aria-label={copy.tabs}>
+    {
+      BENCHMARKS.map((benchmark, i) => (
+        <button type="button" data-tab={benchmark.id} aria-pressed={i === 0 ? "true" : "false"}>
+          {text(benchmark.tab, lang)}
+        </button>
+      ))
+    }
+  </div>
+  <p class="ups__head">
+    <strong data-best>{best.toLocaleString(copy.locale)}</strong>
+    {" "}
+    <span data-unit>{copy.unit}</span>
+  </p>
+  <div class="ups__field">
+    <canvas aria-hidden="true"></canvas>
+    <ol class="ups__lanes">
+      {
+        lanes.map(([server, perSecond]) => (
+          <li data-server={server} style={`--v:${(perSecond / best).toFixed(4)}`}>
+            <span class="ups__name">{server}</span>
+            {perSecond > 0 && (
+              <span class="ups__water" aria-hidden="true">
+                {water}
+              </span>
+            )}
+            <span class="ups__value">
+              {perSecond ? perSecond.toLocaleString(copy.locale) : first.absent?.why[lang]}
+            </span>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+  <p class="ups__note">
+    <span><span data-note>{first.note[lang]}</span>, {copy.machine}.</span>
+    <span class="ups__more">
+      <button type="button" data-all hidden><span class="ul"></span></button>
+      <a class="ul" href={BENCHMARKS_URL}>{copy.source}</a>
+    </span>
+  </p>
+</div>
