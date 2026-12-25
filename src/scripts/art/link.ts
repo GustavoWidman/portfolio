@@ -22,6 +22,27 @@ export function webgl(
   return gl;
 }
 
+/**
+ * Calls `then` once the browser has taken the graphics of `canvas` away, with a blank canvas
+ * that stands in its place. It does so to a phone's tab in the background. And a page may only
+ * have so many contexts, 16 in Safari, where those of pictures long gone count too: one more
+ * costs the page the context that was drawn longest ago. That one never comes back, so nothing
+ * waits for its return.
+ */
+export function onLoss(
+  canvas: HTMLCanvasElement,
+  then: (blank: HTMLCanvasElement) => void,
+  signal?: AbortSignal,
+): void {
+  const lost = (): void => {
+    const blank = canvas.cloneNode() as HTMLCanvasElement;
+    blank.dataset.blank = "";
+    canvas.replaceWith(blank);
+    then(blank);
+  };
+  canvas.addEventListener("webglcontextlost", lost, { once: true, ...(signal && { signal }) });
+}
+
 const later = (): Promise<unknown> =>
   new Promise((resolve) =>
     document.hidden ? setTimeout(resolve, 16) : requestAnimationFrame(resolve),

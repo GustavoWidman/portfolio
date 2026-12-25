@@ -11,6 +11,7 @@ import { onFrame } from "../clock";
 import { fadeOver } from "../dusk";
 import { resolveTheme } from "../features/theme";
 import { calm, onCalm } from "../motion";
+import { onSight } from "../sight";
 import { spare } from "../spare";
 
 export interface ArtEnv {
@@ -200,7 +201,7 @@ async function start(root: HTMLElement, page: AbortSignal, lives = LIVES): Promi
     const lost = (): void => {
       life.abort();
       root.replaceWith(markup);
-      if (lives > 1) onSight(markup, page, () => void start(markup, page, lives - 1));
+      if (lives > 1) onSight(markup, () => void start(markup, page, lives - 1), { signal: page });
       else keep(markup);
     };
     root.addEventListener("webglcontextlost", lost, { capture: true, once: true, signal });
@@ -211,25 +212,6 @@ async function start(root: HTMLElement, page: AbortSignal, lives = LIVES): Promi
     keep(root);
     console.warn(`art "${root.dataset.art}" stays still:`, error);
   }
-}
-
-/** Calls `then` once, when `target` is on screen in a tab that is being looked at. */
-function onSight(target: Element, signal: AbortSignal, then: () => void): void {
-  if (signal.aborted) return;
-  if (document.hidden) {
-    document.addEventListener("visibilitychange", () => onSight(target, signal, then), {
-      once: true,
-      signal,
-    });
-    return;
-  }
-  const sight = new IntersectionObserver((entries) => {
-    if (!entries.at(-1)?.isIntersecting) return;
-    sight.disconnect();
-    then();
-  });
-  sight.observe(target);
-  signal.addEventListener("abort", () => sight.disconnect(), { once: true });
 }
 
 /** Between one piece and the next that are made ready ahead of time. */
