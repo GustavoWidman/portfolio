@@ -1,0 +1,66 @@
+---
+import { BOOT, COPY, EVERYDAY, README_URL, SIDES, milliseconds } from "../../data/epitaph";
+import { text } from "../../data/types";
+import type { Language } from "../../lib/config";
+
+interface Props {
+  lang: Language;
+}
+
+const { lang } = Astro.props;
+const copy = COPY[lang];
+/** A log for the page without a script: time runs down, so the columns are as long as the boots. */
+const line = "::::: ---- .:::::: == -:::: ..::: ------ :: ==== .:::. --- ::::: ";
+const log = Array.from({ length: 60 }, (_, i) => (line + line).slice((i * 17) % 60, ((i * 17) % 60) + 24 + ((i * 7) % 22)));
+---
+
+<div class="epi" data-art="epitaph">
+  <div class="epi__race" role="img" aria-label={`${copy.picture}: linux ${milliseconds(BOOT.linux)}, epitaph ${milliseconds(BOOT.epitaph)}`}>
+    <canvas aria-hidden="true"></canvas>
+    {
+      SIDES.map((side) => (
+        <div class="epi__side" data-side={side} style={`--t:${(BOOT[side] / BOOT.linux).toFixed(4)}`}>
+          <p class="epi__name">{side}</p>
+          <div class="epi__log" aria-hidden="true">
+            <pre set:text={log.join("\n")} />
+          </div>
+          <p class="epi__time">
+            <strong data-clock>{milliseconds(BOOT[side])}</strong>
+            <span data-end>{copy.end}</span>
+          </p>
+        </div>
+      ))
+    }
+    <button type="button" class="epi__press" data-run="1" aria-hidden="true" tabindex="-1"></button>
+  </div>
+  <p class="epi__runs">
+    <button type="button" data-run="1">
+      <span class="ul">{copy.again}</span>
+    </button>
+    <button type="button" data-run="0.1">
+      <span class="ul">{copy.slow}</span>
+    </button>
+  </p>
+  <dl class="epi__days">
+    {
+      EVERYDAY.map(({ label, linux, epitaph, unit }) => (
+        <div>
+          <dt>{text(label, lang)}</dt>
+          <dd>
+            <span class="visually-hidden">linux </span>
+            {linux} {unit}
+          </dd>
+          <dd>
+            <span class="visually-hidden">epitaph </span>
+            {epitaph} {unit}
+          </dd>
+        </div>
+      ))
+    }
+  </dl>
+  <p class="epi__note">
+    <span class="epi__long">{copy.machine} {copy.worse}</span>
+    <span class="epi__short">{copy.short}</span>{" "}
+    <a class="ul" href={README_URL}>{copy.source}</a>
+  </p>
+</div>

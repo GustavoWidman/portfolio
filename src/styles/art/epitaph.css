@@ -1,0 +1,262 @@
+/* epitaph: a boot race whose finished logs are the chart, and a few everyday times. */
+.epi {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  container-type: size;
+}
+
+.epi__race {
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 40px;
+  min-height: 0;
+}
+
+.epi__race canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.epi__side {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.epi__name {
+  padding-block: 8px;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  line-height: 24px;
+  opacity: var(--there, 1);
+}
+
+.epi__log {
+  flex: 1;
+  min-height: 0;
+  margin-bottom: 40px;
+}
+
+.epi__log pre {
+  overflow: hidden;
+  height: calc(100% * var(--t));
+  margin: 0;
+  color: var(--water);
+  font: 400 10px / 11px var(--mono);
+}
+
+.epi__time {
+  position: absolute;
+  top: calc(40px + (100% - 80px) * var(--t));
+  left: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  height: 40px;
+  line-height: 40px;
+  white-space: nowrap;
+  opacity: var(--there, 1);
+}
+
+.epi__time strong {
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+
+.epi__time span {
+  color: var(--fg-2);
+  font-size: var(--fs-ui);
+}
+
+[data-side="epitaph"] .epi__time strong {
+  color: var(--salmon);
+  font-size: clamp(38px, 11cqw, 80px);
+  line-height: 1.1;
+  transform-origin: 0 0;
+}
+
+[data-side="epitaph"] .epi__time {
+  flex-direction: column;
+  gap: 0;
+  height: auto;
+  padding-top: 4px;
+  line-height: 1.3;
+}
+
+.epi__press {
+  position: absolute;
+  inset: 0;
+}
+
+.epi__runs {
+  display: none;
+  gap: 26px;
+  opacity: var(--there, 1);
+}
+
+.epi__runs button {
+  height: 44px;
+  font-size: var(--fs-ui);
+}
+
+/* Each value stands under the log of its kernel. */
+.epi__days {
+  margin: 4px 0 0;
+  font-size: var(--fs-ui);
+  opacity: var(--there, 1);
+}
+
+.epi__days div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px minmax(0, calc(50% + 20px));
+  line-height: 27px;
+  white-space: nowrap;
+}
+
+.epi__days dt {
+  color: var(--fg-2);
+}
+
+.epi__days dd {
+  margin: 0;
+}
+
+.epi__days dd + dd {
+  padding-left: 40px;
+  font-weight: 600;
+}
+
+.epi__note {
+  margin-top: 10px;
+  color: var(--fg-2);
+  font-size: var(--fs-meta);
+  line-height: 1.45;
+  opacity: var(--there, 1);
+}
+
+.epi__short {
+  display: none;
+}
+
+/* With the script: it writes the logs on the canvas and moves the times along with them. */
+.epi[data-live] .epi__runs {
+  display: flex;
+}
+
+.epi[data-live] .epi__log pre {
+  display: none;
+}
+
+.epi[data-live] .epi__time {
+  top: 0;
+}
+
+.epi[data-live] [data-end] {
+  opacity: 0;
+}
+
+.epi[data-live] [data-over] [data-end] {
+  opacity: 1;
+}
+
+/* While it runs both clocks look alike; the moment epitaph is up its time lands at full size. */
+.epi[data-live] [data-side="epitaph"]:not([data-over]) strong {
+  color: var(--fg);
+  transform: scale(0.4);
+}
+
+.epi[data-live] [data-side="epitaph"][data-over] strong {
+  transition: transform var(--dur-2) var(--ease-out);
+}
+
+.epi[data-waiting] .epi__time {
+  opacity: 0;
+}
+
+@media (max-width: 720px) {
+  .epi__race {
+    gap: 0 20px;
+  }
+
+  .epi__name {
+    padding-block: 2px;
+    font-size: var(--fs-ui);
+  }
+
+  .epi__log {
+    margin-bottom: 30px;
+  }
+
+  .epi__time {
+    top: calc(28px + (100% - 58px) * var(--t));
+    height: 30px;
+    line-height: 30px;
+  }
+
+  .epi__time strong {
+    font-size: 22px;
+  }
+
+  .epi__time span {
+    font-size: var(--fs-label);
+  }
+
+  .epi__runs button {
+    height: 40px;
+    font-size: var(--fs-meta);
+  }
+
+  .epi__days {
+    margin-top: 0;
+  }
+
+  .epi__days div {
+    line-height: 22px;
+    font-size: var(--fs-label);
+    grid-template-columns: minmax(0, 1fr) 48px minmax(0, calc(50% + 10px));
+  }
+
+  .epi__days div:nth-child(n + 2) {
+    display: none;
+  }
+
+  .epi__days dd + dd {
+    padding-left: 20px;
+  }
+
+  .epi__note {
+    margin-top: 4px;
+    font-size: var(--fs-label);
+    line-height: 1.6;
+  }
+
+  .epi__long {
+    display: none;
+  }
+
+  .epi__short {
+    display: inline;
+  }
+}
+
+/* A low slot keeps the race and gives up what is said about it, the least needed first. */
+@container (max-height: 270px) {
+  .epi__days {
+    display: none;
+  }
+}
+
+@container (max-height: 210px) {
+  .epi__note {
+    display: none;
+  }
+}
