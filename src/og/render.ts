@@ -6,7 +6,21 @@ import { renderAsync } from "@resvg/resvg-js";
 import satori from "satori";
 import { decompress } from "wawoff2";
 
-import { OG_FONTS, OG_HEIGHT, OG_WIDTH, ogTemplate } from "./template";
+import { outlines } from "./outlines";
+import { riverSvg } from "./river";
+import {
+  GROUND,
+  OG_FONTS,
+  OG_HEIGHT,
+  OG_WIDTH,
+  PAINT,
+  RIVER_FONTS,
+  ogCourse,
+  ogTemplate,
+  seedOf,
+} from "./template";
+import type { Stone } from "../scripts/river/solve";
+import type { Outlines } from "./outlines";
 import type { OgCard } from "./template";
 
 export type OgRenderer = (card: OgCard) => Promise<Buffer>;
@@ -31,18 +45,58 @@ interface Font {
   data: Buffer;
 }
 
+interface Fonts {
+  text: Font[];
+  river: { regular: Outlines; bold: Outlines };
+}
+
 /** One after another: the WebAssembly decoder hands out views of one shared memory. */
-async function readFonts(resolve: (file: string) => string): Promise<Font[]> {
-  const fonts: Font[] = [];
+async function readFonts(resolve: (file: string) => string): Promise<Fonts> {
+  const text: Font[] = [];
   for (const { name, weight, file } of OG_FONTS)
-    fonts.push({ name, weight, style: "normal", data: await readFont(resolve(file)) });
-  return fonts;
+    text.push({ name, weight, style: "normal", data: await readFont(resolve(file)) });
+  const regular = await outlines(await readFont(resolve(RIVER_FONTS.regular)));
+  const bold = await outlines(await readFont(resolve(RIVER_FONTS.bold)));
+  return { text, river: { regular, bold } };
 }
 
 /**
- * Returns a function that renders a card to PNG: satori lays the template out as SVG
- * (text becomes outlines), resvg rasterizes it without system fonts, so the output only
- * depends on the template, the card and the bundled font files.
+ * The lines of text of an SVG, as boxes: what the river parts round. The shapes of a path are
+ * its letters; those of one line overlap up and down, or lie within `near` of each other.
+ */
+function textLines(svg: string, near: number): Stone[] {
+  const lines: Stone[] = [];
+  for (const [, d] of svg.matchAll(/<path[^>]* d="([^"]+)"/g)) {
+    const own: Stone[] = [];
+    for (const shape of d!.split("M").slice(1)) {
+      const numbers = (shape.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+      const xs = numbers.filter((_, i) => i % 2 === 0);
+      const ys = numbers.filter((_, i) => i % 2 === 1);
+      const box = {
+        left: Math.min(...xs),
+        right: Math.max(...xs),
+        top: Math.min(...ys),
+        bottom: Math.max(...ys),
+      };
+      const middle = (box.top + box.bottom) / 2;
+      const line = own.find(({ top, bottom }) => middle > top - near && middle < bottom + near);
+      if (!line) own.push(box);
+      else {
+        line.left = Math.min(line.left, box.left);
+        line.right = Math.max(line.right, box.right);
+        line.top = Math.min(line.top, box.top);
+        line.bottom = Math.max(line.bottom, box.bottom);
+      }
+    }
+    lines.push(...own);
+  }
+  return lines;
+}
+
+/**
+ * Returns a function that renders a card to PNG: satori lays the text out as outlines, the
+ * river is solved round them, and resvg rasterizes both without system fonts, so the output
+ * only depends on the template, the card and the bundled font files.
  *
  * `root` is the project root; font files are resolved from its node_modules.
  */
@@ -52,7 +106,20 @@ export function createOgRenderer(root: string): OgRenderer {
 
   return async (card) => {
     const fonts = await loading;
-    const svg = await satori(ogTemplate(card), { width: OG_WIDTH, height: OG_HEIGHT, fonts });
+    const size = { width: OG_WIDTH, height: OG_HEIGHT };
+    const text = await satori(ogTemplate(card), { ...size, fonts: fonts.text });
+    const stones = textLines(text, 6);
+    const floor = Math.max(...stones.map(({ bottom }) => bottom));
+    const river = riverSvg(
+      { ...size, ...ogCourse(card, floor), words: card.words, seed: seedOf(card.name) * 1000 },
+      stones,
+      fonts.river,
+      PAINT,
+    );
+    const svg = text.replace(
+      /^<svg[^>]*>/,
+      (head) => `${head}<rect width="100%" height="100%" fill="${GROUND}"/>${river}`,
+    );
     const image = await renderAsync(svg, {
       fitTo: { mode: "original" },
       font: { loadSystemFonts: false },

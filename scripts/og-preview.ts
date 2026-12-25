@@ -16,7 +16,7 @@ mkdirSync(out, { recursive: true });
 
 const render = createOgRenderer(root);
 const started = performance.now();
-const images = ogImageList(root);
+const images = ogImageList(root, Date.now());
 await Promise.all(
   images.map(async (image) => writeFileSync(join(out, image.file), await render(image.card))),
 );

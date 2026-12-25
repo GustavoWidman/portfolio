@@ -1,16 +1,21 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { toString } from "hast-util-to-string";
+import remarkGfm from "remark-gfm";
+import remarkParse from "remark-parse";
+import remarkRehype from "remark-rehype";
+import { unified } from "unified";
+import type { Root } from "hast";
+
 import { postSchema } from "../content/schema";
 import { readPostSources } from "../content/source";
 import { PROFILE } from "../data/profile";
-import { pick } from "../data/types";
 import { formatDate, t } from "../i18n";
-import { LANGUAGES, SITE_URL } from "../lib/config";
+import { LANGUAGES } from "../lib/config";
 import { getPublicationDate, isScheduled } from "../lib/publication-date";
 import { epochFiles, ogImageFile } from "../lib/urls";
 import { createOgRenderer } from "./render";
-import type { Language } from "../lib/config";
 import type { OgCard } from "./template";
 
 /** One Open Graph image of the site. */
@@ -29,44 +34,71 @@ export interface OgEpoch {
   start: number;
 }
 
-const HOST = new URL(SITE_URL).host;
+const processor = unified().use(remarkParse).use(remarkGfm).use(remarkRehype);
 
-/** Every card: portfolio and blog index per language, then one per post file. */
-export function ogImageList(root: string): OgImage[] {
+/**
+ * The headings of a post's sections, lowercase like everything drawn outside its text. The long
+ * ones come first: they say more than an "architecture", which still fits where they do not.
+ */
+function sections(body: string): string[] {
+  const { children } = processor.runSync(processor.parse(body)) as Root;
+  return children
+    .filter((node) => node.type === "element" && node.tagName === "h2")
+    .map((heading) => toString(heading).toLowerCase())
+    .filter((heading) => heading !== "links")
+    .toSorted((a, b) => b.length - a.length);
+}
+
+/**
+ * Every card: portfolio and blog index per language, then one per post file. The titles on the
+ * card of the blog are those of the posts released by `now` (milliseconds).
+ */
+export function ogImageList(root: string, now: number): OgImage[] {
   const images: OgImage[] = [];
+  const sources = readPostSources(root).map((source) => ({
+    ...source,
+    data: postSchema.parse(source.data),
+  }));
+  const published = ({ data }: (typeof sources)[number]): number =>
+    getPublicationDate(data.date).getTime();
   for (const lang of LANGUAGES) {
-    const dict = t(lang);
+    const { home, blog } = t(lang);
     images.push({
       file: ogImageFile("portfolio", lang),
       card: {
-        eyebrow: pick(PROFILE.shortRole, lang),
+        kind: "home",
+        name: "portfolio",
         title: PROFILE.shownName,
-        subtitle: dict.home.hero.lead,
-        meta: HOST,
+        lead: home.hero.lead,
+        note: home.hero.role,
+        words: [],
       },
     });
     images.push({
       file: ogImageFile("blog-index", lang),
       card: {
-        eyebrow: PROFILE.shownName,
-        title: dict.blog.heading,
-        subtitle: dict.blog.lede,
-        meta: `${HOST}/blog`,
+        kind: "blog",
+        name: "blog",
+        title: blog.heading,
+        lead: blog.lede,
+        words: sources
+          .filter((post) => post.lang === lang && !isScheduled(post.data.date, now))
+          .toSorted((a, b) => published(b) - published(a))
+          .map(({ data }) => data.title),
       },
     });
   }
 
-  for (const source of readPostSources(root)) {
-    const data = postSchema.parse(source.data);
-    const lang: Language = source.lang;
+  for (const { slug, lang, data, body } of sources) {
     images.push({
-      file: ogImageFile(source.slug, lang),
+      file: ogImageFile(slug, lang),
       date: data.date,
       card: {
-        eyebrow: PROFILE.shownName,
+        kind: "post",
+        name: slug,
         title: data.title,
-        subtitle: data.excerpt,
-        meta: formatDate(getPublicationDate(data.date), lang),
+        note: `${PROFILE.shownName} · ${formatDate(getPublicationDate(data.date), lang)}`,
+        words: sections(body),
       },
     });
   }
@@ -84,7 +116,7 @@ export async function writeOgImages(
   epochs: OgEpoch[],
 ): Promise<Record<string, string[]>> {
   const render = createOgRenderer(root);
-  const images = ogImageList(root);
+  const images = ogImageList(root, epochs[0]!.start * 1000);
   const rendered = await Promise.all(
     images.map(async (image) => ({ image, png: await render(image.card) })),
   );

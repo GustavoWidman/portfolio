@@ -1,11 +1,13 @@
 /**
- * Visual template of the Open Graph images (1200x630 PNG). Everything that decides how a
- * card looks lives in this module: size, fonts, colors and the element tree handed to
- * satori. `src/og/images.ts` decides which cards exist and fills `OgCard`.
+ * Visual template of the Open Graph images (1200x630 PNG). What a card looks like is decided
+ * here: size, fonts, colors, the text as an element tree for satori, and the course its river
+ * takes. `river.ts` draws the water, `images.ts` decides which cards exist and what they say.
  *
- * The card is the opening of the site: a large lowercase title on paper, and the river
- * running along the bottom in characters.
+ * A card is an opening of the site: a large lowercase title on paper, and the river running
+ * past it with the salmon.
  */
+import type { Course } from "../scripts/river/solve";
+import type { Paint } from "./river";
 
 /** Element tree in the React-element shape satori renders (no React involved). */
 export interface OgElement {
@@ -17,158 +19,166 @@ export type OgStyle = Record<string, string | number>;
 
 /** Content of one card. Every string is already localized. */
 export interface OgCard {
-  /** Small text above the title, on the left. */
-  eyebrow: string;
+  /** Which opening the card is: that of the home page, of the blog, or of a post. */
+  kind: "home" | "blog" | "post";
   title: string;
-  /** Muted text under the title, clamped to two lines. */
-  subtitle: string;
-  /** Small text above the title, on the right (address or date). */
-  meta: string;
+  /** Text under the title. */
+  lead?: string;
+  /** Muted line under it. */
+  note?: string;
+  /** Lines that drift in the river: titles of posts, or the sections of one. */
+  words: string[];
+  /** Names the river: another name gives another course and another moment of the current. */
+  name: string;
 }
 
 export const OG_WIDTH = 1200;
 export const OG_HEIGHT = 630;
 
-const ONEST = "@fontsource-variable/onest/files/onest-latin-wght-normal.woff2";
-const COMMIT_MONO = "@fontsource/commit-mono/files/commit-mono-latin-400-normal.woff2";
-
 /**
- * Font files: the site's own Onest (variable) and Commit Mono, latin subsets, resolved from
- * node_modules. Satori reads the `wght` axis of a variable font, and needs an entry for
- * every weight a style uses; text is converted to outlines in the SVG.
+ * Font files: the site's own Onest (variable), latin subset, resolved from node_modules.
+ * Satori needs an entry for every weight a style uses. It draws text as outlines, and the
+ * heavier weight as the lighter one with a stroke.
  */
+const ONEST = "@fontsource-variable/onest/files/onest-latin-wght-normal.woff2";
 export const OG_FONTS = [
   { name: "Onest", weight: 400, file: ONEST },
   { name: "Onest", weight: 600, file: ONEST },
-  { name: "Commit Mono", weight: 400, file: COMMIT_MONO },
 ] as const;
 
-/** Color tokens of the light palette in `src/styles/global.css`. */
-const COLORS = {
-  ground: "#f3f6f5",
-  ink: "#14211f",
-  soft: "#4b5b59",
-  water: "#78a3a6",
-  deep: "#12454f",
-};
+/** The two cuts of Commit Mono the river is drawn with. */
+export const RIVER_FONTS = {
+  regular: "@fontsource/commit-mono/files/commit-mono-latin-400-normal.woff2",
+  bold: "@fontsource/commit-mono/files/commit-mono-latin-700-normal.woff2",
+} as const;
 
-const PADDING = 72;
+/** Color tokens of the light palette in `src/styles/global.css`. */
+export const GROUND = "#f3f6f5";
+export const PAINT: Paint = { deep: "#12454f", pale: "#78a3a6", salmon: "#c23a26" };
+const INK = "#14211f";
+const SOFT = "#4b5b59";
+
+const LEFT = 64;
+const TOP = 54;
+/** Height of a line of the title, in font sizes. */
+const LEADING = 1.05;
 
 function el(type: string, style: OgStyle, children?: OgChild | OgChild[]): OgElement {
   return { type, props: { style, children } };
 }
 
 /** Title size steps by length, so long titles wrap to at most three lines. */
-function titleSize(title: string): number {
-  if (title.length <= 16) return 148;
-  if (title.length <= 28) return 96;
-  if (title.length <= 52) return 76;
-  return 60;
-}
-
-const COLUMNS = 125;
-const ROWS = 10;
-const CELL = { width: 9.6, height: 19 };
-
-/** One layer of the river: the characters whose depth falls in this layer, blanks elsewhere. */
-function river(layer: 0 | 1): string[] {
-  return Array.from({ length: ROWS }, (_, row) => {
-    let line = "";
-    for (let column = 0; column < COLUMNS; column++) {
-      const x = column / COLUMNS;
-      const bank = 1.9 + 1.2 * Math.sin(x * 5.2 + 0.6) + 0.5 * Math.sin(x * 13 + 2);
-      const depth = row - bank;
-      const current = Math.sin(x * 26 + row * 2.1 + 1.6 * Math.sin(x * 7 + row * 0.7));
-      const slope = Math.cos(x * 5.2 + 0.6);
-      const wet = depth > 0 && current > -0.2 - Math.min(depth, 3) * 0.2;
-      const deep = current > 0.45;
-      const glyph = Math.abs(slope) < 0.35 ? "-" : depth < 1 ? "~" : current > 0.85 ? "=" : "~";
-      line += wet && deep === (layer === 1) ? glyph : "\u00a0";
-    }
-    return line;
-  });
-}
-
-const LAYERS = [river(0), river(1)] as const;
-
-function water(lines: readonly string[], color: string): OgElement {
-  return el(
-    "div",
-    { position: "absolute", left: 0, bottom: -6, display: "flex", flexDirection: "column", color },
-    lines.map((line) =>
-      el(
-        "div",
-        {
-          height: CELL.height,
-          fontFamily: "Commit Mono",
-          fontSize: CELL.width / 0.6,
-          lineHeight: 1,
-          whiteSpace: "pre",
-        },
-        line,
-      ),
-    ),
-  );
+function titleSize({ kind, title }: OgCard): number {
+  if (kind === "home") return 142;
+  if (kind === "blog") return 156;
+  if (title.length <= 22) return 104;
+  if (title.length <= 40) return 88;
+  return 74;
 }
 
 export function ogTemplate(card: OgCard): OgElement {
-  const size = titleSize(card.title);
+  const size = titleSize(card);
+  const lines = [
+    el(
+      "div",
+      {
+        marginLeft: -size * 0.04,
+        maxWidth: OG_WIDTH - 2 * LEFT,
+        fontSize: size,
+        fontWeight: 600,
+        lineHeight: LEADING,
+        letterSpacing: -size * 0.045,
+        textWrap: "balance",
+      },
+      card.title,
+    ),
+  ];
+  if (card.lead)
+    lines.push(
+      el(
+        "div",
+        {
+          marginTop: 22,
+          maxWidth: card.kind === "home" ? 700 : 940,
+          fontSize: 36,
+          lineHeight: 1.3,
+          letterSpacing: -0.7,
+        },
+        card.lead,
+      ),
+    );
+  if (card.note)
+    lines.push(
+      el(
+        "div",
+        { marginTop: 20, fontSize: 28, lineHeight: 1.3, letterSpacing: -0.3, color: SOFT },
+        card.note,
+      ),
+    );
   return el(
     "div",
     {
-      position: "relative",
       display: "flex",
       flexDirection: "column",
+      alignItems: "flex-start",
       width: OG_WIDTH,
       height: OG_HEIGHT,
-      padding: `${PADDING - 12}px ${PADDING}px 0`,
-      backgroundColor: COLORS.ground,
+      padding: `${TOP}px ${LEFT}px 0`,
       fontFamily: "Onest",
-      color: COLORS.ink,
-      overflow: "hidden",
+      color: INK,
     },
-    [
-      water(LAYERS[0], COLORS.water),
-      water(LAYERS[1], COLORS.deep),
-      el(
-        "div",
-        {
-          display: "flex",
-          justifyContent: "space-between",
-          width: OG_WIDTH - 2 * PADDING,
-          fontSize: 27,
-          letterSpacing: -0.3,
-          color: COLORS.soft,
-        },
-        [el("div", {}, card.eyebrow), el("div", {}, card.meta)],
-      ),
-      el(
-        "div",
-        {
-          marginTop: size > 100 ? 62 : 48,
-          marginLeft: -size * 0.04,
-          maxWidth: OG_WIDTH - 2 * PADDING,
-          fontSize: size,
-          fontWeight: 600,
-          lineHeight: 1.03,
-          letterSpacing: -size * 0.045,
-          lineClamp: 3,
-        },
-        card.title,
-      ),
-      el(
-        "div",
-        {
-          marginTop: 26,
-          maxWidth: 960,
-          fontSize: 30,
-          lineHeight: 1.38,
-          letterSpacing: -0.3,
-          color: COLORS.soft,
-          lineClamp: 2,
-        },
-        card.subtitle,
-      ),
-    ],
+    lines,
   );
+}
+
+/** A number of its own for every name, 0 to 1. */
+export function seedOf(name: string): number {
+  let hash = 2166136261;
+  for (const char of name) hash = Math.imul(hash ^ char.codePointAt(0)!, 16777619);
+  return (hash >>> 0) / 2 ** 32;
+}
+
+/** Turns a course that runs to the right into one that runs to the left. */
+const mirrored = (course: Course): Course => course.map(([x, y, half]) => [OG_WIDTH - x, y, half]);
+
+/** Where the river runs on a card whose text ends at `floor`, and where the salmon is in it. */
+export function ogCourse(card: OgCard, floor: number): { course: Course; fish: number } {
+  const [w, h] = [OG_WIDTH, OG_HEIGHT];
+  if (card.kind === "home") {
+    const half = 188;
+    return {
+      fish: 0.56,
+      course: [
+        [w + 260, -300, half],
+        [w + 200, 30, half],
+        [w * 0.98, h * 0.42, half],
+        [w * 0.72, h * 0.74, half],
+        [w * 0.42, h * 0.96, half],
+        [w * 0.16, h * 1.2, half],
+        [w * 0.1, h * 1.5, half],
+      ],
+    };
+  }
+  // Across the card under the text, higher on one side than on the other.
+  const seed = seedOf(card.name);
+  const room = h - floor;
+  const half = Math.max(84, room * 0.44);
+  const middle = floor + room * 0.56;
+  const fall = room * (0.05 + 0.14 * seed);
+  const bend = room * 0.1 * Math.sin(seed * 40);
+  const course: Course = [
+    [-380, -300, 100],
+    [-380, middle - fall * 3, 100],
+    [-190, middle - fall * 1.7, half * 0.9],
+    [w * 0.14, middle - fall * 0.8, half],
+    [w * 0.46, middle + bend, half],
+    [w * 0.8, middle + fall * 0.5 - bend, half],
+    [w + 60, middle + fall, half],
+    [w + 250, middle + fall * 1.8, half * 0.9],
+    [w + 380, h + 200, 100],
+    [w + 380, h + 300, 100],
+  ];
+  const left = card.kind === "post" && seed > 0.5;
+  const fish = 0.3 + 0.5 * ((seed * 7) % 1);
+  return left ? { course: mirrored(course), fish: 1 - fish } : { course, fish };
 }
