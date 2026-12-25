@@ -5,7 +5,7 @@
  */
 import { RUNS, SPEED_SCALE, speedupAt, TIME_SCALE } from "../../../data/volund";
 import { clamp, damp, mix, smoothstep } from "../../clock";
-import { Pen } from "../gungnir/pen";
+import { Pen } from "./pen";
 import { monoReady } from "../ink";
 import { trace } from "./trace";
 import type { MountArt } from "../art";
