@@ -33,7 +33,7 @@ export interface Paint {
 const FONT = 23;
 const STEP = 16;
 const LINE = 17;
-const SALMON = { length: 330, step: 11.4, size: 1 };
+export const SALMON = { length: 330, step: 11.4, size: 1 };
 /** How far the water runs on past the sides of the card, and past its top and bottom. */
 const ASIDE = 460;
 const BEYOND = 300;
@@ -56,7 +56,7 @@ const smooth = (a: number, b: number, x: number): number => {
 const fract = (x: number): number => x - Math.floor(x);
 
 /** Noise with one value per whole point, and smooth between them. */
-function dust(x: number, y: number): number {
+export function dust(x: number, y: number): number {
   let [a, b, c] = [fract(x * 0.1031), fract(y * 0.1031), fract(x * 0.1031)];
   const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33);
   [a, b, c] = [a + d, b + d, c + d];
@@ -85,8 +85,8 @@ const blend = (a: Color, b: Color, t: number): string =>
 const lean = (slope: number, own: number): number =>
   (slope - own - Math.PI * Math.round((slope - own) / Math.PI)) * 0.62;
 
-/** The salmon on its way along `path`: a point per node, nose first. */
-function pose(path: Float32Array, nose: number, seed: number): Float32Array {
+/** The salmon on its way along `path`: a point per node, nose first; `beat` is where its stroke is. */
+export function pose(path: Float32Array, nose: number, beat: number): Float32Array {
   const spine = new Float32Array(NODES * 2);
   const at = (n: number): Point => {
     const i = clamp(Math.floor(n), 0, path.length / 3 - 2);
@@ -103,7 +103,7 @@ function pose(path: Float32Array, nose: number, seed: number): Float32Array {
     const [ax, ay] = at(n - 2);
     const [bx, by] = at(n + 2);
     const l = Math.hypot(bx - ax, by - ay) || 1;
-    const off = SALMON.length * 0.62 * (0.012 + 0.082 * s * s) * Math.sin(seed + 1.1 - s * 4.6);
+    const off = SALMON.length * 0.62 * (0.012 + 0.082 * s * s) * Math.sin(beat + 1.1 - s * 4.6);
     spine[i * 2] = x - ((by - ay) / l) * off;
     spine[i * 2 + 1] = y + ((bx - ax) / l) * off;
   }
@@ -111,7 +111,11 @@ function pose(path: Float32Array, nose: number, seed: number): Float32Array {
 }
 
 /** From the nearest point of the salmon to a place in the water, and the room it takes there. */
-function berth(spine: Float32Array, x: number, y: number): [dx: number, dy: number, r: number] {
+export function berth(
+  spine: Float32Array,
+  x: number,
+  y: number,
+): [dx: number, dy: number, r: number] {
   let best = Infinity;
   let found: [number, number, number] = [0, 0, 1];
   for (let i = 0; i < NODES - 1; i++) {
@@ -124,6 +128,14 @@ function berth(spine: Float32Array, x: number, y: number): [dx: number, dy: numb
     if (far < best) [best, found] = [far, [px, py, r]];
   }
   return found;
+}
+
+/** Where the water at a place goes to make way for the salmon. */
+export function wake(spine: Float32Array, x: number, y: number): Point {
+  const [dx, dy, r] = berth(spine, x, y);
+  const l = Math.hypot(dx, dy) + 0.01;
+  const push = r * Math.exp((-l / r) * 0.9) * 1.02;
+  return [x + (dx / l) * push, y + (dy / l) * push];
 }
 
 /** SVG elements of the river: definitions and the characters that use them. */
@@ -186,13 +198,6 @@ export function riverSvg(
       nose = i;
   }
   const spine = pose(path, nose, seed);
-  /** Where the water at a place goes to make way for the salmon. */
-  const warp = ([x, y]: Point): Point => {
-    const [dx, dy, r] = berth(spine, x, y);
-    const l = Math.hypot(dx, dy) + 0.01;
-    const push = r * Math.exp((-l / r) * 0.9) * 1.02;
-    return [x + (dx / l) * push, y + (dy / l) * push];
-  };
 
   // The text first: water keeps clear of its letters.
   const lines = new Map<number, number[]>();
@@ -236,7 +241,7 @@ export function riverSvg(
       const [text] = waiting.splice(next, 1) as [string];
       [...text].forEach((char, k) => {
         const o = line[i + k]!;
-        const at = warp([data[o]!, data[o + 1]!]);
+        const at = wake(spine, data[o]!, data[o + 1]!);
         taken.add(o);
         letters.push(at);
         if (char === " ") return;
@@ -272,8 +277,8 @@ export function riverSvg(
     weight *= smooth(0.1, 0.75, Math.hypot(dx, dy) / r);
     const ink = weight * smooth(0.02, 0.36, tone) * mix(0.5, 1, tone);
     if (ink < 0.03) continue;
-    const here = warp([x!, y!]);
-    const on = warp([x! + Math.cos(slope!) * 2.5, y! + Math.sin(slope!) * 2.5]);
+    const here = wake(spine, x!, y!);
+    const on = wake(spine, x! + Math.cos(slope!) * 2.5, y! + Math.sin(slope!) * 2.5);
     const far = Math.hypot(here[0] - x!, here[1] - y!);
     const push = Math.min(1, Math.max(0, clear! - 9) / Math.max(far, 0.01));
     const at: Point = [mix(x!, here[0], push), mix(y!, here[1], push)];

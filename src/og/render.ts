@@ -29,7 +29,7 @@ export type OgRenderer = (card: OgCard) => Promise<Buffer>;
  * The font as TrueType without its `ltag` table (language names, no use here): satori's font
  * parser assigns an undeclared variable when it meets one, which throws in strict mode.
  */
-async function readFont(file: string): Promise<Buffer> {
+export async function readFont(file: string): Promise<Buffer> {
   const font = Buffer.from(await decompress(readFileSync(file)));
   const tables = font.readUInt16BE(4);
   for (let entry = 12; entry < 12 + tables * 16; entry += 16) {
@@ -64,7 +64,7 @@ async function readFonts(resolve: (file: string) => string): Promise<Fonts> {
  * The lines of text of an SVG, as boxes: what the river parts round. The shapes of a path are
  * its letters; those of one line overlap up and down, or lie within `near` of each other.
  */
-function textLines(svg: string, near: number): Stone[] {
+export function textLines(svg: string, near: number): Stone[] {
   const lines: Stone[] = [];
   for (const [, d] of svg.matchAll(/<path[^>]* d="([^"]+)"/g)) {
     const own: Stone[] = [];
