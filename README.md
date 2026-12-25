@@ -1,6 +1,6 @@
 # portfolio
 
-my personal portfolio and blog. a fully static site built with astro and served straight from caddy or upstreamer: no app server, no framework javascript, every page in english and portuguese at the same url, light and dark themes, and a `curl guswid.com` easter egg. the home page is one river from its source to the sea, with a salmon in it.
+my personal portfolio and blog. a fully static site built with astro and served straight from caddy or upstreamer: no app server, no framework javascript, every page in english and portuguese at the same url, light and dark themes, and a `curl guswid.com` easter egg. the home page is one river from its source to the sea, with a salmon in it. both follow you into the blog, where cmd+k finds a post even if you can't spell.
 
 ## stack
 
@@ -35,7 +35,7 @@ outputs `dist/`:
 - `dist/_astro/`: the scripts, the subset fonts, replay data and optimized images
 - `dist/static/`: favicon, résumés, robots.txt
 - `dist/site/<epoch>/og/`: open graph images (1200x630, satori + resvg) of the pages released in that epoch
-- `dist/site/<epoch>/<host>/<lang>/`: one complete tree per release epoch (scheduled posts appear in later epochs), host (`main` with the blog under `/blog`, `blog` for blog.guswid.com) and language, including sitemap, rss, llms.txt, llms-full.txt, markdown versions of every post and the curl card
+- `dist/site/<epoch>/<host>/<lang>/`: one complete tree per release epoch (scheduled posts appear in later epochs), host (`main` with the blog under `/blog`, `blog` for blog.guswid.com) and language, including sitemap, rss, llms.txt, llms-full.txt, markdown versions of every post, the texts the search reads and the curl card
 - `dist/site/manifest.json`: epochs, file names and og images for the web server config
 - `dist/caddy/portfolio.caddy`: the generated caddy snippet (`import <dist>/caddy/portfolio.caddy <dist> main|blog`) and `dist/caddy/Caddyfile.local` to preview the build:
 
@@ -57,6 +57,8 @@ the build reference time comes from `PORTFOLIO_BUILD_TIME` (unix seconds) or the
 bun run check            # astro check (types)
 bun run check:dates      # publication date, epoch and per-language release assertions
 bun run check:headings   # heading ids of every post vs scripts/fixtures (after a build)
+bun run check:replays    # session replays of the posts vs their data (after a build)
+bun run check:search     # what the search of the posts finds, typos included (after a build)
 bun run check:meta       # head tags, json-ld and og images of every page (after a build)
 bun run check:routes     # every route through caddy, incl. both sides of a release gate (after a build)
 bun run check:routes --server upstreamer   # the same matrix through upstreamer ($UPSTREAMER or `upstreamer` on PATH)
