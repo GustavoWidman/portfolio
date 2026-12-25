@@ -404,11 +404,19 @@ export class Swimmer {
     this.#hang(page);
   }
 
+  /** Another river, for a page that was moved by `by` together with the fish. */
+  carry(route: Route, by: number): void {
+    if (!this.#route) return;
+    this.#change(route, by);
+    this.#hang(this.#top);
+  }
+
   /** Another river: it goes on in it if that runs where the fish is, and under if not. */
-  #change(route: Route): void {
+  #change(route: Route, by = 0): void {
     const seen = this.#route!.shows(this.#s, this.#facing, this.#top) || this.#adrift;
     this.#route = route;
     this.#flight = 0;
+    this.#top += by;
     if (this.#adrift) return;
     if (!seen) {
       this.#lie(route, route.goal(this.#top), 1);

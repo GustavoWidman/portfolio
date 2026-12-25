@@ -249,7 +249,11 @@ async function start(
     place();
     const { cover } = flow.plan;
     const covered =
-      cover && !gone && here > cover[0] + 8 && here + screen < cover[1] - 8 && !rush.alpha;
+      cover &&
+      !gone &&
+      here > cover[0] + flow.shift + 8 &&
+      here + screen < cover[1] + flow.shift - 8 &&
+      !rush.alpha;
     layer.style.visibility = covered ? "hidden" : "";
     if (covered) return;
     body.draw(fish.spine, here - flow.shift, fish.light);
@@ -409,7 +413,17 @@ async function start(
       screen = innerHeight;
       fit();
     }
-    letGo(0);
+    const by = (now ?? gone)?.shift ?? 0;
+    let alpha = 0;
+    if (now && gone && now.alpha < gone.alpha) {
+      // It had only begun to show: the next one goes on in its place.
+      ({ alpha } = now);
+      release(now);
+      now = undefined;
+    } else if (now) {
+      alpha = 1 - now.alpha;
+      letGo(0);
+    }
     words?.light(lit);
     const loads = reaches.map((reach, i) => water.load(!i && words ? words.rest : reach));
     const route = new Route(lines(plan, reaches), {
@@ -420,8 +434,17 @@ async function start(
       opening: width < NARROW ? 0.83 : 0.72,
       body: fish.length,
     });
-    now = { plan, reaches, loads, words, route, alpha: first || !gone || calm() ? 1 : 0, shift: 0 };
+    now = {
+      plan,
+      reaches,
+      loads,
+      words,
+      route,
+      alpha: first || !gone || calm() ? 1 : alpha,
+      shift: 0,
+    };
     if (!placed) fish.place(route, scrollY);
+    else fish.carry(route, by);
     placed = true;
     place(true);
     sync();
@@ -454,15 +477,37 @@ async function start(
   });
   let seen = scrollY;
   addEventListener("scroll", () => (seen = scrollY), { passive: true });
-  onPage(() => {
-    clearTimeout(wait);
-    letGo(scrollY - seen);
+  /** How far the window was just put away from where the reader had it. */
+  const moved = (): number => {
+    const by = scrollY - seen;
+    seen = scrollY;
+    return by;
+  };
+  /**
+   * The same page in the other language: the lines of text are other stones. Until the new
+   * course is there, the water keeps its place in the window, as the text does.
+   */
+  const hold = (): void => {
+    const by = moved();
+    for (const flow of [now, gone]) if (flow) flow.shift += by;
+  };
+  const anew = (): void => {
     here = scrollY;
     if (!calm()) place(true);
     void layout();
+  };
+  let path = location.pathname;
+  onPage(() => {
+    clearTimeout(wait);
+    if (location.pathname === path) hold();
+    else letGo(moved());
+    path = location.pathname;
+    anew();
   });
-  // The same page in the other language: the lines of text are other stones.
-  document.addEventListener("languagechange", () => void layout());
+  document.addEventListener("languagechange", () => {
+    hold();
+    anew();
+  });
   const dusk = (): void => {
     light.from = {
       deep: light.from.deep.map((v, i) => mix(v, light.to.deep[i]!, light.at)) as Inks["deep"],
