@@ -30,7 +30,7 @@ export const AUTHOR = {
   name: "Gustavo Widman",
   /** Handles the author is known by (structured data `alternateName`). */
   aliases: ["guswid", "r3dlust"],
-  twitter: "@guswid",
+  twitter: "@r3dlvst",
   email: "gustavowidman@gmail.com",
   github: "https://github.com/GustavoWidman",
   linkedin: "https://www.linkedin.com/in/gustavo-widman",
