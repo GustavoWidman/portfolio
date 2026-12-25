@@ -1,5 +1,5 @@
 import { clamp } from "../../clock";
-import { spare } from "../art";
+import { spare } from "../../spare";
 import { monoReady, token } from "../ink";
 import { random } from "../norn/engrave";
 import { drawSheet, stamp } from "../norn/sheet";

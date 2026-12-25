@@ -1,14 +1,14 @@
 /**
  * The salmon, seen from above, as a list of characters laid along a bent spine. The list says
  * where each character goes and how strong it is; anything that can draw a character can draw
- * the fish (WebGL here, `drawMarks` for a 2D canvas).
+ * the fish.
  */
-import { GLYPHS } from "./look";
-
 /** Points of a spine, nose first. */
 export const NODES = 14;
 /** Numbers per mark: x, y, slope, character; ink, boldness, size, warmth. */
 export const MARK = 8;
+/** Marks there is room for. */
+export const MARKS = 200;
 
 export interface Build {
   length: number;
@@ -22,7 +22,7 @@ export interface Build {
 const SIDES = 2;
 
 /** Half the width of the body, in body lengths, from nose to tail. */
-export function girth(s: number): number {
+function girth(s: number): number {
   const front = Math.sqrt(Math.max(0, 1 - (1 - Math.min(s, 0.32) / 0.32) ** 2));
   const back = s > 0.32 ? Math.cos((Math.min(s, 0.9) - 0.32) * 2.42) : 1;
   return 0.07 * front * Math.max(back, 0.17);
@@ -123,30 +123,4 @@ export function paintFish(spine: Float32Array, build: Build, out: Float32Array):
     }
   }
   return count;
-}
-
-/** Draws marks on a 2D canvas, in CSS pixels. `ink` gives the colour for a warmth. */
-export function drawMarks(
-  to: CanvasRenderingContext2D,
-  marks: Float32Array,
-  count: number,
-  font: { size: number; family: string },
-  ink: (warmth: number) => string,
-): void {
-  to.save();
-  to.textAlign = "center";
-  to.textBaseline = "middle";
-  for (let o = 0; o < count * MARK; o += MARK) {
-    const { char, angle, size } = GLYPHS[marks[o + 3]!]!;
-    const turn = marks[o + 2]! - angle;
-    to.save();
-    to.translate(marks[o]!, marks[o + 1]!);
-    to.rotate(turn - Math.PI * Math.round(turn / Math.PI));
-    to.globalAlpha = marks[o + 4]!;
-    to.font = `${marks[o + 5]! > 0.5 ? 700 : 400} ${font.size * size * marks[o + 6]!}px ${font.family}`;
-    to.fillStyle = ink(marks[o + 7]!);
-    to.fillText(char, 0, 0);
-    to.restore();
-  }
-  to.restore();
 }

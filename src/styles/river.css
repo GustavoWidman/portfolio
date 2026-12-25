@@ -1,17 +1,38 @@
 /*
- * The river and the room it takes. The canvas lies behind the whole of <main> and never takes
- * a press. The tall gaps it crosses exist only where it can run (`js`, and not `dry`).
+ * The river and the room it takes. It is the ground the page stands on: the canvas lies behind
+ * the whole of <main> and never takes a press. The tall gaps it crosses exist only where it
+ * can run (`js`, and not `dry`).
  */
-main:has(> .river) {
+.course {
+  position: relative;
   isolation: isolate;
+  flex: 1 0 auto;
+  width: 100%;
+  background: var(--bg);
 }
 
 .river {
   position: absolute;
-  z-index: -1;
+  z-index: -2;
   inset: 0;
   overflow: clip;
   pointer-events: none;
+}
+
+/* The salmon stays with the window while the page scrolls under it. */
+.salmon {
+  position: fixed;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 900ms var(--ease-out);
+  will-change: transform;
+}
+
+.river[data-live] + .salmon {
+  opacity: 1;
 }
 
 .river canvas {
@@ -48,4 +69,72 @@ main:has(> .river) {
   .js:not(.dry) .reach[data-reach="mouth"] {
     height: 520px;
   }
+}
+
+/*
+ * A post on a narrow window: the text takes the whole width, so the river crosses above the
+ * title and before every section, and the text leaves it a ford (`courses/post.ts`).
+ */
+.reach[data-reach="spring"] {
+  display: none;
+}
+
+@media screen and (max-width: 899px) {
+  .js:not(.dry) .reach[data-reach="spring"] {
+    display: block;
+    height: calc(var(--bar) + 150px);
+  }
+
+  .js:not(.dry) .reach[data-reach="spring"] + .post {
+    padding-top: 0;
+  }
+
+  .js:not(.dry) .prose > h2:not(:first-child) {
+    margin-top: 168px;
+  }
+}
+
+/* The page in its last language, over the new one until its words are gone. */
+.ghost {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+}
+
+.ghost :is(canvas, img, svg, [data-art]) {
+  visibility: hidden;
+}
+
+.ghost .panel {
+  background: none;
+}
+
+/* The points that write a text or take it away (`src/scripts/travel/lines.ts`). */
+.pens {
+  position: fixed;
+  z-index: 55;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* A title on its way from one page to the next (`src/scripts/travel/letters.ts`). */
+.letters {
+  position: fixed;
+  z-index: 54;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.letters span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  white-space: pre;
+  transform-origin: 0 0;
 }

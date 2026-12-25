@@ -8,8 +8,10 @@
  * motion is off, except once to draw a still picture.
  */
 import { onFrame } from "../clock";
-import { calm, onCalm } from "../motion";
+import { fadeOver } from "../dusk";
 import { resolveTheme } from "../features/theme";
+import { calm, onCalm } from "../motion";
+import { spare } from "../spare";
 
 export interface ArtEnv {
   dark: boolean;
@@ -18,6 +20,8 @@ export interface ArtEnv {
   /** The main pointer is a finger. */
   touch: boolean;
   lang: "en" | "pt";
+  /** Aborted when the piece ends. For listeners outside the root, timers, observers and workers. */
+  signal: AbortSignal;
   /** Draws one frame soon, for a change made while motion is off (a press, new data). */
   redraw(): void;
 }
@@ -30,7 +34,10 @@ export interface Art {
    * leaves, driven by the scroll inside the stage; 1 is the piece at rest.
    */
   frame?(time: number, step: number, shown: number): void;
-  /** Colours changed; `env.dark` is already the new value. */
+  /**
+   * Colours changed; `env.dark` is already the new value. The host fades from the old picture
+   * to the next frame, so a piece takes the new colours at once.
+   */
   theme?(dark: boolean): void;
 }
 
@@ -44,14 +51,15 @@ export function setShown(panel: Element, shown: number): void {
   shownBy.set(panel, shown);
 }
 
-/** Runs a mounted piece until the returned function is called. */
-function run(root: HTMLElement, art: Art, env: ArtEnv): () => void {
-  let over = false;
+/** Runs a mounted piece until its signal is aborted. */
+function run(root: HTMLElement, art: Art, env: ArtEnv): void {
+  const { signal } = env;
   const panel = root.closest("[data-panel]");
   let stop: (() => void) | undefined;
   let visible = false;
   let arrived = 0;
   let queued = false;
+  let stale = false;
 
   const draw = (time: number, step: number): void => {
     let shown = 1;
@@ -61,16 +69,22 @@ function run(root: HTMLElement, art: Art, env: ArtEnv): () => void {
     }
     if (shown > 0.001 || env.calm) art.frame?.(time, step, shown);
   };
+  const drawNow = (): void => draw(performance.now() / 1000, 0);
+  const recolour = (): void => {
+    stale = false;
+    art.theme?.(env.dark);
+  };
   env.redraw = (): void => {
-    if (queued || over || !env.calm) return;
+    if (queued || signal.aborted || !env.calm) return;
     queued = true;
     requestAnimationFrame((now) => {
       queued = false;
-      if (!over) draw(now / 1000, 0);
+      if (!signal.aborted) draw(now / 1000, 0);
     });
   };
   const sync = (): void => {
-    if (over) return;
+    if (signal.aborted) return;
+    if (visible && stale) recolour();
     const wanted = visible && !env.calm;
     if (wanted && !stop) stop = onFrame(draw, 2);
     else if (!wanted) {
@@ -81,7 +95,7 @@ function run(root: HTMLElement, art: Art, env: ArtEnv): () => void {
   };
   const measure = (): void => {
     const { clientWidth, clientHeight } = root;
-    if (!clientWidth || !clientHeight) return;
+    if (!clientWidth || !clientHeight || signal.aborted) return;
     art.resize?.(clientWidth, clientHeight, Math.min(devicePixelRatio || 1, 3));
     env.redraw();
   };
@@ -93,30 +107,63 @@ function run(root: HTMLElement, art: Art, env: ArtEnv): () => void {
     sync();
   });
   sight.observe(root);
-  document.addEventListener("themechange", () => {
-    if (over) return;
-    env.dark = resolveTheme() === "dark";
-    art.theme?.(env.dark);
-    env.redraw();
-  });
+  document.addEventListener(
+    "themechange",
+    () => {
+      const dark = resolveTheme() === "dark";
+      if (dark === env.dark) return;
+      env.dark = dark;
+      const inPanel = panel ? (shownBy.get(panel) ?? 1) > 0.001 : true;
+      if (visible && inPanel)
+        fadeOver(root.querySelectorAll("canvas"), drawNow, () => {
+          recolour();
+          drawNow();
+        });
+      else {
+        // Out of sight there is time: the colours are made when the piece is next looked at.
+        stale = true;
+        if (env.calm)
+          void spare().then(() => stale && !signal.aborted && (recolour(), env.redraw()));
+      }
+    },
+    { signal },
+  );
   onCalm((now) => {
     env.calm = now;
     sync();
-  });
+  }, signal);
   // On paper the markup says it all, and a canvas nothing.
   const live = ({ type }: { type: string }): void => {
-    root.toggleAttribute("data-live", type !== "beforeprint" && !over);
+    root.toggleAttribute("data-live", type !== "beforeprint" && !signal.aborted);
   };
-  addEventListener("beforeprint", live);
-  addEventListener("afterprint", live);
+  addEventListener("beforeprint", live, { signal });
+  addEventListener("afterprint", live, { signal });
   live({ type: "start" });
-  return () => {
-    over = true;
-    stop?.();
-    size.disconnect();
-    sight.disconnect();
-  };
+  signal.addEventListener(
+    "abort",
+    () => {
+      stop?.();
+      size.disconnect();
+      sight.disconnect();
+    },
+    { once: true },
+  );
 }
+
+/** Gives the memory and the graphics of a piece back now instead of when it is collected. */
+function release(root: HTMLElement): void {
+  for (const canvas of root.querySelectorAll("canvas")) {
+    canvas.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext();
+    canvas.width = canvas.height = 0;
+  }
+}
+
+/** The markup of a piece stays, so its drawn still is shown (`home.css`). */
+function keep(root: HTMLElement): void {
+  root.dataset.kept = "";
+}
+
+const lifeOf = new WeakMap<Element, AbortController>();
 
 /** How often a piece may lose its graphics before it stays with its markup. */
 const LIVES = 3;
@@ -126,34 +173,54 @@ const LIVES = 3;
  * background for one: the piece then goes back to its markup and starts over from it the next
  * time it is on screen.
  */
-async function start(root: HTMLElement, lives = LIVES): Promise<void> {
+async function start(root: HTMLElement, page: AbortSignal, lives = LIVES): Promise<void> {
   const markup = root.cloneNode(true) as HTMLElement;
+  const life = new AbortController();
+  const { signal } = life;
+  page.addEventListener("abort", () => life.abort(), { once: true, signal });
+  signal.addEventListener(
+    "abort",
+    () => {
+      if (page.aborted || !root.isConnected) release(root);
+    },
+    { once: true },
+  );
+  lifeOf.set(root, life);
   const env: ArtEnv = {
     dark: resolveTheme() === "dark",
     calm: calm(),
     touch: matchMedia("(pointer: coarse)").matches,
     lang: document.documentElement.lang.startsWith("pt") ? "pt" : "en",
+    signal,
     redraw: () => {},
   };
   try {
     const { mount } = await PIECES[`./${root.dataset.art}/index.ts`]!();
-    const end = run(root, await mount(root, env), env);
+    if (signal.aborted) return;
     const lost = (): void => {
-      end();
+      life.abort();
       root.replaceWith(markup);
-      if (lives > 1) onSight(markup, () => void start(markup, lives - 1));
+      if (lives > 1) onSight(markup, page, () => void start(markup, page, lives - 1));
+      else keep(markup);
     };
-    root.addEventListener("webglcontextlost", lost, { capture: true, once: true });
+    root.addEventListener("webglcontextlost", lost, { capture: true, once: true, signal });
+    const art = await mount(root, env);
+    if (!signal.aborted) run(root, art, env);
   } catch (error) {
     // A piece that cannot start (no WebGL) leaves its markup, which says the same.
+    keep(root);
     console.warn(`art "${root.dataset.art}" stays still:`, error);
   }
 }
 
 /** Calls `then` once, when `target` is on screen in a tab that is being looked at. */
-function onSight(target: Element, then: () => void): void {
+function onSight(target: Element, signal: AbortSignal, then: () => void): void {
+  if (signal.aborted) return;
   if (document.hidden) {
-    document.addEventListener("visibilitychange", () => onSight(target, then), { once: true });
+    document.addEventListener("visibilitychange", () => onSight(target, signal, then), {
+      once: true,
+      signal,
+    });
     return;
   }
   const sight = new IntersectionObserver((entries) => {
@@ -162,42 +229,110 @@ function onSight(target: Element, then: () => void): void {
     then();
   });
   sight.observe(target);
+  signal.addEventListener("abort", () => sight.disconnect(), { once: true });
 }
 
-/** Resolves when the page has a moment to spare. */
-export function spare(): Promise<void> {
-  return new Promise((resolve) => {
-    if ("requestIdleCallback" in window) requestIdleCallback(() => resolve(), { timeout: 400 });
-    else setTimeout(resolve, 60);
-  });
+/** Between one piece and the next that are made ready ahead of time. */
+const BREATH_MS = 120;
+
+/** How many projects a piece is away from the one on stage, the next one before the last. */
+function away(root: HTMLElement): number {
+  const stage = root.closest<HTMLElement>("[data-stage]");
+  if (!stage) return 0;
+  const panels = [...stage.querySelectorAll("[data-panel]")];
+  const at = panels.findIndex((panel) => panel.id === stage.dataset.at);
+  return Math.abs(panels.indexOf(root.closest("[data-panel]")!) - Math.max(at, 0) - 0.1);
 }
 
 /**
  * Starts every piece on the page as it comes near. The pieces on the stage are hidden from the
  * observer until their project arrives, which is too late to start: they are made ready one
- * after another as soon as the stage itself is near.
+ * after another while the stage is still a few screens away. Safari shows no new frame while it
+ * compiles a shader or draws a sheet of characters, and here nobody is swiping yet.
  */
-export function hostArt(): void {
-  const started = new Set<HTMLElement>();
+export function hostArt(page: AbortSignal): void {
+  const started = new Set<Element>();
   const once = async (root: HTMLElement): Promise<void> => {
-    if (started.has(root)) return;
+    if (started.has(root) || !root.isConnected) return;
     started.add(root);
-    await start(root);
+    await start(root, page);
   };
-  const near = new IntersectionObserver(
-    async (entries) => {
-      for (const { isIntersecting, target } of entries) {
-        if (!isIntersecting) continue;
-        near.unobserve(target);
-        if (target.matches("[data-art]")) void once(target as HTMLElement);
-        else
-          for (const root of target.querySelectorAll<HTMLElement>("[data-art]")) {
-            await spare();
-            await once(root);
-          }
-      }
+  const oneByOne = async (roots: Iterable<HTMLElement>): Promise<void> => {
+    const left = new Set(roots);
+    while (left.size) {
+      await new Promise((resolve) => setTimeout(resolve, BREATH_MS));
+      await spare();
+      if (page.aborted) return;
+      const next = [...left].reduce((a, b) => (away(b) < away(a) ? b : a));
+      left.delete(next);
+      await once(next);
+    }
+  };
+  const comes = (screens: number, then: (target: HTMLElement) => void): IntersectionObserver => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const { isIntersecting, target } of entries) {
+          if (!isIntersecting) continue;
+          observer.unobserve(target);
+          then(target as HTMLElement);
+        }
+      },
+      { rootMargin: `${screens * 100}% 0px` },
+    );
+    page.addEventListener("abort", () => observer.disconnect(), { once: true });
+    return observer;
+  };
+  const near = comes(1, (root) => void once(root));
+  let close = false;
+  const soon = comes(3, (stage) => {
+    close = true;
+    void oneByOne(stage.querySelectorAll<HTMLElement>("[data-art]"));
+  });
+  for (const root of document.querySelectorAll("[data-art]")) near.observe(root);
+  for (const stage of document.querySelectorAll("[data-stage]")) soon.observe(stage);
+
+  // In another language a piece starts over from its new markup: the one in sight first.
+  const swap = (old: HTMLElement, fresh: HTMLElement): void => {
+    old.replaceWith(fresh);
+    lifeOf.get(old)?.abort();
+  };
+  const seen = (root: HTMLElement): boolean => {
+    const { top, bottom } = root.getBoundingClientRect();
+    const panel = root.closest("[data-panel]");
+    return bottom > 0 && top < innerHeight && (!panel || (shownBy.get(panel) ?? 1) > 0.001);
+  };
+  /** The newest words for a piece that is fading out. */
+  const newest = new WeakMap<HTMLElement, HTMLElement>();
+  document.addEventListener(
+    "retell",
+    (event) => {
+      const words = (event as CustomEvent<Element>).detail.querySelectorAll("[data-art]");
+      const later: HTMLElement[] = [];
+      document.querySelectorAll<HTMLElement>("main [data-art]").forEach((old, i) => {
+        const fresh = document.importNode(words[i]!, true) as HTMLElement;
+        if (!started.has(old)) {
+          swap(old, fresh);
+          near.observe(fresh);
+          if (close && fresh.closest("[data-stage]")) later.push(fresh);
+        } else if (newest.has(old)) {
+          newest.set(old, fresh);
+        } else if (!seen(old) || calm()) {
+          swap(old, fresh);
+          later.push(fresh);
+        } else {
+          newest.set(old, fresh);
+          const gone = old.animate({ opacity: [1, 0] }, { duration: 220, fill: "forwards" });
+          void gone.finished.then(() => {
+            const next = newest.get(old)!;
+            if (page.aborted) return;
+            swap(old, next);
+            next.animate({ opacity: [0, 1] }, { duration: 420 });
+            void once(next);
+          });
+        }
+      });
+      void oneByOne(later);
     },
-    { rootMargin: "100% 0px" },
+    { signal: page },
   );
-  for (const target of document.querySelectorAll("[data-art], [data-stage]")) near.observe(target);
 }

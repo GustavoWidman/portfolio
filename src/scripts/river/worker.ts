@@ -1,10 +1,8 @@
 import { solve } from "./solve";
 import type { Job } from "./solve";
 
-addEventListener("message", ({ data }: MessageEvent<Job>) => {
-  const reach = solve(data);
-  const { data: water, bands, path, field } = reach;
-  self.postMessage(reach, {
-    transfer: [water.buffer, bands.buffer, path.buffer, field.psi.buffer],
-  });
+addEventListener("message", ({ data: job, ports: [reply] }: MessageEvent<Job>) => {
+  const reach = solve(job);
+  const { data, bands, path, field } = reach;
+  reply!.postMessage(reach, [data.buffer, bands.buffer, path.buffer, field.psi.buffer]);
 });

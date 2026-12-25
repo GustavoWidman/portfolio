@@ -1,45 +1,105 @@
 /**
- * The river of the home page. `survey` lays its course through the text, a worker solves the
- * water, `Water` draws the part of it in the window, and `Swimmer` is the salmon in it.
+ * The river behind the pages. `survey` lays its course through the text, a worker solves the
+ * water, `Water` draws the part of it in the window, and `Swimmer` is the salmon in it. They
+ * stay when a page takes the place of another: the old water thins out where it was, the new
+ * one comes through, and the salmon swims on.
  *
  * The canvas is a little taller than the window and lies on the page, so it scrolls with the
  * text by itself; it is moved only when the window comes near one of its ends.
  */
 import { monoReady } from "../art/ink";
-import { onFrame } from "../clock";
+import { spare } from "../spare";
+import { clamp, damp, mix, onFrame, smoothstep } from "../clock";
+import { DUSK_MS } from "../dusk";
 import { calm, onCalm } from "../motion";
-import { NODES, paintFish } from "./fish";
+import { currentPage, onPage } from "../page";
+import { Body } from "./body";
+import { NODES } from "./fish";
+import { onDrift } from "./drift";
 import { cell, inks, NARROW } from "./look";
 import { Stir } from "./stir";
+import { onSurge } from "./surge";
 import { survey } from "./survey";
 import { Route, Swimmer } from "./swim";
-import { MARKS, SEGMENTS, Water } from "./water";
+import { SEGMENTS, Water } from "./water";
 import type { Build } from "./fish";
+import type { Inks } from "./look";
 import type { Job, Reach } from "./solve";
 import type { Survey } from "./survey";
 import type { Load, Scene } from "./water";
+import type { Words } from "./words";
 
 /** Characters that pass a point of a line in a second. */
 const PACE = 1.7;
-/** Seconds a new course takes to come through when the page changes shape. */
+/** Seconds the water of a new course takes to come through, and that of the last one to go. */
 const BLEND = 0.6;
+/** Speed of the water while the visitor is carried to another place, in pixels per second. */
+const RUSH = 3600;
+/** Courses kept solved, for pages the visitor goes back to. */
+const KEPT = 4;
+/** No stage on the page: far above everything. */
+const NOWHERE = -1e6;
 
-let worker: Worker | undefined;
-async function solveAway(job: Job): Promise<Reach> {
-  try {
-    worker ??= new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
-    const at = worker;
-    return await new Promise<Reach>((resolve, reject) => {
-      at.addEventListener("message", ({ data }: MessageEvent<Reach>) => resolve(data), {
-        once: true,
-      });
-      at.addEventListener("error", reject, { once: true });
-      at.postMessage(job);
+let workers: Worker[] | undefined;
+/** Workers do not start here, so the page does the sums itself. */
+let broken = false;
+const solved = new Map<string, Reach[]>();
+
+/** Two workers, since the home page has two long reaches. */
+function solvers(): Worker[] {
+  workers ??= [0, 1].map(() => {
+    const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+    worker.addEventListener("error", () => (broken = true));
+    return worker;
+  });
+  return workers;
+}
+
+function solveIn(worker: Worker, job: Job): Promise<Reach> {
+  return new Promise((resolve, reject) => {
+    const { port1, port2 } = new MessageChannel();
+    const answered = new AbortController();
+    port1.addEventListener("message", ({ data }: MessageEvent<Reach>) => {
+      answered.abort();
+      port1.close();
+      resolve(data);
     });
+    port1.start();
+    worker.addEventListener("error", reject, { signal: answered.signal });
+    worker.postMessage(job, [port2]);
+    if (broken) reject(new Error("no workers"));
+  });
+}
+
+async function solveAll(jobs: Job[]): Promise<Reach[]> {
+  const key = JSON.stringify(jobs);
+  const known = solved.get(key);
+  if (known) return known;
+  let reaches: Reach[];
+  try {
+    const at = solvers();
+    reaches = await Promise.all(jobs.map((job, i) => solveIn(at[i % at.length]!, job)));
   } catch {
     const { solve } = await import("./solve");
-    return solve(job);
+    reaches = jobs.map(solve);
   }
+  solved.set(key, reaches);
+  if (solved.size > KEPT) solved.delete(solved.keys().next().value!);
+  return reaches;
+}
+
+/** The water of one page: on its way in, there, or on its way out. */
+interface Flow {
+  plan: Survey;
+  reaches: Reach[];
+  loads: Load[];
+  /** The titles in it, on the blog's first page. */
+  words?: Words | undefined;
+  route: Route;
+  /** How much of it shows, and whether it is leaving. */
+  alpha: number;
+  /** How far the page it was laid on lies from the one that is there now. */
+  shift: number;
 }
 
 /** The part of a path above a height of the page: the fish does not follow the river out to sea. */
@@ -47,6 +107,38 @@ function before(path: Float32Array, y: number): Float32Array {
   let end = path.length;
   while (end > 30 && path[end - 2]! > y) end -= 3;
   return path.subarray(0, end);
+}
+
+/** The paths of a page: the reaches before the stage in one, and those after it in another. */
+function lines(plan: Survey, reaches: Reach[]): Float32Array[] {
+  const join = (parts: Float32Array[]): Float32Array => {
+    const all = new Float32Array(parts.reduce((sum, part) => sum + part.length, 0));
+    let at = 0;
+    for (const part of parts) {
+      all.set(part, at);
+      at += part.length;
+    }
+    return all;
+  };
+  const paths = reaches.map(({ path }) => before(path, plan.fade[0] - 20));
+  return plan.cover ? [paths[0]!, join(paths.slice(1))] : [join(paths)];
+}
+
+/** The titles that drift in the first reach, where a page lets those it lists do so. */
+async function wordsOf(
+  water: Water,
+  { width }: Survey,
+  reach: Reach,
+  family: string,
+): Promise<Words | undefined> {
+  const titles = document.querySelectorAll<HTMLElement>("[data-drift] [data-title]");
+  if (!titles.length) return undefined;
+  const { signal } = currentPage();
+  const { Words, pressable } = await import("./words");
+  if (signal.aborted) return undefined;
+  pressable(signal);
+  const list = [...titles].map((one) => ({ slug: one.dataset.title!, text: one.textContent! }));
+  return new Words(water, reach, list, cell(width), family, Math.min(devicePixelRatio || 1, 2));
 }
 
 /** The salmon for a window of this width. */
@@ -57,18 +149,25 @@ const salmon = (width: number): Build =>
 const room = (s: number): number =>
   0.028 + (s < 0.72 ? 0.066 * Math.sin((s / 0.72) * Math.PI) ** 0.8 : 0);
 
-async function start(holder: HTMLElement, canvas: HTMLCanvasElement): Promise<void> {
+async function start(
+  holder: HTMLElement,
+  canvas: HTMLCanvasElement,
+  layer: HTMLCanvasElement,
+): Promise<void> {
   const water = new Water(canvas);
+  const body = new Body(layer);
+  // The workers come in while the fonts do.
+  Promise.resolve()
+    .then(solvers)
+    .catch(() => (broken = true));
   const family = await monoReady();
 
-  let plan: Survey | undefined;
-  let reaches: Reach[] = [];
-  let loads: Load[] = [];
-  let leaving: Load[] = [];
-  let blend = 1;
-  let route: Route | undefined;
+  let now: Flow | undefined;
+  let gone: Flow | undefined;
+  let width = 0;
   let build = salmon(innerWidth);
   let fish = new Swimmer(build.length);
+  let placed = false;
   let stroke = 0;
   let stir = new Stir(innerWidth < NARROW);
   let screen = innerHeight;
@@ -76,7 +175,17 @@ async function start(holder: HTMLElement, canvas: HTMLCanvasElement): Promise<vo
   let tall = 0;
   let top = -1;
   let turn = 0;
+  /** The graphics are gone until the browser gives them back. */
+  let lost = false;
   let stop: (() => void) | undefined;
+
+  /** The posts the search is about, if one is on. */
+  let lit: ReadonlySet<string> | undefined;
+
+  /** The rapids: where they carry the visitor (1 down, -1 up), and how much of them shows. */
+  const rush = { way: 0, on: false, alpha: 0, run: 0, x: 0 };
+  /** The colours as drawn, on their way from one theme to the other. */
+  const light: { from: Inks; to: Inks; at: number } = { from: inks(), to: inks(), at: 1 };
 
   const scene: Scene = {
     top: 0,
@@ -87,15 +196,11 @@ async function start(holder: HTMLElement, canvas: HTMLCanvasElement): Promise<vo
     segments: new Float32Array(SEGMENTS * 4),
     radii: new Float32Array(SEGMENTS * 2),
     box: new Float32Array(4),
-    marks: new Float32Array(MARKS * 8),
-    markCount: 0,
-    fade: [0, 1],
-    rise: 0,
   };
 
   const place = (force = false): void => {
-    if (!plan) return;
-    const most = Math.max(0, plan.height - tall);
+    const height = holder.offsetHeight;
+    const most = Math.max(0, height - tall);
     const free = margin * 0.35;
     const fits =
       top >= 0 &&
@@ -106,57 +211,111 @@ async function start(holder: HTMLElement, canvas: HTMLCanvasElement): Promise<vo
     canvas.style.transform = `translate3d(0,${top}px,0)`;
   };
 
-  /** Hands the body in the water to the shader and lists its characters. */
-  const embody = (): void => {
-    const { segments, radii, box, marks } = scene;
+  /** Tells the water where the body is. */
+  const embody = (shift: number): void => {
+    const { segments, radii, box } = scene;
     const { spine, length } = fish;
-    box.set([Infinity, Infinity, -Infinity, -Infinity]);
+    let left = Infinity;
+    let high = Infinity;
+    let right = -Infinity;
+    let low = -Infinity;
     for (let i = 0; i < NODES; i++) {
       const x = spine[i * 2]!;
-      const y = spine[i * 2 + 1]!;
-      box[0] = Math.min(box[0]!, x - length * 0.5);
-      box[1] = Math.min(box[1]!, y - length * 0.5);
-      box[2] = Math.max(box[2]!, x + length * 0.5);
-      box[3] = Math.max(box[3]!, y + length * 0.5);
+      const y = spine[i * 2 + 1]! + shift;
+      left = Math.min(left, x);
+      high = Math.min(high, y);
+      right = Math.max(right, x);
+      low = Math.max(low, y);
     }
+    const spare = length * 0.5;
+    box[0] = left - spare;
+    box[1] = high - spare;
+    box[2] = right + spare;
+    box[3] = low + spare;
     for (let i = 0; i < SEGMENTS; i++) {
-      segments.set(spine.subarray(i * 2, i * 2 + 4), i * 4);
-      radii.set([room(i / SEGMENTS) * length, room((i + 1) / SEGMENTS) * length], i * 2);
+      for (let k = 0; k < 4; k++) segments[i * 4 + k] = spine[i * 2 + k]! + (k & 1 ? shift : 0);
+      radii[i * 2] = room(i / SEGMENTS) * length;
+      radii[i * 2 + 1] = room((i + 1) / SEGMENTS) * length;
     }
-    scene.markCount = paintFish(spine, build, marks);
   };
 
   const draw = (): void => {
-    if (!plan || !route) return;
+    const flow = now ?? gone;
+    if (!flow) return;
     place();
-    const covered = scrollY > plan.cover[0] + 8 && scrollY + screen < plan.cover[1] - 8;
+    const { cover } = flow.plan;
+    const covered =
+      cover && !gone && scrollY > cover[0] + 8 && scrollY + screen < cover[1] - 8 && !rush.alpha;
+    layer.style.visibility = covered ? "hidden" : "";
     if (covered) return;
+    body.draw(fish.spine, scrollY - flow.shift, fish.light);
     scene.top = top;
     scene.hand = stir.hand;
     scene.eddies = stir.eddies;
-    embody();
+    embody(flow.shift);
     water.begin(scene);
     const from = scrollY - margin;
     const to = scrollY + screen + margin;
-    for (const load of loads) water.draw(load, from, to, blend);
-    if (blend < 1) for (const load of leaving) water.draw(load, from, to, 1 - blend);
-    water.fish(scene);
+    const open = 1 - rush.alpha;
+    for (const one of [now, gone]) {
+      if (!one || one.alpha * open < 0.02) continue;
+      const { plan, shift, alpha, loads } = one;
+      water.course(shift, alpha * open, plan.fade, plan.cover?.[1] ?? NOWHERE);
+      for (const load of loads) water.draw(load, from, to);
+      // Titles that go are out of the way before there is something else to read.
+      one.words?.draw(scene, shift, (one === gone ? alpha ** 4 : alpha) * open);
+    }
+    if (rush.alpha > 0.02) water.rapids(scene, rush.x, rush.run, rush.alpha, scrollY, screen);
+  };
+
+  const release = (flow: Flow | undefined): void => {
+    for (const load of flow?.loads ?? []) water.drop(load);
+    flow?.words?.drop();
+  };
+
+  const recolour = (): void => {
+    const { from, to, at } = light;
+    const blend = (key: keyof Inks): Inks[keyof Inks] => {
+      const [a, b] = [from[key], to[key]];
+      return [mix(a[0], b[0], at), mix(a[1], b[1], at), mix(a[2], b[2], at)];
+    };
+    const inks = { deep: blend("deep"), pale: blend("pale"), salmon: blend("salmon") };
+    water.colours(inks);
+    body.colours(inks);
   };
 
   const frame = (_: number, step: number): void => {
-    if (!plan || !route) return;
     scene.time += step;
     scene.slots += step * PACE;
-    if (blend < 1) {
-      blend = Math.min(1, blend + step / BLEND);
-      if (blend === 1) {
-        for (const load of leaving) water.drop(load);
-        leaving = [];
+    if (light.at < 1) {
+      light.at = Math.min(1, light.at + (step * 1000) / DUSK_MS);
+      recolour();
+    }
+    if (now && now.alpha < 1) now.alpha = Math.min(1, now.alpha + step / BLEND);
+    now?.words?.step(step);
+    if (gone) {
+      gone.alpha -= step / BLEND;
+      if (gone.alpha <= 0 && now) {
+        release(gone);
+        gone = undefined;
       }
     }
-    stir.step(step, reaches);
-    const hand = stir.touching ? { x: stir.hand[0]!, y: stir.hand[1]! } : undefined;
-    fish.swim(route, { time: scene.time, step, top: scrollY, hand });
+    if (rush.on || rush.alpha > 0.004) {
+      rush.alpha = damp(rush.alpha, rush.on ? 1 : 0, rush.on ? 11 : 6, step);
+      rush.run += rush.way * RUSH * smoothstep(0, 0.9, rush.alpha) * step;
+    } else rush.alpha = 0;
+    const flow = now ?? gone;
+    if (!flow) return;
+    stir.step(step, flow.reaches);
+    const { shift } = flow;
+    const hand = stir.touching ? { x: stir.hand[0]!, y: stir.hand[1]! - shift } : undefined;
+    fish.swim(flow.route, {
+      time: scene.time,
+      step,
+      top: scrollY - shift,
+      hand,
+      rapids: rush,
+    });
     const beat = Math.floor(fish.beat / Math.PI);
     if (beat !== stroke) {
       stroke = beat;
@@ -164,7 +323,7 @@ async function start(holder: HTMLElement, canvas: HTMLCanvasElement): Promise<vo
         const { spine, length, effort } = fish;
         stir.shed(
           spine[NODES * 2 - 2]!,
-          spine[NODES * 2 - 1]!,
+          spine[NODES * 2 - 1]! + shift,
           (stroke & 1 ? 1 : -1) * (0.22 + effort * 0.42) * fish.room,
           length * 0.13,
           2.4,
@@ -176,14 +335,18 @@ async function start(holder: HTMLElement, canvas: HTMLCanvasElement): Promise<vo
 
   /** Without motion the river lies still and the fish rests in the opening. */
   const rest = (): void => {
-    if (!route) return;
-    fish.place(route, 0);
-    blend = 1;
+    if (!now) return;
+    release(gone);
+    gone = undefined;
+    now.alpha = light.at = 1;
+    rush.on = false;
+    rush.alpha = 0;
+    recolour();
+    fish.place(now.route, 0);
     draw();
   };
 
   const sync = (): void => {
-    if (!plan) return;
     if (calm()) {
       stop?.();
       stop = undefined;
@@ -192,46 +355,69 @@ async function start(holder: HTMLElement, canvas: HTMLCanvasElement): Promise<vo
     } else stop ??= onFrame(frame, 3);
   };
 
-  const layout = async (): Promise<void> => {
-    const mine = ++turn;
-    const next = survey(holder);
-    if (!next) return;
-    const solved = [await solveAway(next.jobs[0]), await solveAway(next.jobs[1])];
-    if (mine !== turn) return; // the page changed shape in the meantime
-    const first = !plan;
-    const resized = plan?.width !== next.width;
-    plan = next;
-    reaches = solved;
-    screen = innerHeight;
-    for (const load of leaving) water.drop(load);
-    leaving = first || resized ? [] : loads;
-    if (resized) for (const load of loads) water.drop(load);
-    loads = solved.map((reach) => water.load(reach));
-    blend = first || resized || calm() ? 1 : 0;
-    scene.fade = next.fade;
-    scene.rise = next.cover[1];
-
+  /** Sizes the canvas and the fish for a window of this width. */
+  const fit = (): void => {
+    const narrow = width < NARROW;
     const dpr = Math.min(devicePixelRatio || 1, 2);
-    if (resized) {
-      margin = Math.round(Math.max(screen, 600) * (next.width < NARROW ? 0.5 : 0.32));
-      tall = Math.min(next.height, screen + margin * 2);
-      water.size(next.width, tall, dpr);
-      water.glyphs(cell(next.width), family, dpr);
-      water.colours(inks());
-      build = salmon(next.width);
-      fish = new Swimmer(build.length);
-      stir = new Stir(next.width < NARROW);
+    margin = Math.round(Math.max(screen, 600) * (narrow ? 0.5 : 0.32));
+    tall = screen + margin * 2;
+    water.size(width, tall, dpr);
+    water.glyphs(cell(width), family, dpr);
+    build = salmon(width);
+    body.size(build, cell(width), family, dpr);
+    recolour();
+    fish = new Swimmer(build.length);
+    placed = false;
+    stir = new Stir(narrow);
+  };
+
+  /** Lets the water of the page that was there thin out, `shift` away from where it was. */
+  const letGo = (shift: number): void => {
+    if (now) {
+      release(gone);
+      gone = now;
+      now = undefined;
     }
-    route = new Route(
-      [solved[0]!.path, before(solved[1]!.path, next.fade[0] - 20)],
-      next.cover,
-      next.width,
-      next.height,
+    if (gone) gone.shift += shift;
+  };
+
+  const layout = async (): Promise<void> => {
+    if (lost) return;
+    const mine = ++turn;
+    const plan = survey(holder, currentPage().kind);
+    if (!plan) {
+      letGo(0);
+      return;
+    }
+    const reaches = await solveAll(plan.jobs);
+    const words = await wordsOf(water, plan, reaches[0]!, family);
+    if (mine !== turn) {
+      words?.drop(); // the page changed shape in the meantime
+      return;
+    }
+    const first = !now && !gone;
+    if (plan.width !== width) {
+      release(now);
+      release(gone);
+      now = gone = undefined;
+      width = plan.width;
+      screen = innerHeight;
+      fit();
+    }
+    letGo(0);
+    words?.light(lit);
+    const loads = reaches.map((reach, i) => water.load(!i && words ? words.rest : reach));
+    const route = new Route(lines(plan, reaches), {
+      cover: plan.cover,
+      width: plan.width,
+      height: plan.height,
       screen,
-      next.width < NARROW ? 0.83 : 0.72,
-      fish.length,
-    );
-    if (first || resized) fish.place(route, scrollY);
+      opening: width < NARROW ? 0.83 : 0.72,
+      body: fish.length,
+    });
+    now = { plan, reaches, loads, words, route, alpha: first || !gone || calm() ? 1 : 0, shift: 0 };
+    if (!placed) fish.place(route, scrollY);
+    placed = true;
     place(true);
     sync();
     if (stop) draw();
@@ -240,34 +426,78 @@ async function start(holder: HTMLElement, canvas: HTMLCanvasElement): Promise<vo
 
   await document.fonts.ready;
   await layout();
+  void spare().then(() => water.prepare());
 
   let wait = 0;
   const again = (): void => {
     clearTimeout(wait);
     wait = window.setTimeout(() => {
-      const { width: w } = holder.getBoundingClientRect();
+      const plan = now?.plan;
+      const { width: across, height } = holder.getBoundingClientRect();
       // the browser's own bars only change the height of the window
-      if (
-        w !== plan?.width ||
-        Math.abs(holder.parentElement!.scrollHeight - (plan?.height ?? 0)) > 1
-      )
+      if (!width || across !== plan?.width || Math.abs(height - (plan?.height ?? 0)) > 1)
         void layout();
     }, 120);
   };
   new ResizeObserver(again).observe(holder);
   addEventListener("resize", () => {
-    if (innerHeight > screen) screen = innerHeight;
+    if (innerHeight <= screen) return;
+    screen = innerHeight;
+    if (screen + margin <= tall) return;
+    width = 0; // the canvas is too short for this window
     again();
   });
-  document.addEventListener("themechange", () => {
-    water.colours(inks());
-    if (!stop) draw();
+  let seen = scrollY;
+  addEventListener("scroll", () => (seen = scrollY), { passive: true });
+  onPage(() => {
+    clearTimeout(wait);
+    letGo(scrollY - seen);
+    if (!calm()) place(true);
+    void layout();
   });
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
-    water.colours(inks());
+  // The same page in the other language: the lines of text are other stones.
+  document.addEventListener("languagechange", () => void layout());
+  const dusk = (): void => {
+    light.from = {
+      deep: light.from.deep.map((v, i) => mix(v, light.to.deep[i]!, light.at)) as Inks["deep"],
+      pale: light.from.pale.map((v, i) => mix(v, light.to.pale[i]!, light.at)) as Inks["pale"],
+      salmon: light.from.salmon.map((v, i) =>
+        mix(v, light.to.salmon[i]!, light.at),
+      ) as Inks["salmon"],
+    };
+    light.to = inks();
+    light.at = stop ? 0 : 1;
+    recolour();
     if (!stop) draw();
-  });
+  };
+  document.addEventListener("themechange", dusk);
   onCalm(sync);
+  onSurge((way) => {
+    if (calm()) return;
+    if (way) {
+      if (rush.alpha < 0.05) rush.x = clamp(fish.spine[0]!, width * 0.2, width * 0.8);
+      rush.way = way;
+    }
+    rush.on = way !== 0;
+  });
+
+  onDrift({
+    light: (slugs) => {
+      lit = slugs;
+      now?.words?.light(slugs);
+      if (stop || !now) return;
+      now.words?.step(1);
+      draw();
+    },
+    touch: (x, y) => stop && stir.move(x, y + scrollY),
+    at: (x, y) => {
+      const up = scrollY - (now?.shift ?? 0);
+      const found = now?.words?.at(x, y + up, scene.slots);
+      return found && { ...found, top: found.top - up };
+    },
+    hand: (slug) => stop && now?.words?.hand(slug),
+    take: (slug) => now?.words?.take(slug),
+  });
 
   let asked = 0;
   addEventListener(
@@ -299,31 +529,36 @@ async function start(holder: HTMLElement, canvas: HTMLCanvasElement): Promise<vo
   }
   // A click and not a touch: a finger that only scrolls past does not frighten the fish.
   addEventListener("click", (event) => {
-    if (!stop || !event.detail || (event.target as Element).closest("a, button")) return;
+    if (!stop || !now || !event.detail || (event.target as Element).closest("a, button, input"))
+      return;
     const y = event.clientY + scrollY;
-    if (plan && y > plan.cover[0] && y < plan.cover[1]) return;
+    const { cover } = now.plan;
+    if (cover && y > cover[0] && y < cover[1]) return;
     if (fish.distance(event.clientX, y) < 74) fish.dart(scrollY);
   });
   // A phone may take the graphics away from a page in the background.
   canvas.addEventListener("webglcontextlost", (event) => {
     event.preventDefault();
+    lost = true;
     stop?.();
     stop = undefined;
     turn++;
-    plan = undefined;
-    loads = leaving = [];
+    now = gone = undefined;
     holder.removeAttribute("data-live");
   });
   canvas.addEventListener("webglcontextrestored", () => {
+    lost = false;
+    width = 0;
     water.setUp();
     void layout();
   });
 }
 
 const holder = document.querySelector<HTMLElement>("[data-river]");
-const canvas = holder?.querySelector("canvas");
-if (holder && canvas) {
-  start(holder, canvas).catch((error: unknown) => {
+const canvas = holder?.querySelector<HTMLCanvasElement>("canvas");
+const layer = document.querySelector<HTMLCanvasElement>("[data-salmon]");
+if (holder && canvas && layer) {
+  start(holder, canvas, layer).catch((error: unknown) => {
     // Without WebGL the page stays as it is, with the room the river would have taken given back.
     document.documentElement.classList.add("dry");
     console.warn("the river stays dry:", error);

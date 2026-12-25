@@ -29,9 +29,9 @@ export interface Job {
   stones: Stone[];
   /** Distance from a stone where the water starts, and where it runs freely. */
   pads: [number, number];
-  /** Size of the grid, and how far it reaches past the sides of the window. */
+  /** Size of the grid, and the part of the page across that it covers, sides of the window and more. */
   grid: number;
-  margin: number;
+  across: [number, number];
   /** Distance between characters along a line and between lines, in CSS pixels. */
   step: number;
   line: number;
@@ -64,6 +64,11 @@ export interface Reach {
 const LINES = 128;
 const BANK = 0.003;
 const STONE = 0.004;
+/** Pixels between two cuts across the stream when its bed is dug. */
+const CUT = 12;
+/** Turns of the solver on the finest grids, and on the small ones they start from. */
+const TURNS = 50;
+const FIRST_TURNS = 600;
 
 const clamp = (x: number, a: number, b: number): number => (x < a ? a : x > b ? b : x);
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -143,18 +148,18 @@ function relax(
 }
 
 export function solve(job: Job): Reach {
-  const { width, grid, margin, step, stones, pads } = job;
-  const x0 = -margin;
+  const { width, grid, step, stones, pads } = job;
+  const [x0, x1] = job.across;
   const y0 = job.top;
-  const w = Math.ceil((width + margin * 2) / grid) + 1;
+  const w = Math.ceil((x1 - x0) / grid) + 1;
   const h = Math.ceil((job.bottom - y0) / grid) + 1;
   const total = 1 + (job.side?.flux ?? 0);
 
-  // How easily water passes: 1 in the channel, next to nothing on the banks and in the stones.
-  const open = new Float32Array(w * h).fill(BANK);
+  // How far from the middle of the stream, where its edge is about 1, and from a stone in pixels.
+  const off = new Float32Array(w * h).fill(9);
   const near = new Float32Array(w * h).fill(999);
   const carve = (course: Course): void => {
-    const points = resample(course, 7);
+    const points = resample(course, CUT);
     points.forEach(([cx, cy, half], n) => {
       const [ax, ay] = points[Math.max(0, n - 1)]!;
       const [bx, by] = points[Math.min(points.length - 1, n + 1)]!;
@@ -168,12 +173,13 @@ export function solve(job: Job): Reach {
       const i1 = Math.min(w - 1, (cx + rx - x0) / grid);
       const j1 = Math.min(h - 1, (cy + ry - y0) / grid);
       for (let j = Math.max(0, Math.floor((cy - ry - y0) / grid)); j <= j1; j++) {
+        const y = y0 + j * grid - cy;
         for (let i = Math.max(0, Math.floor((cx - rx - x0) / grid)); i <= i1; i++) {
           const x = x0 + i * grid - cx;
-          const y = y0 + j * grid - cy;
-          const d = ((x * tx + y * ty) / along) ** 2 + ((y * tx - x * ty) / half) ** 2;
-          const v = Math.exp(-d * d);
-          if (v > open[j * w + i]!) open[j * w + i] = v;
+          const u = (x * tx + y * ty) / along;
+          const v = (y * tx - x * ty) / half;
+          const d = u * u + v * v;
+          if (d < off[j * w + i]!) off[j * w + i] = d;
         }
       }
     });
@@ -196,6 +202,8 @@ export function solve(job: Job): Reach {
       }
     }
   }
+  // How easily water passes: 1 in the channel, next to nothing on the banks and in the stones.
+  const open = off.map((d) => Math.max(BANK, d < 3 ? Math.exp(-d * d) : 0));
   const water = open.map((v, n) => smooth(0.04, 0.6, v) * smooth(pads[0], pads[0] + 18, near[n]!));
   for (let n = 0; n < open.length; n++)
     open[n] = open[n]! * mix(STONE, 1, smooth(pads[0], pads[1], near[n]!));
@@ -253,7 +261,7 @@ export function solve(job: Job): Reach {
         );
       }
     }
-    relax(level, next, right, floor, level.w > 90 ? 220 : 600);
+    relax(level, next, right, floor, level.w > 90 ? TURNS : FIRST_TURNS);
     psi = next;
     pw = level.w;
     ph = level.h;

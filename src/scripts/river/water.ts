@@ -1,10 +1,11 @@
 /**
- * Draws the water and the fish with WebGL. Each character of the water is an instance that
+ * Draws the water with WebGL. Each character of the water is an instance that
  * travels from its own place along the line to the place of the next one, over and over, so
  * the whole river drifts without the page keeping track of anything. The hand, the eddies and
  * the fish bend the lines in the vertex shader.
  */
-import { MARK } from "./fish";
+import { INK, letters } from "../art/letters";
+import { webgl } from "../art/link";
 import { BAND, STRIDE } from "./format";
 import { GLYPHS } from "./look";
 import type { Cell, Inks } from "./look";
@@ -13,8 +14,9 @@ import type { Reach } from "./solve";
 /** Eddies the shader has room for, and segments of the salmon's body. */
 export const EDDIES = 12;
 export const SEGMENTS = 13;
-/** Characters of salmon there is room for. */
-export const MARKS = 200;
+/** Lines of the rapids, and characters along each. */
+const LANES = 64;
+const RUN = 96;
 
 export interface Scene {
   /** Top of the canvas on the page, and the time of the current. */
@@ -30,16 +32,11 @@ export interface Scene {
   radii: Float32Array;
   /** left, top, right, bottom of the body with room to spare */
   box: Float32Array;
-  marks: Float32Array;
-  markCount: number;
-  fade: [number, number];
-  /** Where the river comes out from under the stage. */
-  rise: number;
 }
 
 const COMMON = `#version 300 es
 precision highp float;precision highp int;
-uniform vec2 uView;uniform float uTop,uSprite,uRise;
+uniform vec2 uView;uniform float uTop,uSprite;
 const vec2 Q[4]=vec2[4](vec2(-.5,-.5),vec2(.5,-.5),vec2(-.5,.5),vec2(.5,.5));
 out vec2 vUv;flat out float vBold;flat out vec4 vInk;
 const float A[${GLYPHS.length}]=float[${GLYPHS.length}](${GLYPHS.map(({ angle }) => angle.toFixed(3)).join(",")});
@@ -50,24 +47,11 @@ vec2 at=p+vec2(z.x*c-z.y*s,z.x*s+z.y*c)-vec2(0.,uTop);
 gl_Position=vec4(at/uView*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);
 vUv=vec2((float(glyph)+.5+q.x)/${GLYPHS.length}.,q.y+.5);
 }
-float rise(float y,float over){return y<uRise-300.?1.:smoothstep(0.,over,y-uRise);}
 void none(){gl_Position=vec4(2.,2.,0.,1.);}
 `;
 
-/**
- * A character of the water: where it is between its place and the next, how strong it is there
- * (light that travels with it, and slow patches that do not), how the body, the eddies and
- * the hand push it, and which glyph lies along the slope that leaves. `body` finds the nearest
- * point of the body in the water; `warp` is everything that moves the water aside.
- *
- * All characters reach the next place at the same moment and take over what is known there, so
- * whatever they read from their place is mixed with the next one's. The clock is only ever
- * multiplied by constants: times something that changes along the line, a small step there
- * would grow into a jump as the page stays open.
- */
-const WATER = `${COMMON}
-layout(location=0)in vec4 a0;layout(location=1)in vec4 a1;layout(location=2)in vec4 b0;layout(location=3)in vec4 b1;
-uniform float uTime,uSlots,uAlpha;uniform vec2 uFade;
+/** What moves the water aside. `body` finds the nearest point of the fish; `warp` is all of it. */
+export const STIR = `
 uniform vec4 uEddy[${EDDIES}];uniform vec4 uHand,uBox;uniform vec4 uSeg[${SEGMENTS}];uniform vec2 uRad[${SEGMENTS}];
 uniform vec3 uDeep,uPale;
 float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -91,6 +75,22 @@ if(inBox(p)){float r;vec2 n=body(p,r);float l=length(n)+.01;
 p+=n/l*r*exp(-l/r*.9)*1.02;}
 return p;
 }
+`;
+
+/**
+ * A character of the water: where it is between its place and the next, how strong it is there
+ * (light that travels with it, and slow patches that do not), how the body, the eddies and
+ * the hand push it, and which glyph lies along the slope that leaves.
+ *
+ * All characters reach the next place at the same moment and take over what is known there, so
+ * whatever they read from their place is mixed with the next one's. The clock is only ever
+ * multiplied by constants: times something that changes along the line, a small step there
+ * would grow into a jump as the page stays open.
+ */
+const WATER = `${COMMON}${STIR}
+layout(location=0)in vec4 a0;layout(location=1)in vec4 a1;layout(location=2)in vec4 b0;layout(location=3)in vec4 b1;
+uniform float uTime,uSlots,uAlpha,uShift,uRise;uniform vec2 uFade;
+float rise(float y,float over){return y<uRise-300.?1.:smoothstep(0.,over,y-uRise);}
 void main(){
 if(a1.w<0.){none();return;}
 float phase=fract(uSlots),slot=a0.z-floor(uSlots),line=a0.w;
@@ -99,7 +99,7 @@ if(weight<.02){none();return;}
 vec2 d=b0.xy-a0.xy;float L=length(d),f=phase,f2=f*f,f3=f2*f;
 vec2 ta=vec2(cos(a1.x),sin(a1.x)),tb=vec2(cos(b1.x),sin(b1.x));
 vec2 p=a0.xy*(2.*f3-3.*f2+1.)+b0.xy*(3.*f2-2.*f3)+(ta*(f3-2.*f2+f)+tb*(f3-f2))*L;
-vec2 t=normalize(mix(ta,tb,f));
+vec2 t=normalize(mix(ta,tb,f));p.y+=uShift;
 weight*=(1.-smoothstep(uFade.x,uFade.y,p.y))*rise(p.y,60.+110.*h2(vec2(line,7.)));
 float seed=h2(vec2(slot,line));
 float along=ns(vec2(slot*.14-uTime*.4,line*.23));
@@ -117,15 +117,32 @@ vBold=smoothstep(.45,.85,tone);vInk=vec4(mix(uPale,uDeep,smoothstep(.12,.72,tone
 put(p,ang,glyph,1.);
 }`;
 
-const FISH = `${COMMON}
-layout(location=0)in vec4 a0;layout(location=1)in vec4 a1;uniform vec3 uDeep,uWarm;
-void main(){vBold=a1.y;vInk=vec4(mix(uDeep,uWarm,a1.w),a1.x*rise(a0.y,90.));if(a1.x<.02){none();return;}put(a0.xy,a0.z,int(a0.w),a1.z);}`;
+/**
+ * The rapids: lanes of characters that rush along the window while the visitor is carried
+ * away, dense in the middle and gone towards the sides, parted by the fish like all water.
+ * `uRun` is how far the water has run; every lane has a pace of its own.
+ */
+const RAPIDS = `${COMMON}${STIR}
+uniform float uRun,uAlpha,uX,uWide;uniform vec2 uWindow,uCell;
+void main(){
+float lane=float(gl_InstanceID/${RUN})-${LANES / 2}.,slot=float(gl_InstanceID%${RUN});
+float seed=h2(vec2(lane,3.)),pace=.62+.5*seed,off=lane*uCell.y;
+float edge=exp(-pow(off/uWide,2.)*2.2);if(edge*uAlpha<.03){none();return;}
+float span=uCell.x*${RUN}.,run=slot*uCell.x+seed*span-uRun*pace;float turn=floor(run/span);
+float y=run-turn*span;if(y>uWindow.y+40.){none();return;}
+float along=(y+uRun*pace)*.006,sway=sin(y*.0061+lane*.05)*uWide*.09;
+vec2 p=vec2(uX+off+sway,uWindow.x-20.+y),t=normalize(vec2(cos(y*.0061+lane*.05)*uWide*.00055,1.));
+float tone=smoothstep(.36,.8,ns(vec2(along*2.6,lane*.37)));
+float weight=edge*uAlpha*smoothstep(0.,120.,y)*smoothstep(uWindow.y+20.,uWindow.y-120.,y);
+if(inBox(p)){float r;vec2 n=body(p,r);weight*=smoothstep(.1,.75,length(n)/r);}
+vec2 q=warp(p),v=warp(p+t*2.5)-q;float ang=atan(v.y,v.x);
+if(ang>1.5708)ang-=3.14159265;else if(ang<=-1.5708)ang+=3.14159265;
+float lean=abs(ang)+(seed-.5)*.12,ink=weight*tone;if(ink<.03){none();return;}
+vBold=smoothstep(.5,.9,tone);vInk=vec4(mix(uPale,uDeep,tone*.8),ink);
+put(q,ang,lean<1.32?(ang<0.?3:4):(seed<.2?6:5),1.);
+}`;
 
-const INK = `#version 300 es
-precision mediump float;uniform sampler2D uAtlas;in vec2 vUv;flat in float vBold;flat in vec4 vInk;out vec4 o;
-void main(){vec2 t=texture(uAtlas,vUv).rg;float a=mix(t.r,t.g,vBold)*vInk.a;o=vec4(vInk.rgb*a,a);}`;
-
-interface Program {
+export interface Program {
   program: WebGLProgram;
   at: Record<string, WebGLUniformLocation | null>;
 }
@@ -139,18 +156,20 @@ interface Load {
 
 export class Water {
   readonly canvas: HTMLCanvasElement;
-  readonly #gl: WebGL2RenderingContext;
+  readonly gl: WebGL2RenderingContext;
   #water!: Program;
-  #fish!: Program;
+  #rapids?: Program;
   #atlas!: WebGLTexture;
-  #marks!: WebGLBuffer;
+  inks?: Inks;
+  #cell: Cell = { font: 15, step: 10, line: 11 };
   #sprite = 1;
   #width = 0;
   #height = 0;
+  #shift = 0;
 
   /** Throws when the browser has no WebGL2. */
   constructor(canvas: HTMLCanvasElement) {
-    const gl = canvas.getContext("webgl2", {
+    const gl = webgl(canvas, {
       alpha: true,
       antialias: false,
       depth: false,
@@ -159,26 +178,24 @@ export class Water {
     });
     if (!gl) throw new Error("no webgl2");
     this.canvas = canvas;
-    this.#gl = gl;
+    this.gl = gl;
     this.setUp();
   }
 
   /** Everything that lives on the graphics card but the water itself; again after a lost context. */
   setUp(): void {
-    const gl = this.#gl;
-    this.#water = this.#build(WATER);
-    this.#fish = this.#build(FISH);
+    const gl = this.gl;
+    this.#water = this.build(WATER);
+    this.#rapids = undefined;
     this.#atlas = gl.createTexture()!;
-    this.#marks = gl.createBuffer()!;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.#marks);
-    gl.bufferData(gl.ARRAY_BUFFER, MARKS * MARK * 4, gl.DYNAMIC_DRAW);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.bindVertexArray(gl.createVertexArray());
   }
 
-  #build(vertex: string): Program {
-    const gl = this.#gl;
+  /** A program of the graphics card, with the places of its uniforms. */
+  build(vertex: string): Program {
+    const gl = this.gl;
     const program = gl.createProgram()!;
     for (const [type, source] of [
       [gl.VERTEX_SHADER, vertex],
@@ -215,73 +232,24 @@ export class Water {
   }
 
   /** Draws the characters once, regular and bold in two channels of one texture. */
-  glyphs({ font }: Cell, family: string, dpr: number): void {
-    const gl = this.#gl;
-    const side = Math.ceil(font * 1.7 * dpr);
-    const sheet = document.createElement("canvas");
-    sheet.width = side * GLYPHS.length;
-    sheet.height = side;
-    const ink = sheet.getContext("2d", { willReadFrequently: true })!;
-    ink.textBaseline = "alphabetic";
-    ink.globalCompositeOperation = "lighter";
-    for (const [weight, colour] of [
-      [400, "#f00"],
-      [700, "#0f0"],
-    ] as const) {
-      ink.fillStyle = colour;
-      GLYPHS.forEach(({ char, size }, i) => {
-        ink.font = `${weight} ${font * size * dpr}px ${family}`;
-        const box = ink.measureText(char);
-        // centred on its own ink, so it can turn about its middle
-        ink.fillText(
-          char,
-          (i + 0.5) * side + (box.actualBoundingBoxLeft - box.actualBoundingBoxRight) / 2,
-          side / 2 + (box.actualBoundingBoxAscent - box.actualBoundingBoxDescent) / 2,
-        );
-      });
-    }
-    // The text is anti-aliased into the alpha channel; the colours tell the weights apart.
-    const { data } = ink.getImageData(0, 0, sheet.width, side);
-    for (let i = 0; i < data.length; i += 4) {
-      data[i] = (data[i]! * data[i + 3]!) / 255;
-      data[i + 1] = (data[i + 1]! * data[i + 3]!) / 255;
-      data[i + 3] = 255;
-    }
-    gl.bindTexture(gl.TEXTURE_2D, this.#atlas);
-    gl.texImage2D(
-      gl.TEXTURE_2D,
-      0,
-      gl.RGBA8,
-      sheet.width,
-      side,
-      0,
-      gl.RGBA,
-      gl.UNSIGNED_BYTE,
-      data,
-    );
-    for (const [name, value] of [
-      [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
-      [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
-      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
-      [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
-    ] as const) {
-      gl.texParameteri(gl.TEXTURE_2D, name, value);
-    }
-    this.#sprite = side / dpr;
+  glyphs(cell: Cell, family: string, dpr: number): void {
+    this.#cell = cell;
+    this.#sprite = letters(this.gl, this.#atlas, GLYPHS, cell.font, family, dpr);
   }
 
-  colours({ deep, pale, salmon }: Inks): void {
-    const gl = this.#gl;
-    for (const { program, at } of [this.#water, this.#fish]) {
-      gl.useProgram(program);
-      gl.uniform3fv(at.uDeep!, deep);
-      if (at.uPale) gl.uniform3fv(at.uPale, pale);
-      gl.uniform3fv(at.uWarm!, salmon);
+  colours(inks: Inks): void {
+    const gl = this.gl;
+    this.inks = inks;
+    for (const one of [this.#water, this.#rapids]) {
+      if (!one) continue;
+      gl.useProgram(one.program);
+      gl.uniform3fv(one.at.uDeep!, inks.deep);
+      gl.uniform3fv(one.at.uPale!, inks.pale);
     }
   }
 
   load({ data, bands, top }: Reach): Load {
-    const gl = this.#gl;
+    const gl = this.gl;
     const buffer = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
@@ -289,20 +257,28 @@ export class Water {
   }
 
   drop({ buffer }: Load): void {
-    this.#gl.deleteBuffer(buffer);
+    this.gl.deleteBuffer(buffer);
   }
 
   begin(scene: Scene): void {
-    const gl = this.#gl;
+    const gl = this.gl;
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.bindTexture(gl.TEXTURE_2D, this.#atlas);
-    this.#common(this.#water, scene);
+    this.common(this.#water, scene);
     const { at } = this.#water;
     gl.uniform1f(at.uTime!, scene.time);
     gl.uniform1f(at.uSlots!, scene.slots);
-    gl.uniform2f(at.uFade!, scene.fade[0], scene.fade[1]);
+  }
+
+  /** What every program that draws in this water needs to know; makes it the current one. */
+  common({ program, at }: Program, scene: Scene): void {
+    const gl = this.gl;
+    gl.useProgram(program);
+    gl.uniform2f(at.uView!, this.#width, this.#height);
+    gl.uniform1f(at.uTop!, scene.top);
+    gl.uniform1f(at.uSprite!, this.#sprite);
     gl.uniform4fv(at.uEddy!, scene.eddies);
     gl.uniform4fv(at.uHand!, scene.hand);
     gl.uniform4fv(at.uBox!, scene.box);
@@ -310,49 +286,65 @@ export class Water {
     gl.uniform2fv(at.uRad!, scene.radii);
   }
 
-  #common({ program, at }: Program, { top, rise }: Scene): void {
-    const gl = this.#gl;
+  /**
+   * The page the next reaches belong to: how far it lies from where it was solved, how much of
+   * it shows, where it thins out into the sea, and where it comes out from under the stage.
+   */
+  course(shift: number, alpha: number, fade: readonly [number, number], rise: number): void {
+    const gl = this.gl;
+    const { program, at } = this.#water;
     gl.useProgram(program);
-    gl.uniform2f(at.uView!, this.#width, this.#height);
-    gl.uniform1f(at.uTop!, top);
-    gl.uniform1f(at.uSprite!, this.#sprite);
-    gl.uniform1f(at.uRise!, rise);
+    this.#shift = shift;
+    gl.uniform1f(at.uShift!, shift);
+    gl.uniform1f(at.uAlpha!, alpha);
+    gl.uniform2f(at.uFade!, fade[0] + shift, fade[1] + shift);
+    gl.uniform1f(at.uRise!, rise + shift);
   }
 
-  /** The characters of a reach between two heights of the page. Returns whether there were any. */
-  draw({ buffer, bands, top }: Load, from: number, to: number, alpha: number): boolean {
+  /** The characters of a reach between two heights of the page. */
+  draw({ buffer, bands, top }: Load, from: number, to: number): void {
     const last = bands.length - 1;
-    const a = Math.min(last, Math.max(0, Math.floor((from - top) / BAND)));
-    const b = Math.min(last, Math.max(0, Math.ceil((to - top) / BAND)));
+    const head = top + this.#shift;
+    const a = Math.min(last, Math.max(0, Math.floor((from - head) / BAND)));
+    const b = Math.min(last, Math.max(0, Math.ceil((to - head) / BAND)));
     const start = bands[a]!;
     // the last character of all has no next one
     const count = Math.min(bands[b]!, bands[last]! - 1) - start;
-    if (count <= 0) return false;
-    const gl = this.#gl;
-    gl.uniform1f(this.#water.at.uAlpha!, alpha);
+    if (count <= 0) return;
+    const gl = this.gl;
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    this.#pointers(4, start);
+    this.pointers(start);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
-    return true;
   }
 
-  fish(scene: Scene): void {
-    if (!scene.markCount) return;
-    const gl = this.#gl;
-    this.#common(this.#fish, scene);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.#marks);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, scene.marks, 0, scene.markCount * MARK);
-    this.#pointers(2, 0);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, scene.markCount);
+  /** Compiles the rapids, before anybody waits for them. */
+  prepare(): void {
+    if (this.#rapids) return;
+    this.#rapids = this.build(RAPIDS);
+    if (this.inks) this.colours(this.inks);
   }
 
-  #pointers(count: number, start: number): void {
-    const gl = this.#gl;
+  /** `x` is the middle of the rapids and `run` how far they have run; the window is `tall` from `top`. */
+  rapids(scene: Scene, x: number, run: number, alpha: number, top: number, tall: number): void {
+    const gl = this.gl;
+    this.prepare();
+    const { at } = this.#rapids!;
+    this.common(this.#rapids!, scene);
+    const { step, line } = this.#cell;
+    gl.uniform1f(at.uRun!, run);
+    gl.uniform1f(at.uAlpha!, alpha);
+    gl.uniform1f(at.uX!, x);
+    gl.uniform1f(at.uWide!, Math.min(this.#width * 0.3, 300));
+    gl.uniform2f(at.uWindow!, top, tall);
+    gl.uniform2f(at.uCell!, Math.max(step * 1.25, (tall + 60) / RUN), line);
+    for (let i = 0; i < 4; i++) gl.disableVertexAttribArray(i);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, LANES * RUN);
+  }
+
+  /** Reads characters from the buffer that is bound, `start` of them in. */
+  pointers(start: number): void {
+    const gl = this.gl;
     for (let i = 0; i < 4; i++) {
-      if (i >= count) {
-        gl.disableVertexAttribArray(i);
-        continue;
-      }
       gl.enableVertexAttribArray(i);
       gl.vertexAttribPointer(i, 4, gl.FLOAT, false, STRIDE * 4, start * STRIDE * 4 + i * 16);
       gl.vertexAttribDivisor(i, 1);

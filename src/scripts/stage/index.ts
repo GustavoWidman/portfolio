@@ -10,15 +10,21 @@
 import { hostArt, setShown } from "../art/art";
 import { token } from "../art/ink";
 import { clamp, onFrame, smoothstep } from "../clock";
-import { scrollToTarget } from "../features/scroll";
-import { claimGround } from "../ground";
+import { nudge } from "../features/scroll";
+import { between as blend, claimGround } from "../ground";
 import { calm, onCalm } from "../motion";
+import { feature } from "../page";
 import { Crossing } from "./crossing";
 import { Shore } from "./shore";
+import type { Page } from "../page";
 
-/** Screens of scrolling per project, and the part of them where it rests. */
-const WHEEL = { step: 1.25, rest: 0.52 };
-const TOUCH = { step: 0.9, rest: 0.12 };
+/**
+ * Screens of scrolling per project, and the parts of them where the next one starts to rise and
+ * where it has arrived. A swipe slows down long before it ends, so with a finger the water
+ * arrives before the page rests.
+ */
+const WHEEL = { step: 1.25, rest: 0.52, full: 1 };
+const TOUCH = { step: 0.9, rest: 0.05, full: 0.86 };
 const BAR = 28; // the middle of the bar at the top
 
 /** Where the reader is: at a position in projects, or some pixels past (or before) the end of the stage. */
@@ -28,12 +34,12 @@ const root = document.documentElement;
 /** A window this short (a phone on its side) cannot hold a project; they stay one below the other. */
 const tall = matchMedia("(min-height: 540px)");
 
-function start(stage: HTMLElement): void {
+function start(stage: HTMLElement, { signal }: Page): void {
   const track = stage.parentElement!;
   const section = track.closest("section")!;
   const panels = [...stage.querySelectorAll<HTMLElement>("[data-panel]")];
   const names = [...stage.querySelectorAll<HTMLAnchorElement>("[data-stage-name]")];
-  const index = names[0]?.closest<HTMLElement>("[data-stage-index]");
+  const mark = stage.querySelector<HTMLElement>("[data-names-mark]")!;
   const touch = matchMedia("(pointer: coarse)").matches;
   const pace = touch ? TOUCH : WHEEL;
   const rising = new Shore(stage.querySelector("[data-shore=rise]")!);
@@ -56,7 +62,6 @@ function start(stage: HTMLElement): void {
     tints = panels.map((panel) => token("--tint", panel));
     first.colours(tints[0]!, line);
     last.colours(token("--bg"), line);
-    salmon.colours();
     front = -1;
   };
 
@@ -107,7 +112,17 @@ function start(stage: HTMLElement): void {
     track.querySelectorAll<HTMLElement>("[data-stop]").forEach((mark, i) => {
       mark.style.top = `${(i - 1) * step}px`;
     });
+    point();
     front = -1;
+  };
+
+  /** Puts the mark under the name of the project on stage. */
+  const point = (): void => {
+    const link = names[current];
+    if (!link) return;
+    const room = parseFloat(getComputedStyle(link).paddingLeft);
+    mark.style.setProperty("--x", `${link.offsetLeft + room}px`);
+    mark.style.setProperty("--w", `${link.offsetWidth - room * 2}`);
   };
 
   const name = (i: number): void => {
@@ -117,9 +132,7 @@ function start(stage: HTMLElement): void {
       if (i === j) link.setAttribute("aria-current", "true");
       else link.removeAttribute("aria-current");
     });
-    const link = names[i];
-    if (index && link)
-      index.scrollTo({ left: link.offsetLeft - index.clientWidth * 0.3, behavior: "smooth" });
+    point();
     stage.dataset.at = panels[i]?.id;
   };
 
@@ -143,7 +156,7 @@ function start(stage: HTMLElement): void {
     }
     if (!glides || touch || rise <= 0 || rise >= 1 || still < 0.3) return;
     still = -1.5;
-    scrollToTarget(top + (back ? i + pace.rest * 0.98 : i + 1) * step);
+    nudge(top + (back ? i + pace.rest * 0.98 : i + 1) * step);
   };
 
   const frame = (time: number, elapsed: number): void => {
@@ -159,11 +172,11 @@ function start(stage: HTMLElement): void {
 
     const at = clamp(into / step, 0, panels.length - 1);
     const i = Math.min(Math.floor(at), panels.length - 2);
-    const rise = clamp((at - i - pace.rest) / (1 - pace.rest));
+    const rise = clamp((at - i - pace.rest) / (pace.full - pace.rest));
     settle(elapsed, i, rise);
     const band = rising.height;
     const line = Math.round((height + band) * (1 - rise)); // where the next ground starts being whole
-    name(at - i > (1 + pace.rest) / 2 ? i + 1 : i);
+    name(rise > 0.5 ? i + 1 : i);
     panels.forEach((panel, j) => {
       const arrived = j === 0 ? smoothstep(-0.75, -0.1, into / height) : 1;
       const shown =
@@ -180,9 +193,14 @@ function start(stage: HTMLElement): void {
             ? `inset(${Math.max(0, line)}px 0 0 0)`
             : "inset(100% 0 0 0)";
       if (panel.style.clipPath !== cut) panel.style.clipPath = cut;
-      panel.style.setProperty("--shown", shown.toFixed(3));
     });
-    if (under) claimGround("stage", line < BAR ? tints[i + 1] : tints[i]);
+    if (under) {
+      // The ends of the window change with the water: the lower one as it comes in, the upper
+      // one as it arrives.
+      const [low, high] = [tints[i]!, tints[i + 1]!];
+      const top = blend(low, high, smoothstep(height * 0.34, -band * 0.4, line));
+      claimGround("stage", top, blend(low, high, smoothstep(0.01, 0.2, rise)));
+    }
     const between = rise > 0 && rise < 1;
     canvas.style.visibility = between ? "visible" : "hidden";
     if (between) {
@@ -227,15 +245,15 @@ function start(stage: HTMLElement): void {
     }
     measure();
     colours();
-    stop ??= onFrame(frame, 1);
+    stop ??= onFrame(frame, 1, signal);
     aim();
     keep();
   };
 
   sync();
-  onCalm(sync);
-  tall.addEventListener("change", sync);
-  addEventListener("scroll", () => stop || note(), { passive: true });
+  onCalm(sync, signal);
+  tall.addEventListener("change", sync, { signal });
+  addEventListener("scroll", () => stop || note(), { passive: true, signal });
   const fit = (): void => {
     if (!stop) return;
     const was = { top, width, height };
@@ -245,12 +263,24 @@ function start(stage: HTMLElement): void {
     aim();
     keep();
   };
-  addEventListener("resize", fit);
-  new ResizeObserver(fit).observe(document.body);
-  document.addEventListener("themechange", colours);
+  addEventListener("resize", fit, { signal });
+  const size = new ResizeObserver(fit);
+  size.observe(document.body);
+  signal.addEventListener(
+    "abort",
+    () => {
+      size.disconnect();
+      root.removeAttribute("data-walk");
+      claimGround("stage", undefined);
+    },
+    { once: true },
+  );
+  document.addEventListener("themechange", colours, { signal });
+  // The names of the other language do not say which project is on stage.
+  document.addEventListener("languagechange", () => (current = -1), { signal });
   for (const type of ["wheel", "keydown"])
-    addEventListener(type, () => (glides = true), { passive: true });
-  addEventListener("pointerdown", () => (glides = false));
+    addEventListener(type, () => (glides = true), { passive: true, signal });
+  addEventListener("pointerdown", () => (glides = false), { signal });
 
   const rest = (panel: HTMLElement): number => top + panels.indexOf(panel) * step + 1;
   const answers = (target: HTMLElement, panel: HTMLElement): void =>
@@ -265,16 +295,20 @@ function start(stage: HTMLElement): void {
     answers(panel, panel);
     // Tabbing into a project that is not on stage brings it there.
     panel.addEventListener("focusin", () => {
-      if (stop && panels[current] !== panel) scrollToTarget(rest(panel));
+      if (stop && panels[current] !== panel) nudge(rest(panel));
     });
   }
   // Find in page selects what it finds, which may be on a project that is not on stage.
-  document.addEventListener("selectionchange", () => {
-    const selection = getSelection();
-    if (!stop || !selection || selection.isCollapsed) return;
-    const panel = panels.find((one) => one.contains(selection.anchorNode));
-    if (panel && panels[current] !== panel) scrollToTarget(rest(panel));
-  });
+  document.addEventListener(
+    "selectionchange",
+    () => {
+      const selection = getSelection();
+      if (!stop || !selection || selection.isCollapsed) return;
+      const panel = panels.find((one) => one.contains(selection.anchorNode));
+      if (panel && panels[current] !== panel) nudge(rest(panel));
+    },
+    { signal },
+  );
 
   /**
    * A link straight to a project (`/#norn`) opens on it; the browser would stop at the
@@ -296,15 +330,22 @@ function start(stage: HTMLElement): void {
     if (stop) keep();
   };
   arrive();
-  addEventListener("hashchange", () => {
-    if (!(history.state as { seen?: boolean } | null)?.seen) arrive();
-  });
-  addEventListener("pagehide", () => {
-    note();
-    history.replaceState({ ...(history.state as object | null), seen: true, spot }, "");
-  });
+  addEventListener(
+    "hashchange",
+    () => {
+      if (!(history.state as { seen?: boolean } | null)?.seen) arrive();
+    },
+    { signal },
+  );
+  addEventListener(
+    "pagehide",
+    () => {
+      note();
+      history.replaceState({ ...(history.state as object | null), seen: true, spot }, "");
+    },
+    { signal },
+  );
 }
 
-const stage = document.querySelector<HTMLElement>("[data-stage]");
-if (stage) start(stage);
-hostArt();
+feature("[data-stage]", start);
+feature("[data-art]", (_, { signal }) => hostArt(signal));
