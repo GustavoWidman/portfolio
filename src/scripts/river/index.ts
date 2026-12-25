@@ -19,6 +19,7 @@ import { Body } from "./body";
 import { NODES, room } from "./fish";
 import { onDrift } from "./drift";
 import { cell, inks, NARROW } from "./look";
+import { Reckoner } from "./reckon";
 import { Stir } from "./stir";
 import { onSurge } from "./surge";
 import { survey } from "./survey";
@@ -172,6 +173,10 @@ async function start(
   let margin = 0;
   let tall = 0;
   let top = -1;
+  /** Where the page is scrolled to, as well as can be told, and whether a finger let go of it. */
+  let here = scrollY;
+  let loose = false;
+  const reckoner = new Reckoner();
   let turn = 0;
   /** The graphics are gone, and there are no new ones yet. */
   let lost = false;
@@ -197,15 +202,16 @@ async function start(
   };
 
   const place = (force = false): void => {
+    if (!stop) here = scrollY;
     const height = holder.offsetHeight;
     const most = Math.max(0, height - tall);
     const free = margin * 0.35;
     const fits =
       top >= 0 &&
-      (scrollY - top >= free || top === 0) &&
-      (top + tall - scrollY - screen >= free || top >= most);
+      (here - top >= free || top === 0) &&
+      (top + tall - here - screen >= free || top >= most);
     if (!force && fits) return;
-    top = Math.round(Math.min(most, Math.max(0, scrollY - margin)));
+    top = Math.round(Math.min(most, Math.max(0, here - margin)));
     water.canvas.style.transform = `translate3d(0,${top}px,0)`;
   };
 
@@ -243,17 +249,17 @@ async function start(
     place();
     const { cover } = flow.plan;
     const covered =
-      cover && !gone && scrollY > cover[0] + 8 && scrollY + screen < cover[1] - 8 && !rush.alpha;
+      cover && !gone && here > cover[0] + 8 && here + screen < cover[1] - 8 && !rush.alpha;
     layer.style.visibility = covered ? "hidden" : "";
     if (covered) return;
-    body.draw(fish.spine, scrollY - flow.shift, fish.light);
+    body.draw(fish.spine, here - flow.shift, fish.light);
     scene.top = top;
     scene.hand = stir.hand;
     scene.eddies = stir.eddies;
     embody(flow.shift);
     water.begin(scene);
-    const from = scrollY - margin;
-    const to = scrollY + screen + margin;
+    const from = here - margin;
+    const to = here + screen + margin;
     const open = 1 - rush.alpha;
     for (const one of [now, gone]) {
       if (!one || one.alpha * open < 0.02) continue;
@@ -263,7 +269,7 @@ async function start(
       // Titles that go are out of the way before there is something else to read.
       one.words?.draw(scene, shift, (one === gone ? alpha ** 4 : alpha) * open);
     }
-    if (rush.alpha > 0.02) water.rapids(scene, rush.x, rush.run, rush.alpha, scrollY, screen);
+    if (rush.alpha > 0.02) water.rapids(scene, rush.x, rush.run, rush.alpha, here, screen);
   };
 
   const release = (flow: Flow | undefined): void => {
@@ -306,11 +312,12 @@ async function start(
     if (!flow) return;
     stir.step(step, flow.reaches);
     const { shift } = flow;
+    here = reckoner.read(scrollY, step, loose);
     const hand = stir.touching ? { x: stir.hand[0]!, y: stir.hand[1]! - shift } : undefined;
     fish.swim(flow.route, {
       time: scene.time,
       step,
-      top: scrollY - shift,
+      top: here - shift,
       hand,
       rapids: rush,
     });
@@ -450,6 +457,7 @@ async function start(
   onPage(() => {
     clearTimeout(wait);
     letGo(scrollY - seen);
+    here = scrollY;
     if (!calm()) place(true);
     void layout();
   });
@@ -517,14 +525,22 @@ async function start(
     addEventListener(
       type,
       ({ touches: [touch] }) => {
+        loose = false;
         if (stop && touch) stir.move(touch.clientX, touch.clientY + scrollY);
       },
       { passive: true },
     );
   }
-  for (const type of ["touchend", "touchcancel"] as const) {
-    addEventListener(type, () => stir.leave(), { passive: true });
-  }
+  addEventListener(
+    "touchend",
+    ({ touches }) => {
+      loose = !touches.length;
+      stir.leave();
+    },
+    { passive: true },
+  );
+  // Android ends the touch when it starts to scroll, and tells the script in every frame.
+  addEventListener("touchcancel", () => stir.leave(), { passive: true });
   // A click and not a touch: a finger that only scrolls past does not frighten the fish.
   addEventListener("click", (event) => {
     if (!stop || !now || !event.detail || (event.target as Element).closest("a, button, input"))
