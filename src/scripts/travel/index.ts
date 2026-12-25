@@ -124,7 +124,7 @@ export async function travel(top: number): Promise<void> {
 }
 
 /** Where a target of a link comes to rest. */
-function placeOf(target: HTMLElement): number {
+export function placeOf(target: HTMLElement): number {
   // The projects do not sit where they are shown; the stage answers for them.
   const asked = new CustomEvent("whereis", { bubbles: true, cancelable: true, detail: { top: 0 } });
   if (!target.dispatchEvent(asked)) return asked.detail.top;

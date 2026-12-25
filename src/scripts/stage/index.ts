@@ -14,6 +14,7 @@ import { nudge } from "../features/scroll";
 import { between as blend, claimGround } from "../ground";
 import { calm, onCalm } from "../motion";
 import { feature } from "../page";
+import { placeOf, travel } from "../travel";
 import { Crossing } from "./crossing";
 import { Shore } from "./shore";
 import type { Page } from "../page";
@@ -26,6 +27,8 @@ import type { Page } from "../page";
 const WHEEL = { step: 1.25, rest: 0.52, full: 1 };
 const TOUCH = { step: 0.9, rest: 0.05, full: 0.86 };
 const BAR = 28; // the middle of the bar at the top
+/** Seconds a project is looked at before the arrow that leads on comes up. */
+const LOOKED = 2;
 
 /** Where the reader is: at a position in projects, or some pixels past (or before) the end of the stage. */
 type Spot = { at: number } | { past: number } | undefined;
@@ -42,6 +45,7 @@ function start(stage: HTMLElement, { signal }: Page): void {
   const mark = stage.querySelector<HTMLElement>("[data-names-mark]")!;
   const touch = matchMedia("(pointer: coarse)").matches;
   const pace = touch ? TOUCH : WHEEL;
+  const onward = stage.querySelector<HTMLElement>("[data-onward]")!;
   const rising = new Shore(stage.querySelector("[data-shore=rise]")!);
   const salmon = new Crossing();
   const first = new Shore(track.querySelector("[data-shore=in]")!);
@@ -158,6 +162,16 @@ function start(stage: HTMLElement, { signal }: Page): void {
     nudge(top + (back ? i + pace.rest * 0.98 : i + 1) * step);
   };
 
+  /**
+   * The stage stays put while the page scrolls, so a project looks like the end of the page.
+   * The arrow says that it is not, once a project has been whole for a while.
+   */
+  let looked = 0;
+  const lead = (elapsed: number, whole: boolean): void => {
+    looked = whole ? looked + elapsed : 0;
+    onward.toggleAttribute("data-shown", looked > LOOKED);
+  };
+
   const frame = (time: number, elapsed: number): void => {
     const into = scrollY - top;
     // The bar changes ground when the edge of the water passes its middle.
@@ -166,13 +180,18 @@ function start(stage: HTMLElement, { signal }: Page): void {
     // The stops outside the first and the last project let a swipe leave; past them nothing snaps.
     root.toggleAttribute("data-walk", touch && into > 4 - step && into < step * panels.length - 4);
     note();
-    if (into < -height * 1.3 || into > track.offsetHeight + height * 0.3) return;
+    if (into < -height * 1.3 || into > track.offsetHeight + height * 0.3) {
+      lead(elapsed, false);
+      return;
+    }
     for (const shore of ends) shore.draw(time);
 
     const at = clamp(into / step, 0, panels.length - 1);
     const i = Math.min(Math.floor(at), panels.length - 2);
     const rise = clamp((at - i - pace.rest) / (pace.full - pace.rest));
     settle(elapsed, i, rise);
+    const pinned = into > -4 && into < track.offsetHeight - height + 4;
+    lead(elapsed, pinned && (rise <= 0 || rise >= 1));
     const band = rising.height;
     const line = Math.round((height + band) * (1 - rise)); // where the next ground starts being whole
     name(rise > 0.5 ? i + 1 : i);
@@ -286,6 +305,15 @@ function start(stage: HTMLElement, { signal }: Page): void {
   for (const type of ["wheel", "keydown"])
     addEventListener(type, () => (glides = true), { passive: true, signal });
   addEventListener("pointerdown", () => (glides = false), { signal });
+
+  onward.addEventListener(
+    "click",
+    () => {
+      const next = panels[current + 1] ?? track.nextElementSibling;
+      if (next instanceof HTMLElement) void travel(placeOf(next));
+    },
+    { signal },
+  );
 
   const rest = (panel: HTMLElement): number => top + panels.indexOf(panel) * step + 1;
   const answers = (target: HTMLElement, panel: HTMLElement): void =>

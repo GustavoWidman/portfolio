@@ -24,6 +24,7 @@ export const home: Widen<typeof en> = {
       title: "projetos",
       index: "projetos",
       writeup: "texto",
+      next: "próximo",
     },
     adopt: {
       title: "algo aqui serve pra você?",

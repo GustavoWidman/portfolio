@@ -24,6 +24,7 @@ export const home = {
       title: "work",
       index: "projects",
       writeup: "write-up",
+      next: "next",
     },
     adopt: {
       title: "anything here for you?",

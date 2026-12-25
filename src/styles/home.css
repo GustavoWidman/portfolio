@@ -338,7 +338,8 @@
 }
 
 .track:not([data-on]) .shore,
-.track:not([data-on]) .names {
+.track:not([data-on]) .names,
+.track:not([data-on]) .onward {
   display: none;
 }
 
@@ -389,6 +390,70 @@
 
 @media (hover: hover) {
   .names a:hover {
+    color: var(--fg);
+  }
+}
+
+/* Leads on from a project that has been looked at for a while (`data-shown`). */
+.onward {
+  position: absolute;
+  z-index: 4;
+  top: calc(100svh - 62px);
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 44px;
+  margin-left: -28px;
+  color: var(--fg-2);
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity var(--dur-2),
+    visibility var(--dur-2),
+    color var(--dur-1);
+}
+
+.onward[data-shown] {
+  visibility: visible;
+  opacity: 1;
+  transition-duration: 0.9s, 0s, var(--dur-1);
+}
+
+.onward svg {
+  width: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: onward 1.1s ease-in-out infinite alternate;
+}
+
+/* Here the names reach the middle of the window. */
+@media (min-width: 721px) and (max-width: 1279px) {
+  .onward {
+    right: calc(var(--gx) - 15px);
+    left: auto;
+  }
+}
+
+.onward:not([data-shown]) svg {
+  animation-play-state: paused;
+}
+
+@keyframes onward {
+  from {
+    transform: translateY(-4px);
+  }
+
+  to {
+    transform: translateY(4px);
+  }
+}
+
+@media (hover: hover) {
+  .onward:hover {
     color: var(--fg);
   }
 }
@@ -487,6 +552,7 @@ html[data-walk]:not([data-travel]) {
   }
 
   .names,
+  .onward,
   .adopt {
     display: none !important;
   }
@@ -555,7 +621,7 @@ html[data-walk]:not([data-travel]) .stop {
 @media (max-width: 720px) {
   .panel__in {
     grid-template: auto auto minmax(150px, 1fr) auto auto / minmax(0, 1fr);
-    padding-block: calc(var(--bar) + 4px) 68px;
+    padding-block: calc(var(--bar) + 4px) calc(68px + var(--lift));
   }
 
   .panel__body {
@@ -594,6 +660,20 @@ html[data-walk]:not([data-travel]) .stop {
 
   .panel__links {
     margin-top: 2px;
+  }
+
+  /* The arrow has the last row to itself, as far as the height of the phone allows. */
+  .stage {
+    --lift: clamp(0px, 100svh - 610px, 20px);
+  }
+
+  .names {
+    top: calc(100svh - 62px - var(--lift));
+  }
+
+  .onward {
+    top: calc(100svh - 24px - var(--lift) * 0.8);
+    height: calc(24px + var(--lift) * 0.8);
   }
 
   .adopt__in {
