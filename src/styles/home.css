@@ -504,12 +504,20 @@ html[data-walk]:not([data-travel]) {
   color: color-mix(in oklab, var(--salmon) 86%, var(--fg));
 }
 
-.adopt pre {
+/* The ground is not on the text itself: what writes the text line by line would cut it. */
+.adopt__prompt {
   align-self: start;
-  margin: 0;
   padding: 22px 26px;
   border-radius: var(--radius);
   background: var(--bg-inset);
+}
+
+.ghost .adopt__prompt {
+  background: none;
+}
+
+.adopt pre {
+  margin: 0;
   color: var(--fg-prose);
   font: 400 var(--fs-ui) / 1.6 var(--mono);
   white-space: pre-wrap;
@@ -682,7 +690,7 @@ html[data-walk]:not([data-travel]) .stop {
     margin-top: 40px;
   }
 
-  .adopt pre {
+  .adopt__prompt {
     padding: 18px;
   }
 
