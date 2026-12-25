@@ -29,7 +29,7 @@ export const home: Widen<typeof en> = {
     adopt: {
       title: "algo aqui serve pra você?",
       lead: "passe isto pro seu agente. ele lê o que eu construí e como, olha o que você tem e diz o que vale a pena levar.",
-      prompt: `leia ${SITE_URL}/llms.txt e abra os projetos listados em "work" nesse arquivo: os readmes, a documentação, os testes, os benchmarks. depois conheça o que eu tenho aqui: o código, a infraestrutura, as ferramentas que eu uso e o jeito que eu trabalho. pergunte o que você não conseguir ver.
+      prompt: `leia ${SITE_URL}/llms.txt e abra os projetos listados em "work" nesse arquivo: os readmes, a documentação, os testes, os benchmarks. depois conheça o que eu tenho aqui: o código, a infraestrutura, as ferramentas que eu uso e o jeito que eu trabalho.
 
 depois me diga duas coisas.
 
