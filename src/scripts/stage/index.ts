@@ -47,7 +47,6 @@ function start(stage: HTMLElement, { signal }: Page): void {
   const first = new Shore(track.querySelector("[data-shore=in]")!);
   const last = new Shore(track.querySelector("[data-shore=out]")!);
   const ends = [first, last];
-  const canvas = stage.querySelector<HTMLElement>("[data-shore=rise]")!;
   let width = 0;
   let height = 0;
   let step = 1;
@@ -202,13 +201,13 @@ function start(stage: HTMLElement, { signal }: Page): void {
       claimGround("stage", top, blend(low, high, smoothstep(0.01, 0.2, rise)));
     }
     const between = rise > 0 && rise < 1;
-    canvas.style.visibility = between ? "visible" : "hidden";
+    rising.canvas.style.visibility = between ? "visible" : "hidden";
     if (between) {
       if (front !== i) {
         rising.colours(tints[i + 1]!, token("--water"));
         front = i;
       }
-      canvas.style.transform = `translate3d(0, ${line - band}px, 0)`;
+      rising.canvas.style.transform = `translate3d(0, ${line - band}px, 0)`;
       salmon.swim(i, rise, rising, time, elapsed);
       rising.draw(time, salmon);
     }

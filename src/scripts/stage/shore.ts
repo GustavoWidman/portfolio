@@ -8,11 +8,12 @@
  * with them.
  */
 import { monoReady, rgb, token } from "../art/ink";
-import { link, webgl } from "../art/link";
+import { link, onLoss, webgl } from "../art/link";
 import { clamp } from "../clock";
 import { currentPage } from "../page";
 import { MARK, MARKS } from "../river/fish";
 import { GLYPHS as FISH } from "../river/glyphs";
+import { onSight } from "../sight";
 import type { Program } from "../art/link";
 import type { Crossing } from "./crossing";
 
@@ -76,10 +77,10 @@ interface Graphics {
 }
 
 export class Shore {
-  readonly #canvas: HTMLCanvasElement;
+  /** Another one after its graphics were lost. */
+  canvas: HTMLCanvasElement;
   readonly #signal = currentPage().signal;
   #graphics: Graphics | undefined;
-  #opening = false;
   #seen = true;
   #time = 0;
   #width = 0;
@@ -96,15 +97,8 @@ export class Shore {
   #count = 0;
 
   constructor(canvas: HTMLCanvasElement) {
-    this.#canvas = canvas;
-    const near = new IntersectionObserver(
-      (entries) => {
-        if (!entries.at(-1)?.isIntersecting) return;
-        near.disconnect();
-        void this.#open();
-      },
-      { rootMargin: "150% 0px" },
-    );
+    this.canvas = canvas;
+    const signal = this.#signal;
     const sight = new IntersectionObserver(
       (entries) => {
         this.#seen = entries.at(-1)?.isIntersecting ?? true;
@@ -112,22 +106,21 @@ export class Shore {
       },
       { rootMargin: "20% 0px" },
     );
-    near.observe(canvas);
-    sight.observe(canvas);
-    const signal = this.#signal;
-    canvas.addEventListener(
-      "webglcontextlost",
-      (event) => {
-        event.preventDefault();
+    const watch = (): void => {
+      sight.observe(this.canvas);
+      onSight(this.canvas, () => void this.#open(), { margin: "150% 0px", signal });
+      const lost = (blank: HTMLCanvasElement): void => {
+        sight.disconnect();
         this.#graphics = undefined;
-      },
-      { signal },
-    );
-    canvas.addEventListener("webglcontextrestored", () => void this.#open(), { signal });
+        this.canvas = blank;
+        watch();
+      };
+      onLoss(this.canvas, lost, signal);
+    };
+    watch();
     signal.addEventListener(
       "abort",
       () => {
-        near.disconnect();
         sight.disconnect();
         this.#graphics?.gl.getExtension("WEBGL_lose_context")?.loseContext();
         this.#graphics = undefined;
@@ -137,15 +130,12 @@ export class Shore {
   }
 
   async #open(): Promise<void> {
-    if (this.#opening) return;
-    this.#opening = true;
-    const gl = webgl(this.#canvas, { antialias: false });
-    if (gl) {
-      const [family, programs] = await Promise.all([monoReady(), link(gl, [GROUND, LETTERS])]);
-      if (this.#signal.aborted) gl.getExtension("WEBGL_lose_context")?.loseContext();
-      else if (!gl.isContextLost()) this.#start(gl, programs as [Program, Program], family);
-    }
-    this.#opening = false;
+    const { canvas } = this;
+    const gl = webgl(canvas, { antialias: false });
+    if (!gl) return;
+    const [family, programs] = await Promise.all([monoReady(), link(gl, [GROUND, LETTERS])]);
+    if (this.#signal.aborted) gl.getExtension("WEBGL_lose_context")?.loseContext();
+    else if (canvas === this.canvas) this.#start(gl, programs as [Program, Program], family);
   }
 
   #start(gl: WebGL2RenderingContext, [ground, letters]: [Program, Program], family: string): void {
@@ -189,9 +179,9 @@ export class Shore {
     this.#cell = small ? 8 : 9.5;
     this.#line = small ? 14 : 18;
     this.#width = width;
-    this.#canvas.width = Math.ceil(width * this.#dpr);
-    this.#canvas.height = Math.ceil(this.height * this.#dpr);
-    this.#canvas.style.height = `${this.height}px`;
+    this.canvas.width = Math.ceil(width * this.#dpr);
+    this.canvas.height = Math.ceil(this.height * this.#dpr);
+    this.canvas.style.height = `${this.height}px`;
     this.#stale = true;
 
     const columns = Math.ceil(width / this.#cell) + 1;
@@ -274,7 +264,7 @@ export class Shore {
     if (!this.#graphics || !this.#width || !this.#stroke || !(salmon || this.#seen)) return;
     const { gl, ground, letters, edge, marks, edgeData, markData } = this.#graphics;
     if (this.#stale) this.#cut(this.#graphics, salmon?.font ?? this.#cell * 1.66);
-    const { width, height } = this.#canvas;
+    const { width, height } = this.canvas;
 
     gl.viewport(0, 0, width, height);
     gl.clearColor(0, 0, 0, 0);
@@ -306,7 +296,7 @@ export class Shore {
     const out = this.#edge;
     const dpr = this.#dpr;
     const corners = out.length / 12;
-    const { height } = this.#canvas;
+    const { height } = this.canvas;
     let before = this.surface(-CORNER, time, 0);
     let here = this.surface(0, time, 0);
     for (let i = 0; i < corners; i++) {
