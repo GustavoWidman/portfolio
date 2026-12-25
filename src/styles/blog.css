@@ -1,80 +1,16 @@
 /*
- * Blog index and post pages. Rows of posts are in `post-list.css`.
+ * The pages of the posts. The blog's first page is in `blog-home.css`.
  *
- * Both share one axis: a 640px column (about 66 characters) in the middle of the page, with
- * the year or the contents to its left. The ground of code, images and replays reaches past
+ * One axis: a 640px column (about 66 characters) in the middle of the page, with the
+ * contents to its left. The ground of code, images and replays reaches past
  * the column by `--out`, so what is written on it lines up with the text around it.
  */
-.index,
 .post,
 .post-next {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 640px) minmax(0, 1fr);
   column-gap: 56px;
   --out: 24px;
-}
-
-/* ------------------------------------------------------------ index */
-.index {
-  padding-block: calc(var(--bar) + clamp(44px, 10svh, 110px)) 72px;
-}
-
-.index__head {
-  grid-column: 2 / -1;
-}
-
-.index__head h1 {
-  margin-left: -0.04em;
-  font-size: var(--fs-name);
-  line-height: 0.96;
-  letter-spacing: -0.05em;
-}
-
-.index__head p {
-  margin-top: 26px;
-  color: var(--fg-2);
-  font-size: var(--fs-lead);
-}
-
-.index__empty {
-  grid-column: 2;
-  margin-top: 72px;
-}
-
-.index__year {
-  display: grid;
-  grid-template-columns: subgrid;
-  grid-column: 1 / -1;
-  margin-top: clamp(64px, 11svh, 112px);
-}
-
-.index__n {
-  position: sticky;
-  top: calc(var(--bar) + 24px);
-  align-self: start;
-  justify-self: end;
-  color: var(--fg-3);
-  font-size: var(--fs-h2);
-  letter-spacing: -0.03em;
-  line-height: 1.2;
-}
-
-.index .plist {
-  grid-column: 2 / -1;
-}
-
-.index .pr {
-  display: grid;
-  grid-template-columns: minmax(0, 640px) minmax(0, 1fr);
-  column-gap: 56px;
-}
-
-.index .pr > * {
-  grid-column: 1;
-}
-
-.index .pr-fig {
-  grid-area: 1 / 2 / span 3 / auto;
 }
 
 /* ------------------------------------------------------------ head of a post */
@@ -89,13 +25,8 @@
 
 .post__title {
   max-width: 15em;
-  font-size: var(--fs-title);
-  view-transition-class: post-title;
-}
-
-.post__title h1 {
   margin-left: -0.03em;
-  font-size: inherit;
+  font-size: var(--fs-title);
   line-height: 1.04;
   letter-spacing: -0.045em;
 }
@@ -120,12 +51,20 @@
   white-space: nowrap;
 }
 
+.post__note {
+  max-width: 640px;
+  margin-top: 28px;
+  padding-left: 16px;
+  border-left: 1px solid var(--salmon);
+  color: var(--fg-2);
+}
+
 /* Small links answer in at least 40px each way. */
-:is(.index__head, .post__meta, .post-next p) a {
+:is(.post__meta, .post-next p) a {
   position: relative;
 }
 
-:is(.index__head a, .post__meta a, .post-next p a, .heading-number)::after {
+:is(.post__meta a, .post-next p a, .heading-number)::after {
   content: "";
   position: absolute;
   inset: -10px -8px;
@@ -391,6 +330,10 @@ h3 .heading-number {
   margin-top: 0.45em;
 }
 
+.prose .task-list-item {
+  list-style: none;
+}
+
 .prose li::marker {
   color: var(--fg-3);
   font-variant-numeric: tabular-nums;
@@ -433,9 +376,26 @@ h3 .heading-number {
   clip-path: inset(50%);
 }
 
+/* ------------------------------------------------------------ tables */
+/*
+ * `src/lib/markdown/tables.ts` aligns the numbers and draws the measure of a table in `.water`.
+ * A table wider than its place scrolls under its first column; one that fits (`data-fits`)
+ * keeps its header in sight instead.
+ */
 .table-wrap {
+  margin: 1.8em calc(-1 * var(--out)) 2em;
   overflow-x: auto;
   scrollbar-width: thin;
+  scrollbar-color: var(--rule-2) transparent;
+}
+
+.table-wrap[data-fits] {
+  overflow: visible;
+}
+
+/* Under the sentence that names it. */
+p[id] + .table-wrap {
+  margin-top: 1em;
 }
 
 .table-wrap table {
@@ -443,24 +403,123 @@ h3 .heading-number {
   line-height: 1.45;
 }
 
+.table-wrap table:has(.water) {
+  width: 100%;
+}
+
+.table-wrap :is(tr, th, td) {
+  background: var(--row, var(--bg));
+}
+
 .table-wrap :is(th, td) {
-  padding: 7px 44px 7px 0;
+  padding: 7px 36px 7px 0;
+  font-weight: 400;
   text-align: left;
   vertical-align: baseline;
 }
 
-.table-wrap :is(th, td):last-child {
-  padding-right: 0;
+.table-wrap :is([align="right"], tr:has(.water) > th) {
+  white-space: nowrap;
 }
 
-.table-wrap :is(th, td)[align="right"] {
+.table-wrap [align="right"] {
   text-align: right;
 }
 
-.table-wrap th {
+.table-wrap thead th {
   color: var(--fg-3);
   font-size: var(--fs-meta);
-  font-weight: 400;
+}
+
+.table-wrap[data-fits] thead :is(th, td) {
+  position: sticky;
+  z-index: 1;
+  top: var(--bar);
+}
+
+.table-wrap tr > :first-child {
+  position: sticky;
+  z-index: 1;
+  left: 0;
+  padding-left: var(--out);
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+.table-wrap thead > tr > :first-child {
+  z-index: 2;
+}
+
+.table-wrap tr > :last-child {
+  padding-right: var(--out);
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.table-wrap code {
+  white-space: nowrap;
+}
+
+.table-wrap small {
+  color: var(--fg-3);
+  font-size: 0.88em;
+}
+
+.table-wrap [data-pad]::before {
+  content: attr(data-pad);
+  visibility: hidden;
+}
+
+.table-wrap tbody strong {
+  color: var(--salmon);
+}
+
+.rgb::before {
+  content: "ooo";
+  margin-right: 1ch;
+  font: 700 var(--fs-body) / 1 var(--mono);
+  letter-spacing: -0.1em;
+}
+
+.water {
+  --w: calc(100% - var(--out));
+  position: relative;
+  width: 100%;
+  min-width: 96px;
+  color: var(--water-2);
+}
+
+.water::before,
+.water::after {
+  position: absolute;
+  font: 400 var(--fs-ui) / 1.64 var(--mono);
+}
+
+.water::before {
+  content: "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~";
+  left: calc(var(--a, 0) * var(--w));
+  width: max(1ch, round((var(--b) - var(--a, 0)) * var(--w), 1ch));
+  overflow: hidden;
+  white-space: nowrap;
+  font-variant-ligatures: none;
+}
+
+.water[style*="--v"]::after {
+  content: "o";
+  left: calc(var(--v) * var(--w));
+  background: inherit;
+  color: var(--water);
+  font-weight: 700;
+  transform: translateX(-50%);
+}
+
+tr:has(strong) > .water,
+tr:has(strong) > .water::after {
+  color: var(--salmon);
+}
+
+@media (hover: hover) {
+  .table-wrap tbody tr:hover {
+    --row: color-mix(in oklab, var(--fg) 5%, var(--bg));
+  }
 }
 
 /* ------------------------------------------------------------ images */
@@ -477,6 +536,50 @@ h3 .heading-number {
   filter: var(--img-filter);
 }
 
+.post-image img[data-dark] {
+  filter: none;
+}
+
+/* It opens larger; where nothing hovers a mark in its corner says so. */
+.post-image a {
+  position: relative;
+  display: block;
+  width: fit-content;
+  margin-inline: auto;
+  cursor: zoom-in;
+}
+
+.post-image a::after {
+  content: "+";
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 28px;
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+  font: 400 var(--fs-body) / 28px var(--mono);
+  text-align: center;
+  transition: opacity var(--dur-1);
+}
+
+.post-image a:not(:hover, :focus-visible)::after {
+  opacity: 0;
+}
+
+@media (hover: none) {
+  .post-image a:not(:hover, :focus-visible)::after {
+    opacity: 1;
+  }
+}
+
+/* A wide window shows all there is of a smaller one. */
+@media (min-width: 900px) {
+  .post-image a[data-small] {
+    pointer-events: none;
+  }
+}
+
 .prose figcaption {
   color: var(--fg-2);
   font-size: var(--fs-meta);
@@ -490,65 +593,86 @@ h3 .heading-number {
 }
 
 /* ------------------------------------------------------------ code */
+/*
+ * Long lines wrap or scroll. The listing's own default is in `data-flow` (`src/lib/markdown/code.ts`),
+ * the reader's choice in `data-wrap` on <html>, or on the figure of a drawing.
+ */
 .code-block {
+  --ws: pre;
+  --w: max-content;
   position: relative;
   overflow: clip;
   border-radius: var(--radius);
   background: var(--bg-code);
 }
 
+.code-block[data-flow="prose"],
+.code-block[data-wrap="on"],
+[data-wrap="on"] .code-block:not([data-flow="drawing"]),
+html:not(.js) .code-block:not([data-flow="drawing"]) {
+  --ws: pre-wrap;
+  --w: auto;
+}
+
+[data-wrap="off"] .code-block:not([data-flow="drawing"]) {
+  --ws: pre;
+  --w: max-content;
+}
+
+.code-block-cap {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  padding: 4px 4px 0 var(--out);
+}
+
 .code-block-title {
-  display: block;
-  padding: 16px 88px 0 var(--out);
+  flex: 1 1 auto;
+  padding-block: 12px 6px;
   color: var(--fg-3);
 }
 
-.code-block-copy {
-  position: absolute;
-  z-index: 1;
-  top: 4px;
-  right: 4px;
-  min-width: 56px;
+.code-block-cap button {
+  flex: none;
+  min-width: 48px;
   height: 44px;
-  padding-inline: 14px;
-  border-radius: var(--radius);
-  background: var(--bg-code);
+  padding-inline: 12px;
   color: var(--fg-2);
-  font-size: var(--fs-meta);
   transition:
     opacity var(--dur-2),
     color var(--dur-1);
 }
 
-.code-block-copy:hover {
+.code-block-cap [data-wrap-code] {
+  color: var(--fg-3);
+}
+
+.code-block-cap button:hover {
   color: var(--fg);
 }
 
-.code-block-copy[data-copied] {
+.code-block-cap button[data-copied] {
   color: var(--salmon);
 }
 
-.code-block-copy:focus-visible {
+.code-block-cap button:focus-visible {
   outline-offset: -6px;
 }
 
-html:not(.js) .code-block-copy {
+html:not(.js) .code-block-cap button {
   display: none;
 }
 
 .code-block pre {
   margin: 0;
-  padding-block: 18px 20px;
+  padding-block: 2px 20px;
   overflow-x: auto;
   font-size: var(--fs-ui);
   line-height: 1.65;
-  tab-size: 4;
+  white-space: var(--ws);
+  overflow-wrap: anywhere;
   scrollbar-width: thin;
   scrollbar-color: var(--rule-2) transparent;
-}
-
-.code-block[data-titled] pre {
-  padding-top: 10px;
 }
 
 .code-block pre:focus-visible {
@@ -557,22 +681,87 @@ html:not(.js) .code-block-copy {
 
 .code-block pre code {
   display: block;
-  width: max-content;
+  width: var(--w);
   min-width: 100%;
   padding-inline: var(--out);
   font-variant-ligatures: none;
 }
 
-@media (hover: hover) {
-  .code-block:not(:hover, :focus-within) .code-block-copy:not([data-copied]) {
-    opacity: 0;
-  }
+/* What wraps hangs under the text of its line, beside a thread that starts one row down. */
+.code-block .line {
+  --hang: min(var(--i, 0) * var(--in, 1ch) + var(--h, 2) * 1ch, 18ch);
+  display: block;
+  padding-left: var(--hang);
+  background: linear-gradient(var(--rule-2), var(--rule-2)) calc(var(--hang) - 1ch)
+    calc(1lh + 2px) / 1px 100% no-repeat;
+  text-indent: calc(-1 * var(--hang));
+  text-wrap: pretty;
 }
 
-/* Where nothing hovers the button stays, so a line under it can scroll clear of it. */
-@media (hover: none) {
-  .code-block:not([data-titled]) pre code {
-    padding-right: 76px;
+.t-kw {
+  color: var(--t-kw);
+}
+
+.t-ty {
+  color: var(--t-ty);
+}
+
+.t-op {
+  color: var(--fg-2);
+}
+
+.t-str {
+  color: var(--t-str);
+}
+
+.t-num {
+  color: var(--t-num);
+}
+
+.t-com {
+  color: var(--t-com);
+}
+
+.t-attr {
+  color: var(--t-attr);
+}
+
+.in {
+  letter-spacing: calc(var(--in, 1ch) - 1ch);
+}
+
+/* There is more to the right: as much of it pales as is left to see. */
+.prose [data-more] {
+  mask-image: linear-gradient(to left, transparent, #000 var(--more, 72px));
+}
+
+/*
+ * With a pointer the controls come when it does, over the first line where there is no title.
+ * The one that wraps stays in sight while a line runs out of the listing.
+ */
+@media (hover: hover) {
+  .code-block:not(:hover, :focus-within) .code-block-cap button:not([data-copied]) {
+    opacity: 0;
+  }
+
+  .code-block:has([data-more]) .code-block-cap button[data-wrap-code] {
+    opacity: 1;
+  }
+
+  .code-block:not([data-titled]) .code-block-cap {
+    position: absolute;
+    z-index: 1;
+    inset: 4px 4px auto auto;
+    padding: 0;
+    border-radius: var(--radius);
+  }
+
+  .code-block:not([data-titled]) .code-block-cap button {
+    background: var(--bg-code);
+  }
+
+  .code-block:not([data-titled]) pre {
+    padding-top: 18px;
   }
 }
 
@@ -588,11 +777,16 @@ html:not(.js) .code-block-copy {
 }
 
 .replay__screen {
-  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   overflow: hidden;
   border-radius: calc(var(--radius) * 1.4);
   background: var(--screen);
   color: var(--screen-fg);
+}
+
+.replay__screen > * {
+  grid-column: 1;
 }
 
 .replay__head {
@@ -606,9 +800,6 @@ html:not(.js) .code-block-copy {
 }
 
 .replay__meta {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
   text-transform: lowercase;
 }
 
@@ -617,24 +808,32 @@ html:not(.js) .code-block-copy {
   font-variant-numeric: tabular-nums;
 }
 
+/* The newest line stands at the bottom; the oldest go out of sight at the top. */
 .replay__term {
   --rows: 16;
   display: flex;
+  grid-row: 2;
   flex-direction: column;
   justify-content: flex-end;
-  height: calc(var(--rows) * 1.65em + 36px);
-  margin-top: 12px;
+  height: calc(var(--rows) * 1.65em + 48px);
   padding: 0 var(--out) 20px;
   overflow: hidden;
   font: 400 var(--fs-meta) / 1.65 var(--mono);
   font-variant-ligatures: none;
+  mask-image: linear-gradient(transparent 6px, #000 60px);
 }
 
+/* A long line goes on under its own text. */
 .rl {
   flex: none;
-  overflow: hidden;
-  white-space: pre;
-  text-overflow: ellipsis;
+  padding-left: 2ch;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-indent: -2ch;
+}
+
+.nb {
+  white-space: nowrap;
 }
 
 .rl__p {
@@ -646,8 +845,8 @@ html:not(.js) .code-block-copy {
 }
 
 .rl--say {
-  padding-block: 8px;
-  white-space: pre-wrap;
+  padding: 8px 0;
+  text-indent: 0;
   font: 400 var(--fs-body) / 1.45 var(--sans);
 }
 
@@ -658,10 +857,11 @@ html:not(.js) .code-block-copy {
 
 /* The author's note on the moment playing, over the top of the screen. */
 .replay__note {
-  position: absolute;
-  inset: 40px 0 auto;
-  padding: 12px var(--out) 20px;
-  background: var(--screen);
+  z-index: 1;
+  grid-row: 2;
+  align-self: start;
+  padding: 12px var(--out) 32px;
+  background: linear-gradient(to top, transparent, var(--screen) 32px);
   font-size: var(--fs-h3);
   font-weight: 600;
   line-height: 1.25;
@@ -887,19 +1087,8 @@ html:not(.js) .code-block-copy {
 }
 
 /* ------------------------------------------------------------ after a post */
-.waterline {
-  margin-block: 88px 72px;
-  overflow: hidden;
-  contain: content;
-  color: var(--water-2);
-  font: 400 var(--fs-lead) / 1.4 var(--mono);
-  font-variant-ligatures: none;
-  white-space: pre;
-  user-select: none;
-}
-
 .post-next > div {
-  padding-bottom: 12px;
+  margin-top: 96px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-column: 2 / -1;
@@ -932,43 +1121,19 @@ html:not(.js) .code-block-copy {
   grid-column: 1 / -1;
 }
 
-/* The title travels between a row and its post. */
-::view-transition-group(.post-title) {
-  animation-duration: var(--dur-3);
-  animation-timing-function: var(--ease-in-out);
-}
-
 /* ------------------------------------------------------------ narrow */
 @media (max-width: 1160px) {
-  .index,
   .post,
   .post-next {
     grid-template-columns: minmax(0, 640px);
     justify-content: center;
   }
 
-  .index > *,
   .post > *,
   .post-next > div {
     grid-column: 1;
   }
 
-  .index .plist,
-  .index__n {
-    grid-column: 1;
-    justify-self: start;
-  }
-
-  .index__n {
-    position: static;
-    margin-bottom: 32px;
-  }
-
-  .index .pr {
-    display: block;
-  }
-
-  .index .pr-fig,
   .toc--side {
     display: none;
   }
@@ -991,9 +1156,26 @@ html:not(.js) .code-block-copy {
 }
 
 @media (max-width: 720px) {
-  .index,
   .post {
     --out: calc(var(--gx) - 8px);
+  }
+
+  .code-block:not([data-flow]) {
+    --ws: pre-wrap;
+    --w: auto;
+    --in: 0.5ch;
+  }
+
+  .table-wrap table {
+    font-size: var(--fs-ui);
+  }
+
+  .table-wrap :is(th, td) {
+    padding-right: 22px;
+  }
+
+  .water {
+    min-width: 84px;
   }
 
   .post__head {
@@ -1009,7 +1191,7 @@ html:not(.js) .code-block-copy {
   }
 
   .replay__term {
-    --rows: 13;
+    --rows: 15;
     font-size: var(--fs-label);
   }
 
@@ -1017,20 +1199,31 @@ html:not(.js) .code-block-copy {
     font-size: var(--fs-ui);
   }
 
-  .waterline {
-    margin-block: 64px 48px;
-  }
-
   .post-next > div {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The smallest phones: the measure of a table stays in sight. */
+@media (max-width: 360px) {
+  .table-wrap :is(th, td) {
+    padding-right: 12px;
+  }
+
+  .table-wrap thead tr:has(.water, td) > th {
+    white-space: normal;
+  }
+
+  .water {
+    min-width: 62px;
   }
 }
 
 /* ------------------------------------------------------------ print */
 @media print {
   .toc,
-  .code-block-copy,
-  .waterline,
+  .code-block-cap button,
+  .post-image a::after,
   .post-next,
   .replay :is(.replay__note, .replay__play, .replay__seek, .replay__ph, .replay__rest) {
     display: none !important;
@@ -1042,14 +1235,13 @@ html:not(.js) .code-block-copy {
   }
 
   /* Paper does not scroll: long lines wrap. */
-  .code-block pre {
-    overflow: visible;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
+  .code-block.code-block {
+    --ws: pre-wrap;
+    --w: auto;
   }
 
-  .code-block pre code {
-    width: auto;
+  .prose [data-more] {
+    mask: none;
   }
 
   .code-block,

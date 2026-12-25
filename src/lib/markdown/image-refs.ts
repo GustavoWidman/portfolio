@@ -54,11 +54,20 @@ async function animatedWebp(gif: Buffer, cacheDir: string): Promise<Buffer> {
   return webp;
 }
 
+/** Mean brightness, of 255, under which a picture counts as dark. */
+const DARK = 70;
+
+async function isDark(file: string): Promise<boolean> {
+  if (file.endsWith(".svg")) return false;
+  const { channels } = await sharp(await sharp(file).resize(64).greyscale().toBuffer()).stats();
+  return channels[0].mean < DARK;
+}
+
 /**
  * Vite plugin exposing `virtual:post-images`: a map from project-relative image path to
  * the Astro image metadata of every image referenced by a post, and `animatedWebp`, a map
  * from the path of each referenced GIF to the URL of its animated WebP (undefined when the
- * WebP would not be smaller). Only referenced
+ * WebP would not be smaller), and `darkImages`, the paths of the dark ones. Only referenced
  * files are imported, so unused files in `blog/<slug>/imgs/` never reach the build output.
  */
 export function postImagesPlugin(root: string): VitePlugin {
@@ -108,8 +117,10 @@ export function postImagesPlugin(root: string): VitePlugin {
       ];
       const entries = sorted.map((path, i) => `  ${JSON.stringify(path)}: i${i},`);
       const webps = gifs.map((path, i) => `  ${JSON.stringify(path)}: w${i},`);
+      const dark = await Promise.all(sorted.map((path) => isDark(join(root, path))));
       return [
         imports.join("\n"),
+        `export const darkImages = new Set(${JSON.stringify(sorted.filter((_, i) => dark[i]))});`,
         `export const animatedWebp = {\n${webps.join("\n")}\n};`,
         `export default {\n${entries.join("\n")}\n};\n`,
       ].join("\n");

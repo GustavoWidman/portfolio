@@ -9,7 +9,9 @@ import type { Element, ElementContent, Root, RootContent } from "hast";
 
 import { READING_WPM } from "../config";
 import { parseCodeMeta, renderCodeBlock } from "./code";
+import { holdCompounds, holdInlineCode, holdOptions } from "./hold";
 import { parseReplayBlock, REPLAY_LANG, replaySource } from "./replay-refs";
+import { renderTable } from "./tables";
 
 /** One heading of the table of contents. `html` keeps inline code as `<code>`. */
 export interface TocEntry {
@@ -46,7 +48,7 @@ export interface RenderedMarkdown {
 export interface RenderOptions {
   /** Directory holding the post, relative to the project root (`blog/<slug>`); `./` paths resolve against it. */
   postDir: string;
-  labels: { copyCode: string; copiedCode: string };
+  labels: { copyCode: string; copiedCode: string; wrapCode?: string; unwrapCode?: string };
   warn?: (message: string) => void;
 }
 
@@ -89,6 +91,9 @@ function tocLabelHtml(children: ElementContent[]): string {
 function figureCaption(img: Element): string {
   return String(img.properties.title ?? "") || String(img.properties.alt ?? "");
 }
+
+/** Elements whose text runs from line to line. */
+const RUNNING = new Set(["p", "li", "a", "em", "strong", "del"]);
 
 const LINE_END = /\n[ \t]*$/;
 const LINE_START = /^[ \t]*\n/;
@@ -179,7 +184,8 @@ function countWords(text: string): number {
  * - An image on a line of its own becomes `figure.post-image` (splitting its paragraph)
  *   with a caption from the image title, else its alt text; no caption when alt is empty.
  * - External links (`^\w+:` or `//`) open in a new tab.
- * - Tables are wrapped in `div.table-wrap` for horizontal scrolling.
+ * - Tables are aligned, drawn and put in a `div.table-wrap` that scrolls (see `tables.ts`). A
+ *   paragraph before one that ends with a colon names it.
  */
 export async function renderMarkdown(
   body: string,
@@ -194,6 +200,7 @@ export async function renderMarkdown(
   const replays: string[] = [];
   const section = [0, 0];
   let proseText = "";
+  let tables = 0;
 
   const localImage = (img: Element): void => {
     const src = String(img.properties.src ?? "");
@@ -210,7 +217,8 @@ export async function renderMarkdown(
     for (const child of parent.children) {
       if (child.type === "text") {
         proseText += ` ${child.value}`;
-        next.push(child);
+        const runs = parent.type === "element" && RUNNING.has(parent.tagName);
+        next.push(...(runs ? holdCompounds(child.value) : [child]));
         continue;
       }
       if (!isElement(child)) {
@@ -253,6 +261,8 @@ export async function renderMarkdown(
             title: parseCodeMeta(meta).title,
             copyLabel: options.labels.copyCode,
             copiedLabel: options.labels.copiedCode,
+            wrapLabel: options.labels.wrapCode,
+            unwrapLabel: options.labels.unwrapCode,
             warn: options.warn,
           }),
         );
@@ -314,7 +324,7 @@ export async function renderMarkdown(
                   type: "element",
                   tagName: "figcaption",
                   properties: {},
-                  children: [{ type: "text", value: caption }],
+                  children: holdOptions(caption),
                 });
               }
             } else {
@@ -342,14 +352,13 @@ export async function renderMarkdown(
       }
 
       await transform(child);
+      if (child.tagName === "code") holdInlineCode(child);
 
       if (child.tagName === "table") {
-        next.push({
-          type: "element",
-          tagName: "div",
-          properties: { className: ["table-wrap"] },
-          children: [child],
-        });
+        const before = next.findLast((node) => node.type === "element");
+        const names = before?.tagName === "p" && toString(before).trimEnd().endsWith(":");
+        if (names) before.properties.id = `table-${++tables}`;
+        next.push(renderTable(child, names ? `table-${tables}` : undefined));
         continue;
       }
       next.push(child);

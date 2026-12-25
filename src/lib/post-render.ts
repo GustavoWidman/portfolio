@@ -22,10 +22,15 @@ async function prepare(post: Post): Promise<PreparedPost> {
   const rendered = await renderMarkdown(post.body, {
     // The directory of the source file: `blog/<slug>`, or the extra posts directory in tests.
     postDir: dirname(post.filePath),
-    labels: { copyCode: labels.copyCode, copiedCode: labels.copiedCode },
+    labels: {
+      copyCode: labels.copyCode,
+      copiedCode: labels.copiedCode,
+      wrapCode: labels.wrapCode,
+      unwrapCode: labels.unwrapCode,
+    },
     warn: (message) => console.warn(`[${post.id}] ${message}`),
   });
-  await resolveLocalImages(rendered.tree);
+  await resolveLocalImages(rendered.tree, labels.closeImage);
   resolveReplays(rendered.tree, labels.replay);
   return {
     toc: rendered.toc,

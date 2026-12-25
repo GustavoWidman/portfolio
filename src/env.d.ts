@@ -5,6 +5,8 @@ declare module "virtual:post-images" {
   const images: Record<string, import("astro").ImageMetadata>;
   /** URL of the lossless animated WebP of a referenced GIF, when smaller, keyed by project-relative path. */
   export const animatedWebp: Record<string, string | undefined>;
+  /** Paths of the referenced images that are dark. */
+  export const darkImages: ReadonlySet<string>;
   export default images;
 }
 

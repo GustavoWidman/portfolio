@@ -1,7 +1,9 @@
 import postReplays from "virtual:post-replays";
-import type { Element, ElementContent, Properties, Root } from "hast";
+import type { Element, ElementContent, Root } from "hast";
 
 import { failedBuilds, SCREEN_LINES, sessionLines } from "../../scripts/replay-model";
+import { h, text } from "./hast";
+import { holdOptions } from "./hold";
 import type { ReplayData, ReplayLine } from "../../scripts/replay-model";
 import type { ReplayAsset, ReplayBlock } from "./replay-refs";
 
@@ -19,18 +21,12 @@ export interface ReplayLabels {
   notes: string;
 }
 
-function h(tagName: string, properties: Properties, children: ElementContent[] = []): Element {
-  return { type: "element", tagName, properties, children };
-}
-
-const text = (value: string): ElementContent => ({ type: "text", value });
-
 /** One terminal line as HAST; the player builds the same markup in `src/scripts/replay.ts`. */
 export function lineElement(line: ReplayLine): Element {
   if (line.kind === "cmd") {
     return h("div", { className: ["rl", "rl--cmd"] }, [
       h("span", { className: ["rl__p"] }, [text("$ ")]),
-      text(line.text),
+      ...holdOptions(line.text),
     ]);
   }
   if (line.kind === "err") return h("div", { className: ["rl", "rl--err"] }, [text(line.text)]);

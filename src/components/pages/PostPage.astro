@@ -1,5 +1,7 @@
 ---
 import { postFigures } from "../../data/post-figures";
+import { POST_NOTES } from "../../data/post-notes";
+import { pick } from "../../data/types";
 import { formatDate, t } from "../../i18n";
 import Base from "../../layouts/Base.astro";
 import { htmlLang, LANGUAGES } from "../../lib/config";
@@ -7,9 +9,9 @@ import { preparePost } from "../../lib/post-render";
 import { getPosts } from "../../lib/posts";
 import { isReleased } from "../../lib/release";
 import { postMeta } from "../../lib/seo";
-import { blogIndexHref, postHref, postMarkdownHref } from "../../lib/urls";
+import { blogIndexHref, homeHref, postHref, postMarkdownHref } from "../../lib/urls";
 import KeyFigures from "../blog/KeyFigures.astro";
-import Waterline from "../blog/Waterline.astro";
+import Rich from "../home/Rich.astro";
 import Toc from "../Toc.astro";
 import type { HostKind } from "../../lib/config";
 import type { Epoch } from "../../lib/epochs";
@@ -30,6 +32,7 @@ const dict = t(lang);
 const { html, readingMinutes, toc } = await preparePost(post);
 const meta = postMeta(post, postMarkdownHref(host, post.slug));
 const keyFigures = postFigures(post.slug)?.key;
+const note = POST_NOTES[post.slug];
 const sectionCount = toc.filter((entry) => entry.depth === 2).length;
 /** The body opens with a heading of its own; the page shows it only when it says something new. */
 const opening = toc.find((entry) => entry.depth === 1)?.text;
@@ -50,11 +53,10 @@ const neighbours = [
 ---
 
 <Base lang={lang} host={host} meta={meta} page="post">
+  <div class="reach" data-reach="spring"></div>
   <article class="frame post" data-slug={post.slug}>
     <header class="post__head">
-      <div class="post__title" style={`view-transition-name: post-${post.slug}`}>
-        <h1>{post.title}</h1>
-      </div>
+      <h1 class="post__title" data-title={post.slug}>{post.title}</h1>
       <p class="post__lead">{post.excerpt}</p>
       <p class="post__meta">
         <time datetime={post.published.toISOString()}>{formatDate(post.published, lang)}</time><span
@@ -74,6 +76,15 @@ const neighbours = [
           ))
         }
       </p>
+      {
+        note && (
+          <Rich
+            class="post__note"
+            text={pick(note.text, lang)}
+            links={new Map([["project", `${homeHref(host)}#${note.project}`]])}
+          />
+        )
+      }
     </header>
     {
       sectionCount > 1 && (
@@ -99,16 +110,15 @@ const neighbours = [
       <div class="prose" set:html={html[host]} />
     </div>
   </article>
-  <Waterline />
   <nav class="frame post-next" aria-label={dict.post.moreWriting}>
-    <div>
+    <div class="bank">
       {
         neighbours.map(
           (item) =>
             item.post && (
               <a href={postHref(host, item.post.slug)} rel={item.rel}>
                 <span>{item.label}</span>
-                <strong lang={item.post.lang === lang ? undefined : htmlLang(item.post.lang)}>{item.post.title}</strong>
+                <strong data-title={item.post.slug} lang={item.post.lang === lang ? undefined : htmlLang(item.post.lang)}>{item.post.title}</strong>
               </a>
             ),
         )
@@ -119,10 +129,9 @@ const neighbours = [
       </p>
     </div>
   </nav>
+  <div class="reach" data-reach="mouth"></div>
 </Base>
 
 <script>
-  import { init } from "../blog/toc";
-
-  init();
+  import "../blog/toc";
 </script>
