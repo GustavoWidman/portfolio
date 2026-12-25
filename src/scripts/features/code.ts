@@ -1,9 +1,8 @@
 /**
  * Code listings: `[data-copy-code]` copies the code of its `figure.code-block`, shows the
- * copied label with `data-copied` for two seconds and blinks the header LED.
+ * copied label with `data-copied` for two seconds.
  */
 import { closest } from "../util";
-import { blinkLed } from "./led";
 
 async function copyCode(button: HTMLButtonElement): Promise<void> {
   const code = button.closest(".code-block")?.querySelector("pre")?.textContent ?? "";
@@ -12,7 +11,6 @@ async function copyCode(button: HTMLButtonElement): Promise<void> {
   } catch {
     return;
   }
-  blinkLed();
   if (button.dataset.copied !== undefined) return;
   const label = button.textContent;
   button.textContent = button.dataset.copiedLabel ?? label;

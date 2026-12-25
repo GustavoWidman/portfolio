@@ -3,50 +3,6 @@ import type { Widen } from "../types";
 
 export const home: Widen<typeof en> = {
   home: {
-    hero: {
-      github: "GitHub",
-      linkedin: "LinkedIn",
-      resume: "Currículo",
-      resumeNote: "PDF",
-      readouts: "Números medidos, um por conjunto de trabalho",
-    },
-    status: {
-      preprint: "Preprint",
-      review: "Em revisão",
-      progress: "Em andamento",
-    },
-    sections: {
-      work: {
-        title: "Trabalhos selecionados",
-        lede: "Três projetos em que o número é o que importa. Cada valor é medido e traz a sua condição.",
-      },
-      research: {
-        title: "Pesquisa",
-        lede: "Até onde agentes sem supervisão levam a otimização de programas, e os sistemas por baixo.",
-      },
-      more: {
-        title: "Mais projetos",
-        lede: "Dois projetos embarcados, depois as coisas menores, uma linha cada.",
-      },
-      writing: {
-        title: "Textos",
-        lede: "Textos longos, em minúsculas, com os números à mostra.",
-      },
-      about: {
-        title: "Sobre",
-      },
-    },
-    sheet: {
-      lang: "Linguagem",
-      target: "Alvo",
-      writeup: "Texto",
-      parameter: "Parâmetro",
-      condition: "Condição",
-      value: "Valor",
-      specs: (name: string): string => `Especificações de ${name}`,
-      sourceAria: (name: string): string => `Código de ${name} no GitHub`,
-      writeupAria: (name: string, date: string): string => `Texto sobre ${name}, ${date}`,
-    },
     scope: {
       at: "Em",
       delta: "Δ vs melhor outro",
@@ -62,29 +18,44 @@ export const home: Widen<typeof en> = {
     columns: {
       attempt: "tentativa",
     },
-    research: {
-      code: "Código",
-      essay: "Texto",
-      doi: "DOI",
-    },
-    small: {
-      title: "Projetos menores",
-      caption: "Projetos menores com o número principal de cada um",
-      project: "Projeto",
-      what: "O quê",
-      figure: "Número",
-      context: "Contexto",
+    hero: {
+      lead: "meus servidores rodam com um proxy, um sistema de deploy e um monitoramento que eu fiz. um deles inicia no meu próprio kernel.",
+      role: "engenheiro de software @ azion, uma plataforma de edge computing. são paulo.",
     },
     about: {
-      experience: "Experiência",
-      experienceCaption: "Experiência",
-      period: "Período",
-      role: "Cargo",
-      now: "atual",
-      openSource: "Open source",
+      title: "sobre",
+      lead: "eu odeio mágica.",
+      body: [
+        "a faculdade pediu um [udp do zero](udp-impl). perguntei se podia ser em rust, e saiu do controle: depois veio o [tcp](tcp-impl), depois o [http](http-impl), depois [um proxy reverso](upstreamer), e foi ele que serviu esta página pra você.",
+        "outro trabalho era [um bootloader pequeno em c](based-kernel). odeio escrever c, então perguntei de novo. um tempo depois escrevi um kernel que inicia o nixos.",
+        "escrevo software profissionalmente desde 2021. escrevo sobre o que construo, sempre em minúsculas, e guardo os números que me fazem passar vergonha. quase tudo tem nome de mito: coeus gira o céu, phoebe é a esposa dele, e as nornas entalham o destino nas raízes de uma árvore.",
+      ],
+    },
+    career: {
+      title: "como cheguei aqui",
+    },
+    work: {
+      title: "projetos",
+      index: "projetos",
+      writeup: "texto",
+    },
+    research: {
+      title: "pesquisa",
+      paper: "artigo",
+      code: "código",
+      post: "texto",
     },
     writing: {
-      all: (count: number): string => `Todos os ${count} textos`,
+      title: "textos",
+      all: (count: number): string => `todos os ${count} textos`,
     },
+    contact: {
+      title: "escreva pra mim",
+      copy: "copiar",
+      copied: "copiado",
+      resume: "currículo",
+    },
+    still: "parar a água",
+    flow: "deixar correr",
   },
 };

@@ -4,7 +4,6 @@
  */
 import { COOKIE_DOMAINS, LANG_STORAGE_KEY } from "../../lib/config";
 import { closest, store } from "../util";
-import { blinkLedOnNextPage } from "./led";
 
 /** `;domain=` attribute that shares a cookie between the hosts of the site's domains. */
 export function cookieDomain(): string {
@@ -26,7 +25,6 @@ export function switchLanguage(lang: string): void {
   // the server, so it is removed before the shared cookie is written.
   if (domain) document.cookie = `${LANG_STORAGE_KEY}=;path=/;max-age=0`;
   document.cookie = `${LANG_STORAGE_KEY}=${lang};path=/;max-age=31536000;samesite=lax${domain}`;
-  blinkLedOnNextPage();
   const url = new URL(location.href);
   // With cookies blocked only `?lang` tells the server; the choice then holds for this page.
   if (cookieLanguage() === lang) url.searchParams.delete("lang");

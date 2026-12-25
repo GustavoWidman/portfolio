@@ -4,26 +4,32 @@ import globalCss from "../styles/global.css?inline";
 import homeCss from "../styles/home.css?inline";
 import postListCss from "../styles/post-list.css?inline";
 import quirksCss from "../styles/quirks.css?inline";
+import riverCss from "../styles/river.css?inline";
+import seaCss from "../styles/sea.css?inline";
 import Head from "../components/Head.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import SiteHeader from "../components/SiteHeader.astro";
+import Sea from "../components/home/Sea.astro";
 import { htmlLang } from "../lib/config";
 import type { HostKind, Language } from "../lib/config";
-import type { Epoch } from "../lib/epochs";
 import type { PageMeta } from "../lib/seo";
 import { t } from "../i18n";
 
 interface Props {
   lang: Language;
   host: HostKind;
-  epoch: Epoch;
   meta: PageMeta;
   /** Page kind, exposed as `data-page` on <body> for styling. */
   page: "home" | "blog" | "post" | "not-found";
 }
 
-const { lang, host, epoch, meta, page } = Astro.props;
+const { lang, host, meta, page } = Astro.props;
 const dict = t(lang);
+
+/** The art of the work section and its neighbours, one stylesheet per piece. */
+const artCss = Object.values(
+  import.meta.glob<string>("../styles/art/*.css", { query: "?inline", import: "default", eager: true }),
+);
 
 /**
  * Stylesheets per page kind, after the shared `global.css`, inlined into the page so the
@@ -32,12 +38,12 @@ const dict = t(lang);
  * a single stylesheet for all pages.
  */
 const PAGE_STYLES: Record<Props["page"], string[]> = {
-  home: [homeCss, postListCss],
+  home: [homeCss, riverCss, postListCss, ...artCss, seaCss],
   blog: [blogCss, postListCss],
   post: [blogCss],
-  "not-found": [],
+  "not-found": [quirksCss],
 };
-const styles = [globalCss, ...PAGE_STYLES[page], quirksCss].join("");
+const styles = [globalCss, ...PAGE_STYLES[page]].join("");
 ---
 
 <!doctype html>
@@ -51,7 +57,9 @@ const styles = [globalCss, ...PAGE_STYLES[page], quirksCss].join("");
     <main id="content">
       <slot />
     </main>
-    <SiteFooter lang={lang} host={host} epoch={epoch} />
+    <SiteFooter lang={lang} host={host}>
+      {page === "home" && <Sea slot="sea" />}
+    </SiteFooter>
     <script>
       import "../scripts/client.ts";
     </script>

@@ -1,5 +1,4 @@
 import { t } from "../i18n";
-import { EXPERIENCE } from "../data/experience";
 import { PROFILE } from "../data/profile";
 import { pick } from "../data/types";
 import { OG_HEIGHT, OG_WIDTH } from "../og/template";
@@ -48,14 +47,13 @@ const personRef = (): JsonLd => ({
 });
 
 function person(lang: Language): JsonLd {
-  const current = EXPERIENCE.find((item) => item.end === undefined);
   return {
     "@context": SCHEMA,
     ...personRef(),
     alternateName: [...AUTHOR.aliases],
     description: t(lang).site.description,
-    jobTitle: current ? pick(current.role, lang) : pick(PROFILE.shortRole, lang),
-    ...(current ? { worksFor: { "@type": "Organization", name: current.company } } : {}),
+    jobTitle: pick(PROFILE.jobTitle, lang),
+    worksFor: { "@type": "Organization", name: PROFILE.employer },
     sameAs: [AUTHOR.github, AUTHOR.linkedin],
   };
 }
@@ -77,7 +75,7 @@ const breadcrumbs = (items: { name: string; url: string }[]): JsonLd => ({
 
 export function homeMeta(lang: Language): PageMeta {
   const dict = t(lang);
-  const title = `${PROFILE.name} · ${pick(PROFILE.shortRole, lang)}`;
+  const title = `${PROFILE.shownName} · ${pick(PROFILE.shortRole, lang)}`;
   return {
     title,
     description: dict.site.description,
@@ -104,7 +102,7 @@ export function homeMeta(lang: Language): PageMeta {
 /** Blog index; `posts` are the released posts listed on the page. */
 export function blogMeta(lang: Language, posts: Post[]): PageMeta {
   const dict = t(lang);
-  const title = `${dict.blog.title} · ${PROFILE.name}`;
+  const title = `${dict.blog.title} · ${PROFILE.shownName}`;
   return {
     title,
     description: dict.blog.description,
@@ -143,7 +141,7 @@ export function postMeta(post: Post, markdownHref: string): PageMeta {
   const url = canonical.post(post.slug);
   const image = ogImage(post.slug, post.lang, post.title);
   return {
-    title: `${post.title} · ${PROFILE.name}`,
+    title: `${post.title} · ${PROFILE.shownName}`,
     description: post.excerpt,
     canonical: url,
     ogType: "article",
@@ -177,12 +175,12 @@ export function postMeta(post: Post, markdownHref: string): PageMeta {
 
 export function notFoundMeta(lang: Language): PageMeta {
   const dict = t(lang);
-  const title = `${dict.notFound.title} · ${PROFILE.name}`;
+  const title = `${dict.notFound.title} · ${PROFILE.shownName}`;
   return {
     title,
     description: dict.notFound.message,
     ogType: "website",
-    ogImage: ogImage("portfolio", lang, PROFILE.name),
+    ogImage: ogImage("portfolio", lang, PROFILE.shownName),
     jsonLd: [],
     noindex: true,
   };

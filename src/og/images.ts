@@ -41,7 +41,7 @@ export function ogImageList(root: string): OgImage[] {
       card: {
         eyebrow: PROFILE.name,
         title: pick(PROFILE.shortRole, lang),
-        subtitle: pick(PROFILE.motto, lang),
+        subtitle: dict.home.hero.lead,
         tags: [],
         meta: [dict.languageName],
         address: HOST,

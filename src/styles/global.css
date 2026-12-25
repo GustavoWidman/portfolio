@@ -1,171 +1,117 @@
 /*
- * Shared layer of every page: tokens, fonts, base elements, shared pieces (labels, links,
- * buttons, key/value lists, tables), the header and footer, and motion.
+ * Shared layer of every page: tokens, fonts, base elements, links and tables, the bar at the
+ * top, the end of the page, and motion.
  *
- * One accent ("signal") has three jobs: the subject series of a figure, at most one key
- * value per sheet, and focus. Everything else is ink, hairlines and tabular figures.
+ * The page is a river on paper: ink for text, water for what is drawn, and one accent, the
+ * salmon, for the subject of a figure and for focus. Everything written is lowercase.
  *
- * Colors are tokens on :root, redefined for dark mode either by an explicit choice
- * (`data-theme`, set by the head script) or by prefers-color-scheme.
+ * Colours are tokens on :root, redefined for dark either by an explicit choice (`data-theme`,
+ * set by the head script) or by prefers-color-scheme.
  */
 
 /* ------------------------------------------------------------ fonts */
 @font-face {
-  font-family: "Geist";
+  font-family: "Onest";
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;
-  src: url("@fontsource-variable/geist/files/geist-latin-wght-normal.woff2")
+  src: url("@fontsource-variable/onest/files/onest-latin-wght-normal.woff2")
     format("woff2-variations");
-  unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
-    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 @font-face {
-  font-family: "Geist Mono";
+  font-family: "Commit Mono";
   font-style: normal;
-  font-weight: 100 900;
+  font-weight: 400;
   font-display: swap;
-  src: url("@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2")
-    format("woff2-variations");
-  unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
-    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-/*
- * Local fonts scaled to the width Geist gives the site's own text (size-adjust) and to its
- * vertical metrics (ascent 1005, descent 295 per 1000), shown until the web fonts arrive:
- * text keeps its width and line breaks when they swap in. Arial stands in for Geist 400 and
- * 500, Arial Bold for 600 and up, Menlo for Geist Mono. Where these fonts are missing the stack goes on unchanged.
- */
-@font-face {
-  font-family: "Geist Fallback";
-  font-weight: 100 449;
-  src: local("Arial"), local("ArialMT");
-  size-adjust: 103%;
-  ascent-override: 97.6%;
-  descent-override: 28.6%;
-  line-gap-override: 0%;
+  src: url("@fontsource/commit-mono/files/commit-mono-latin-400-normal.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "Geist Fallback";
-  font-weight: 450 549;
-  src: local("Arial"), local("ArialMT");
-  size-adjust: 105.7%;
-  ascent-override: 95.1%;
-  descent-override: 27.9%;
-  line-gap-override: 0%;
-}
-
-@font-face {
-  font-family: "Geist Fallback";
-  font-weight: 550 900;
-  src: local("Arial Bold"), local("Arial-BoldMT");
-  size-adjust: 100.5%;
-  ascent-override: 100%;
-  descent-override: 29.4%;
-  line-gap-override: 0%;
-}
-
-@font-face {
-  font-family: "Geist Mono Fallback";
-  font-weight: 100 549;
-  src: local("Menlo Regular"), local("Menlo-Regular");
-  size-adjust: 99.65%;
-  ascent-override: 100.9%;
-  descent-override: 29.6%;
-  line-gap-override: 0%;
-}
-
-@font-face {
-  font-family: "Geist Mono Fallback";
-  font-weight: 550 900;
-  src: local("Menlo Bold"), local("Menlo-Bold");
-  size-adjust: 99.65%;
-  ascent-override: 100.9%;
-  descent-override: 29.6%;
-  line-gap-override: 0%;
+  font-family: "Commit Mono";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("@fontsource/commit-mono/files/commit-mono-latin-700-normal.woff2") format("woff2");
 }
 
 /* ------------------------------------------------------------ tokens */
+/* Set by `src/scripts/ground.ts`. Not inherited, so a change does not restyle the page. */
+@property --ground {
+  syntax: "*";
+  inherits: false;
+}
+
 :root {
   color-scheme: light dark;
   --sans:
-    "Geist", "Geist Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --mono: "Geist Mono", "Geist Mono Fallback", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    "Onest", "Onest Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Commit Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   /* Type scale: every font-size on the site is one of these. */
-  --fs-label: 11px; /* uppercase mono labels, axis ticks, table heads */
-  --fs-meta: 12.5px; /* captions, conditions, units, tags, dates */
-  --fs-ui: 14px; /* tables, navigation, code */
-  --fs-body: 16px; /* descriptions, excerpts */
+  --fs-label: 13px; /* axis ticks, table heads */
+  --fs-meta: 14px; /* captions, conditions, dates */
+  --fs-ui: 15px; /* the bar, tables, code */
+  --fs-body: 17px;
   --fs-prose: 18px; /* long-form, row titles */
-  --fs-lead: 20px;
-  --fs-h3: 22px;
-  --fs-h2: 28px;
-  --fs-sec: 34px; /* section titles */
-  --fs-title: clamp(32px, 4.2vw, 52px);
-  --fs-display: clamp(40px, 6.4vw, 64px);
+  --fs-lead: 21px;
+  --fs-h3: 24px;
+  --fs-h2: 30px;
+  --fs-sec: clamp(38px, 4.4vw, 64px); /* section titles */
+  --fs-title: clamp(34px, 4.6vw, 60px); /* post titles */
+  --fs-name: clamp(60px, 9.2vw, 148px); /* a project's name */
+  --fs-display: clamp(66px, 9.8vw, 172px); /* the name on the first screen */
 
-  /* Grid: three verticals carry a page (frame edge, rail, midline). */
-  --maxw: 1200px;
-  --gx: 32px; /* frame gutter */
-  --rail: 136px; /* left column of numbers, dates and keys */
-  --gap: 24px; /* gap after the rail */
-  --gut: 48px; /* gap between the two halves at the midline */
+  --maxw: 1240px;
+  --gx: clamp(20px, 5.4vw, 88px); /* page gutter */
+  --gut: 48px;
+  --bar: 56px; /* height of the bar at the top */
+  --radius: 10px;
 
-  /* Motion. */
-  --dur-1: 120ms;
+  --dur-1: 140ms;
   --dur-2: 240ms;
   --dur-3: 480ms;
   --dur-4: 900ms;
-  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --ease-in-out: cubic-bezier(0.6, 0, 0.2, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.2, 1);
 
-  /* Light: datasheet paper. */
-  --bg: #f6f6f3;
-  --bg-sheet: #ffffff;
-  --bg-code: #ffffff;
-  --bg-inset: #ecece7;
-  --grid: rgb(18 19 22 / 0.055);
-  --hatch: rgb(18 19 22 / 0.13);
-  --hover: rgb(18 19 22 / 0.04);
-  --rule: #dcdcd6;
-  --rule-2: #bdbeb8;
-  --rule-3: #121316;
-  --fg: #121316;
-  --fg-prose: #24272c;
-  --fg-2: #3d4148;
-  --fg-3: #5c6169;
-  --bar: #7a7f87;
-  --track: #ecece7;
-  --signal: #c97a00;
-  --signal-ink: #975400;
-  --signal-wash: rgb(201 122 0 / 0.12);
+  --bg: #f3f6f5;
+  --bg-sheet: #fafcfb;
+  --bg-code: #fdfefe;
+  --bg-inset: #e8edec;
+  --hover: rgb(20 33 31 / 0.045);
+  --rule: #d8e0de;
+  --rule-2: #a9b9b8;
+  --fg: #14211f;
+  --fg-prose: #1f2d2b;
+  --fg-2: #4b5b59;
+  --fg-3: #5f6f6d;
+  --water: #12454f;
+  --water-2: #78a3a6;
+  --salmon: #c23a26;
+  --salmon-wash: rgb(194 58 38 / 0.12);
   --fault: #b42318;
-  --focus: #975400;
   --img-filter: none;
+  --tint-l: 0.952;
+  --tint-c: 0.015;
 
-  --t-kw: #2e4a8e;
+  --t-kw: #1f5a78;
   --t-ty: #0e6159;
-  --t-fn: #121316;
-  --t-str: #3a6a1e;
-  --t-num: #7b3daa;
-  --t-com: #5c6169;
-  --t-attr: #a33a3a;
+  --t-fn: #14211f;
+  --t-str: #8a4a14;
+  --t-num: #a3341f;
+  --t-com: #5f6f6d;
+  --t-attr: #7b3f6b;
+
+  --focus: var(--salmon);
 
   /* The screen of a session replay (blog.css) is dark in both themes; print gives it paper. */
-  --screen: #15171b;
-  --screen-rule: #2a2d33;
-  --screen-fg: #ecedef;
-  --screen-2: #b2b7be;
-  --screen-3: #8d939c;
+  --screen: #101819;
+  --screen-fg: #e4edeb;
+  --screen-2: #a4b5b3;
+  --screen-3: #8a9c9a;
   --screen-fault: #f97066;
-  --screen-signal: #ffb224;
-  --screen-wash: rgb(255 178 36 / 0.16);
+  --screen-signal: #f2785f;
 }
 
 :root[data-theme="light"] {
@@ -176,94 +122,74 @@
 @media screen {
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --bg: #0c0d0f;
-    --bg-sheet: #111215;
-    --bg-code: #15171b;
-    --bg-inset: #1a1c20;
-    --grid: rgb(255 255 255 / 0.04);
-    --hatch: rgb(255 255 255 / 0.12);
-    --hover: rgb(255 255 255 / 0.05);
-    --rule: #24272c;
-    --rule-2: #383c43;
-    --rule-3: #ecedef;
-    --fg: #ecedef;
-    --fg-prose: #d4d7dc;
-    --fg-2: #b2b7be;
-    --fg-3: #8d939c;
-    --bar: #646a73;
-    --track: #1a1c20;
-    --signal: #ffb224;
-    --signal-ink: #ffb224;
-    --signal-wash: rgb(255 178 36 / 0.1);
+    --bg: #0b1213;
+    --bg-sheet: #111a1b;
+    --bg-code: #101819;
+    --bg-inset: #182324;
+    --hover: rgb(226 238 236 / 0.06);
+    --rule: #1f2c2d;
+    --rule-2: #40565a;
+    --fg: #e4edeb;
+    --fg-prose: #d2dddb;
+    --fg-2: #a4b5b3;
+    --fg-3: #8a9c9a;
+    --water: #a9d0d3;
+    --water-2: #46696e;
+    --salmon: #f2785f;
+    --salmon-wash: rgb(242 120 95 / 0.16);
     --fault: #f97066;
-    --focus: #ffb224;
-    --img-filter: brightness(0.82) contrast(1.06);
+    --img-filter: brightness(0.86) contrast(1.04);
+    --tint-l: 0.205;
+    --tint-c: 0.016;
 
-    --t-kw: #8fb2f0;
-    --t-ty: #79cfc2;
-    --t-fn: #ecedef;
-    --t-str: #a9d18e;
-    --t-num: #c9a6f2;
-    --t-com: #868c95;
-    --t-attr: #e59a9a;
+    --t-kw: #86bcd8;
+    --t-ty: #7fcfc0;
+    --t-fn: #e4edeb;
+    --t-str: #e0b184;
+    --t-num: #f0937d;
+    --t-com: #8a9c9a;
+    --t-attr: #d3a0c4;
   }
 }
 
 @media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0c0d0f;
-    --bg-sheet: #111215;
-    --bg-code: #15171b;
-    --bg-inset: #1a1c20;
-    --grid: rgb(255 255 255 / 0.04);
-    --hatch: rgb(255 255 255 / 0.12);
-    --hover: rgb(255 255 255 / 0.05);
-    --rule: #24272c;
-    --rule-2: #383c43;
-    --rule-3: #ecedef;
-    --fg: #ecedef;
-    --fg-prose: #d4d7dc;
-    --fg-2: #b2b7be;
-    --fg-3: #8d939c;
-    --bar: #646a73;
-    --track: #1a1c20;
-    --signal: #ffb224;
-    --signal-ink: #ffb224;
-    --signal-wash: rgb(255 178 36 / 0.1);
+    --bg: #0b1213;
+    --bg-sheet: #111a1b;
+    --bg-code: #101819;
+    --bg-inset: #182324;
+    --hover: rgb(226 238 236 / 0.06);
+    --rule: #1f2c2d;
+    --rule-2: #40565a;
+    --fg: #e4edeb;
+    --fg-prose: #d2dddb;
+    --fg-2: #a4b5b3;
+    --fg-3: #8a9c9a;
+    --water: #a9d0d3;
+    --water-2: #46696e;
+    --salmon: #f2785f;
+    --salmon-wash: rgb(242 120 95 / 0.16);
     --fault: #f97066;
-    --focus: #ffb224;
-    --img-filter: brightness(0.82) contrast(1.06);
+    --img-filter: brightness(0.86) contrast(1.04);
+    --tint-l: 0.205;
+    --tint-c: 0.016;
 
-    --t-kw: #8fb2f0;
-    --t-ty: #79cfc2;
-    --t-fn: #ecedef;
-    --t-str: #a9d18e;
-    --t-num: #c9a6f2;
-    --t-com: #868c95;
-    --t-attr: #e59a9a;
-  }
-}
-
-@media (max-width: 1023px) {
-  :root {
-    --gx: 24px;
-  }
-}
-
-@media (max-width: 960px) {
-  :root {
-    --rail: 104px;
+    --t-kw: #86bcd8;
+    --t-ty: #7fcfc0;
+    --t-fn: #e4edeb;
+    --t-str: #e0b184;
+    --t-num: #f0937d;
+    --t-com: #8a9c9a;
+    --t-attr: #d3a0c4;
   }
 }
 
 @media (max-width: 720px) {
   :root {
-    --gx: 16px;
+    --fs-lead: 19px;
+    --fs-h3: 22px;
+    --fs-h2: 26px;
     --fs-prose: 17px;
-    --fs-lead: 18px;
-    --fs-h3: 20px;
-    --fs-h2: 24px;
-    --fs-sec: 28px;
   }
 }
 
@@ -279,30 +205,61 @@ html {
   text-size-adjust: 100%;
 }
 
+html.lenis {
+  scroll-behavior: auto !important;
+}
+
 body {
   margin: 0;
-  background: var(--bg);
+  position: relative;
+  /* With none on <html>, this is the canvas behind the page, which Safari continues behind
+     its own bars. The page itself stands on <main>. */
+  background: var(--ground, var(--bg));
   color: var(--fg);
-  font: 400 var(--fs-body) / 1.6 var(--sans);
+  font: 400 var(--fs-body) / 1.55 var(--sans);
+  font-synthesis: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
   overflow-wrap: break-word;
   overflow-x: clip;
-  /* The footer sits at the bottom of the window on short pages. */
   display: flex;
   flex-direction: column;
-  min-height: 100dvh;
+  min-height: 100svh;
 }
 
 main {
+  position: relative;
+  background: var(--bg);
   flex: 1 0 auto;
-  /* A flex item with auto inline margins would otherwise shrink-wrap wide content. */
   width: 100%;
 }
 
 ::selection {
-  background: var(--signal-wash);
-  color: var(--fg);
+  background: var(--salmon-wash);
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+figure {
+  margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
 }
 
 img,
@@ -326,6 +283,18 @@ a:hover {
   text-decoration-color: currentcolor;
 }
 
+button {
+  appearance: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
 code,
 kbd,
 pre,
@@ -333,32 +302,23 @@ samp {
   font-family: var(--mono);
 }
 
-h1,
-h2,
-h3 {
-  text-wrap: balance;
-}
-
-p {
-  text-wrap: pretty;
-}
-
 table {
   border-collapse: collapse;
-}
-
-button {
-  font: inherit;
-  color: inherit;
-  transition:
-    color var(--dur-1),
-    background-color var(--dur-1),
-    border-color var(--dur-1);
+  font-variant-numeric: tabular-nums;
 }
 
 :focus-visible {
   outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline-offset: 4px;
+  border-radius: 3px;
+}
+
+[tabindex="-1"]:focus {
+  outline: none;
+}
+
+[id] {
+  scroll-margin-top: calc(var(--bar) + 24px);
 }
 
 .visually-hidden {
@@ -371,24 +331,21 @@ button {
 }
 
 .skip-link {
-  position: absolute;
+  position: fixed;
+  z-index: 60;
+  top: 12px;
   left: 16px;
-  top: -60px;
-  z-index: 10;
-  padding: 8px 14px;
+  padding: 12px 16px;
   background: var(--fg);
   color: var(--bg);
-  font: 500 var(--fs-meta) / 1.4 var(--mono);
-  text-decoration: none;
+  clip-path: inset(50%);
 }
 
 .skip-link:focus {
-  top: 12px;
+  clip-path: none;
 }
 
 /* ------------------------------------------------------------ shared pieces */
-
-/* The content column: `--maxw` wide, with the frame gutter on both sides. */
 .frame {
   width: 100%;
   max-width: calc(var(--maxw) + 2 * var(--gx));
@@ -396,434 +353,407 @@ button {
   padding-inline: var(--gx);
 }
 
-.label {
-  margin: 0;
-  font: 500 var(--fs-label) / 1.4 var(--mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+.label,
+.unit {
   color: var(--fg-3);
+  font-size: var(--fs-label);
 }
 
 .sep {
-  color: var(--fg-3);
   padding-inline: 0.25em;
-}
-
-.unit {
-  margin-left: 0.35em;
-  font: 400 max(0.78em, var(--fs-label)) / 1 var(--mono);
-  letter-spacing: 0;
   color: var(--fg-3);
 }
 
 .num {
-  font-family: var(--mono);
   font-variant-numeric: tabular-nums;
 }
 
-.arr {
-  margin-left: 0.45em;
-  font-family: var(--mono);
-  color: var(--fg-3);
-}
-
-/* Link with a hairline that an ink line draws over on hover. For links on one line. */
+/* A link with a line the colour of the water, that ink fills from the left. */
 .ul {
   position: relative;
+  padding-bottom: 0.08em;
+  background:
+    linear-gradient(currentColor, currentColor) 0 100% / 0 1.5px no-repeat,
+    linear-gradient(var(--rule-2), var(--rule-2)) 0 100% / 100% 1.5px no-repeat;
   text-decoration: none;
-  border-bottom: 1px solid var(--rule-2);
+  transition: background-size var(--dur-2) var(--ease-out);
 }
 
-.ul::after {
+.ul:active,
+.ul:focus-visible {
+  background-size:
+    100% 1.5px,
+    100% 1.5px;
+}
+
+@media (hover: hover) {
+  .ul:hover {
+    background-size:
+      100% 1.5px,
+      100% 1.5px;
+  }
+}
+
+/* Room for a finger around a link that stands on its own. */
+@media (max-width: 720px) {
+  :is(a, button).ul::before {
+    content: "";
+    position: absolute;
+    inset: -10px -11px;
+  }
+}
+
+/* ------------------------------------------------------------ bar */
+.bar {
+  position: sticky;
+  /* Always in sight, so a browser that holds on to what is in sight while the page changes
+     would hold on to the bar and lose the reader's place. */
+  overflow-anchor: none;
+  z-index: 40;
+  top: 0;
+  height: var(--bar);
+  margin-bottom: calc(-1 * var(--bar));
+  font-size: var(--fs-ui);
+}
+
+/* The ground of the bar comes in once the page has moved. The colour belongs to the bar
+   itself: Safari paints the strip over the page with it, and keeps up with its changes only
+   on an element that has no backdrop filter. */
+.bar {
+  transition: background-color var(--dur-2);
+}
+
+.bar::before {
   content: "";
   position: absolute;
-  inset: auto 0 -1px;
-  height: 1px;
-  background: var(--fg);
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform var(--dur-2) var(--ease-out);
+  inset: 0;
 }
 
-.ul:hover::after,
-.ul:focus-visible::after {
-  transform: scaleX(1);
+.bar[data-away] {
+  background-color: color-mix(in oklab, var(--ground, var(--bg)) 76%, transparent);
 }
 
-.btn {
-  display: inline-flex;
-  align-items: center;
-  padding: 10px 14px;
-  border: 1px solid var(--rule-2);
-  background: var(--bg-sheet);
-  color: var(--fg);
-  font: 500 var(--fs-meta) / 1.2 var(--mono);
-  text-decoration: none;
-  cursor: pointer;
-  transition:
-    color var(--dur-1),
-    background-color var(--dur-1),
-    border-color var(--dur-1);
+.bar[data-away]::before {
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
 }
 
-.btn:hover {
-  border-color: var(--fg);
-}
-
-.btn--solid {
-  background: var(--fg);
-  color: var(--bg);
-  border-color: var(--fg);
-}
-
-.btn--solid:hover {
-  background: var(--fg-2);
-  border-color: var(--fg-2);
-}
-
-.badge {
-  display: inline-block;
-  padding: 4px 7px 3px;
-  border: 1px solid var(--rule-2);
-  font: 500 var(--fs-label) / 1.2 var(--mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--fg-2);
-  white-space: nowrap;
-}
-
-.badge--dim {
-  border-style: dashed;
-}
-
-/* Key/value list: keys in the rail, values after it. */
-.kv {
-  margin: 0;
-}
-
-.kv > div {
-  display: grid;
-  grid-template-columns: var(--rail) minmax(0, 1fr);
-  column-gap: var(--gap);
-  align-items: baseline;
-  padding: 9px 0;
-  border-top: 1px solid var(--rule);
-}
-
-.kv > div:last-child {
-  border-bottom: 1px solid var(--rule);
-}
-
-.kv dt {
-  font: 500 var(--fs-label) / 1.4 var(--mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--fg-3);
-}
-
-.kv dd {
-  margin: 0;
-  min-width: 0;
-  font: 400 var(--fs-ui) / 1.45 var(--mono);
-  color: var(--fg);
-  overflow-wrap: anywhere;
-}
-
-/* Data table: label heads, hairline rows, and the row under the pointer lit like a crosshair. */
-.table-wrap table {
-  width: 100%;
-  font-size: var(--fs-ui);
-  line-height: 1.45;
-}
-
-.table-wrap table thead th {
-  padding: 0 var(--gap) 8px 0;
-  border-bottom: 1px solid var(--rule-3);
-  text-align: left;
-  font: 500 var(--fs-label) / 1.4 var(--mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--fg-3);
-}
-
-.table-wrap table :is(tbody th, td) {
-  padding: 10px var(--gap) 10px 0;
-  border-bottom: 1px solid var(--rule);
-  text-align: left;
-  vertical-align: baseline;
-  transition:
-    background-color var(--dur-1),
-    border-color var(--dur-1);
-}
-
-.table-wrap table tbody tr:hover > * {
-  background: var(--hover);
-  border-bottom-color: var(--fg-3);
-}
-
-.table-wrap {
-  overflow-x: auto;
-}
-
-/* ------------------------------------------------------------ header */
-.site-head {
-  border-bottom: 1px solid var(--rule);
-  view-transition-name: site-head;
-}
-
-.site-head__in {
-  display: flex;
-  align-items: center;
-  gap: 40px;
-  min-height: 60px;
-}
-
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 11px;
-  font-size: var(--fs-body);
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  text-decoration: none;
-}
-
-.brand__led {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  background: var(--signal);
-  box-shadow: 0 0 0 3px var(--signal-wash);
-  animation: led-breathe 3.6s var(--ease-in-out) infinite alternate;
-}
-
-/* Three fast blinks, then the breathing starts over. */
-.brand__led[data-blink] {
-  animation:
-    led-blink 140ms steps(2, jump-none) 3,
-    led-breathe 3.6s var(--ease-in-out) 420ms infinite alternate;
-}
-
-[data-page="not-found"] .brand__led {
-  background: var(--fault);
-  box-shadow: none;
-  opacity: 0.6;
-  animation: none;
-}
-
-@keyframes led-breathe {
-  to {
-    opacity: 0.4;
-  }
-}
-
-@keyframes led-blink {
-  to {
-    opacity: 0.1;
-  }
-}
-
-.site-nav {
-  margin-left: auto;
-}
-
-.site-nav ul {
-  display: flex;
-  gap: 28px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.site-nav a {
+.bar__in {
   position: relative;
-  display: block;
-  padding: 19px 0 20px;
-  font-size: var(--fs-ui);
-  color: var(--fg-2);
-  text-decoration: none;
-}
-
-.site-nav a::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 -1px;
-  height: 2px;
-  background: var(--fg-3);
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform var(--dur-2) var(--ease-out);
-}
-
-.site-nav a:hover,
-.site-nav a[aria-current] {
-  color: var(--fg);
-}
-
-.site-nav a:hover::after,
-.site-nav a[aria-current]::after {
-  transform: scaleX(1);
-}
-
-.site-nav a[aria-current]::after {
-  background: var(--fg);
-}
-
-.site-nav a:focus-visible {
-  outline-offset: -2px;
-}
-
-.site-tools {
   display: flex;
   align-items: center;
-  align-self: stretch;
-  gap: 10px;
-  padding-left: 24px;
-  border-left: 1px solid var(--rule);
+  height: 100%;
 }
 
-.lang {
-  display: inline-flex;
-  border: 1px solid var(--rule-2);
-}
-
-.lang a {
-  display: grid;
-  place-items: center;
-  padding: 7px 8px;
-  font: 500 var(--fs-label) / 1 var(--mono);
-  letter-spacing: 0.06em;
-  color: var(--fg-3);
+.bar a,
+.bar button {
+  color: var(--fg-2);
   text-decoration: none;
   transition:
     color var(--dur-1),
-    background-color var(--dur-1);
+    transform var(--dur-1) var(--ease-out);
 }
 
-.lang a + a {
-  border-left: 1px solid var(--rule-2);
+.bar a:active,
+.bar button:active {
+  transform: scale(0.95);
 }
 
-.lang a[aria-current] {
-  background: var(--fg);
-  color: var(--bg);
+.bar .bar__name {
+  margin-right: auto;
+  color: var(--fg);
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
-.lang a:not([aria-current]):hover {
+/* On the home page the small name waits for the large one to leave. */
+[data-page="home"] .bar__name {
+  opacity: 0;
+  transform: translateY(6px);
+  visibility: hidden;
+  transition:
+    opacity var(--dur-2),
+    transform var(--dur-2) var(--ease-out),
+    visibility 0s var(--dur-2);
+}
+
+[data-page="home"] .bar[data-named] .bar__name {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+.bar__nav {
+  position: relative;
+}
+
+.bar__nav ul {
+  display: flex;
+  gap: 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.bar__nav a {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding-inline: 12px;
+}
+
+.bar a[aria-current] {
   color: var(--fg);
 }
 
-.theme-btn {
-  display: inline-grid;
-  place-items: center;
-  width: 32px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid var(--rule-2);
-  background: transparent;
-  color: var(--fg-2);
-  cursor: pointer;
+.bar__mark {
+  position: absolute;
+  bottom: 9px;
+  left: 0;
+  width: 1px;
+  height: 2px;
+  background: var(--salmon);
+  opacity: 0;
+  transform: translateX(calc(var(--x, 0px) + 12px)) scaleX(calc(var(--w, 0) - 24));
+  transform-origin: 0 50%;
+  transition:
+    transform var(--dur-3) var(--ease-out),
+    opacity var(--dur-2);
 }
 
-.theme-btn[hidden] {
+.bar__mark[data-on] {
+  opacity: 1;
+}
+
+.bar__tools {
+  display: flex;
+  align-items: center;
+  margin-left: 12px;
+  margin-right: -10px;
+}
+
+.bar__lang,
+.bar__theme {
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  height: 44px;
+}
+
+.bar__theme[hidden] {
   display: none;
 }
 
-.theme-btn:hover {
-  color: var(--fg);
-  border-color: var(--fg-3);
-}
-
-.theme-btn svg {
+.bar__bite {
+  transform: translate(9px, -9px);
   transition: transform var(--dur-3) var(--ease-out);
 }
 
-.theme-btn[aria-pressed="true"] svg {
-  transform: rotate(180deg);
+[data-theme-toggle][aria-pressed="true"] .bar__bite {
+  transform: translate(3.4px, -3.4px);
 }
 
-/* ------------------------------------------------------------ footer */
-.site-foot {
-  margin-top: 136px;
-  padding: 56px 0 28px;
-  border-top: 1px solid var(--rule-2);
-  background: var(--bg-sheet);
+@media (hover: hover) {
+  .bar a:hover,
+  .bar button:hover {
+    color: var(--fg);
+  }
 }
 
-.foot-grid {
+@media (max-width: 720px) {
+  .bar__name,
+  .bar__wide {
+    display: none;
+  }
+
+  .bar__in {
+    justify-content: space-between;
+  }
+
+  .bar__nav {
+    margin-left: -10px;
+  }
+
+  .bar__nav ul {
+    gap: 0;
+  }
+
+  .bar__nav a {
+    padding-inline: 10px;
+  }
+
+  .bar__mark {
+    transform: translateX(calc(var(--x, 0px) + 10px)) scaleX(calc(var(--w, 0) - 20));
+  }
+
+  .bar__tools {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 380px) {
+  .bar {
+    font-size: 14px;
+  }
+
+  .bar__in {
+    padding-inline: 12px;
+  }
+
+  .bar__nav {
+    margin-left: -6px;
+  }
+
+  .bar__nav a {
+    padding-inline: 6px;
+  }
+
+  .bar__mark {
+    transform: translateX(calc(var(--x, 0px) + 6px)) scaleX(calc(var(--w, 0) - 12));
+  }
+}
+
+/* The page's own name at the left of the bar on the blog, where there is room for it. */
+@media (max-width: 720px) {
+  body:not([data-page="home"]) .bar__in {
+    gap: 0;
+  }
+}
+
+/* ------------------------------------------------------------ end of the page */
+.foot {
+  position: relative;
+  outline: none;
+}
+
+.foot__in {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--gut);
-  align-items: start;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  justify-items: start;
+  padding-block: 96px max(30px, calc(env(safe-area-inset-bottom) + 14px));
 }
 
-.foot-title {
-  margin: 12px 0 14px;
-  font-size: var(--fs-sec);
-  line-height: 1.1;
+.foot__title {
+  grid-column: 1 / -1;
+  font-size: var(--fs-h2);
+  line-height: 1.2;
+}
+
+.foot__mail {
+  display: contents;
+}
+
+/* The address is 12.4 em wide; with the gutters and "copy" beside it, it fills the frame. */
+.foot__mail a {
+  margin-left: -0.05em;
+  font-size: min(calc((100vw - 2 * var(--gx) - 84px) / 12.4), var(--address, 56px));
   font-weight: 600;
-  letter-spacing: -0.03em;
-}
-
-.foot-mail {
-  font: 500 var(--fs-prose) / 1.3 var(--mono);
-  overflow-wrap: anywhere;
-}
-
-.foot-kv .unit {
-  margin-left: 8px;
-}
-
-.curl {
-  padding: 3px 8px;
-  border: 1px solid var(--rule);
-  background: var(--bg-inset);
-  color: var(--fg);
-  font: 400 var(--fs-meta) / 1.5 var(--mono);
+  letter-spacing: -0.045em;
+  line-height: 1.25;
+  text-decoration: none;
   white-space: nowrap;
-  user-select: text;
 }
 
-.curl:enabled {
-  cursor: pointer;
+.foot__copy {
+  min-width: 60px;
+  min-height: 44px;
+  margin-left: 22px;
+  color: var(--fg-2);
+  text-align: left;
+  transition: color var(--dur-1);
 }
 
-.curl:enabled:hover {
-  border-color: var(--fg-3);
+.foot__copy[hidden] {
+  display: none;
 }
 
-.prompt {
-  color: var(--fg-3);
+.foot__copy[data-done] {
+  color: color-mix(in oklab, var(--salmon) 86%, var(--fg));
 }
 
-.foot-base {
+@media (hover: hover) {
+  .foot__copy:not([data-done]):hover {
+    color: var(--fg);
+  }
+}
+
+.foot__links,
+.foot__small {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px 24px;
-  margin-top: 56px;
-  padding-top: 18px;
-  border-top: 1px solid var(--rule);
-  font: 400 var(--fs-meta) / 1.5 var(--mono);
-  color: var(--fg-3);
+  grid-column: 1 / -1;
+  gap: 0 28px;
+  padding: 0;
+  list-style: none;
 }
 
-.foot-base p {
-  margin: 0;
+.foot__links {
+  margin-top: 14px;
 }
 
-.foot-base a:hover {
-  color: var(--fg);
+.foot__small {
+  margin-top: 26px;
+  color: var(--fg-2);
+  font-size: var(--fs-meta);
+}
+
+.foot :is(.foot__links, .foot__small) :is(a, button) {
+  display: inline-block;
+  line-height: 24px;
+  margin-block: 10px;
+}
+
+.foot [data-still][hidden] {
+  display: none;
+}
+
+/* On a phone the address takes the whole width and "copy" leads the row under it. */
+@media (max-width: 720px) {
+  .foot__title {
+    font-size: var(--fs-h3);
+  }
+
+  .foot__mail a {
+    grid-column: 1 / -1;
+    font-size: calc((100vw - 2 * var(--gx)) / 12.4);
+  }
+
+  .foot__copy {
+    min-width: 74px;
+    margin-left: 0;
+  }
+
+  .foot__links {
+    grid-column: 2;
+    gap: 0 clamp(10px, 4.4vw, 20px);
+    margin-top: 0;
+  }
+
+  .foot__copy[hidden] + .foot__links,
+  .foot__mail:has([hidden]) + .foot__links {
+    grid-column: 1 / -1;
+  }
+
+  .foot__small {
+    gap: 0 20px;
+    margin-top: 6px;
+  }
+}
+
+@media (max-width: 350px) {
+  .foot__copy,
+  .foot__links {
+    font-size: var(--fs-ui);
+  }
+
+  .foot__copy {
+    min-width: 66px;
+  }
 }
 
 /* ------------------------------------------------------------ motion */
-
-/*
- * Entrance reveal: an element with `data-reveal` gets `data-in` the first time it enters
- * the viewport. Start states are keyed off `.js [data-reveal]:not([data-in])`, so without
- * JavaScript everything is in its final state. `--i` staggers siblings by 40 ms each.
- * `data-reveal="rise"` is the shared default.
- */
 @media screen and (prefers-reduced-motion: no-preference) {
   .js [data-reveal="rise"] {
     transition:
@@ -845,14 +775,14 @@ button {
     animation: reveal-fallback 0s 2s forwards;
   }
 
-  html {
-    scroll-behavior: smooth;
-  }
-
-  /* Page to page: the header stays put, the rest cross-fades. */
+  /* Page to page: a short cross-fade; the bar keeps its place. */
   @view-transition {
     navigation: auto;
   }
+}
+
+.bar {
+  view-transition-name: bar;
 }
 
 @keyframes reveal-fallback {
@@ -870,8 +800,9 @@ button {
 
 /*
  * Theme switch: the new theme is revealed in a circle growing from `--vt-x`/`--vt-y` until
- * it covers the viewport from any origin (142vmax). `data-vt="theme"` is on <html> for the length of that transition;
- * the whole page is captured as one image, so named parts do not move on their own.
+ * it covers the viewport from any origin (142vmax). `data-vt="theme"` is on <html> for the
+ * length of that transition; the whole page is captured as one image, so named parts do not
+ * move on their own.
  */
 :root[data-vt="theme"] * {
   view-transition-name: none !important;
@@ -884,7 +815,7 @@ button {
 }
 
 :root[data-vt="theme"]::view-transition-new(root) {
-  animation: theme-reveal var(--dur-3) var(--ease-in-out) both;
+  animation: theme-reveal var(--dur-4) var(--ease-in-out) both;
 }
 
 @keyframes theme-reveal {
@@ -913,137 +844,18 @@ button {
   }
 }
 
-/* ------------------------------------------------------------ small screens */
-@media (max-width: 960px) {
-  .foot-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 36px;
-  }
-}
-
-@media (max-width: 720px) {
-  /* Header in two rows, with 40px tap targets. */
-  .site-head__in {
-    flex-wrap: wrap;
-    gap: 0 16px;
-    min-height: 0;
-  }
-
-  .brand {
-    height: 56px;
-  }
-
-  .site-tools {
-    align-self: center;
-    gap: 8px;
-    margin-left: auto;
-    padding-left: 0;
-    border-left: 0;
-  }
-
-  .lang a {
-    min-width: 40px;
-    min-height: 40px;
-  }
-
-  .theme-btn {
-    width: 40px;
-    height: 40px;
-  }
-
-  .site-nav {
-    order: 3;
-    width: 100%;
-    margin: 0;
-    border-top: 1px solid var(--rule);
-  }
-
-  .site-nav ul {
-    justify-content: space-between;
-    gap: 8px;
-  }
-
-  .site-nav a {
-    min-width: 40px;
-    padding: 12px 0 13px;
-    text-align: center;
-  }
-
-  .site-foot {
-    margin-top: 96px;
-    padding-top: 44px;
-  }
-
-  /* Rows 40px apart, so the hit areas of links in neighbouring rows do not overlap. */
-  .kv > div {
-    grid-template-columns: 84px minmax(0, 1fr);
-    column-gap: 12px;
-    padding-block: 10px;
-  }
-
-  /* A hit area at least 40px each way; padding would move the hairline. */
-  .ul::before {
-    content: "";
-    position: absolute;
-    top: -12px;
-    bottom: -12px;
-    left: 50%;
-    width: max(100%, 40px);
-    translate: -50% 0;
-  }
-
-  /* Within a key/value row only, so neighbouring rows do not share a strip. */
-  .kv .ul::before {
-    top: -11px;
-    bottom: -11px;
-  }
-
-  .foot-base a {
-    display: inline-block;
-    padding: 11px 9px;
-    margin: -11px -9px;
-  }
-
-  .curl:enabled {
-    min-height: 40px;
-    padding-inline: 12px;
-  }
-
-  .foot-base {
-    flex-direction: column;
-    margin-top: 40px;
-    row-gap: 14px;
-  }
-
-  /* Items wrap as whole units, so no separator is left hanging at a line end. */
-  .foot-base p {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px 18px;
-  }
-
-  .foot-base .sep {
-    display: none;
-  }
-}
-
-@media (max-width: 400px) {
-  .brand__name {
-    font-size: var(--fs-ui);
-  }
-}
-
 /* ------------------------------------------------------------ print */
 @media print {
   .skip-link,
-  .site-head,
-  .site-foot,
-  [data-boot],
-  dialog {
+  .bar,
+  .foot,
+  canvas {
     display: none !important;
   }
 
-  body {
+  html,
+  body,
+  main {
     background: none;
   }
 }

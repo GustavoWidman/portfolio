@@ -36,28 +36,28 @@ const TEXT: Record<
   { about: string; socials: string; posts: string; aboutLines: string[]; otherLanguage: string }
 > = {
   en: {
-    about: "About",
-    socials: "Socials",
-    posts: "Blog Posts",
+    about: "about",
+    socials: "socials",
+    posts: "blog posts",
     aboutLines: [
-      "Rust on the hot path,",
-      "edge/CDN at Azion,",
-      "network stacks from",
-      "raw sockets up, and",
-      "coding-agent research.",
+      "rust on the hot path,",
+      "the edge at azion,",
+      "my own proxy, deploys,",
+      "monitoring and dns, and",
+      "a kernel under it all.",
     ],
     otherLanguage: 'em português: curl "guswid.com/?lang=pt"',
   },
   pt: {
-    about: "Sobre",
-    socials: "Social",
-    posts: "Posts do Blog",
+    about: "sobre",
+    socials: "social",
+    posts: "posts do blog",
     aboutLines: [
-      "Rust no hot path,",
-      "edge/CDN na Azion,",
-      "pilhas de rede desde",
-      "raw sockets e",
-      "pesquisa com agentes.",
+      "rust no hot path,",
+      "o edge na azion,",
+      "meu próprio proxy,",
+      "deploy, monitoramento",
+      "e dns, e um kernel.",
     ],
     otherLanguage: 'in english: curl "guswid.com/?lang=en"',
   },
@@ -95,10 +95,10 @@ export function curlCard(posts: Post[], lang: Language): string {
   const lines: string[] = [];
 
   const socials: [string, string][] = [
-    ["GitHub", PROFILE.contact.github],
-    ["LinkedIn", PROFILE.contact.linkedin.replace("://www.", "://")],
-    ["Site", PROFILE.sites[0]],
-    ["Email", PROFILE.contact.email],
+    ["github", PROFILE.contact.github],
+    ["linkedin", PROFILE.contact.linkedin.replace("://www.", "://")],
+    ["site", PROFILE.sites[0]],
+    ["email", PROFILE.contact.email],
   ];
 
   // Inner widths: content plus left padding plus one column of right padding at least.
@@ -115,7 +115,7 @@ export function curlCard(posts: Post[], lang: Language): string {
   // The header sits right of the logo, at most HEADER_GAP columns away and never wider
   // than the box row below it.
   const header = [
-    `${ANSI.bold}${PROFILE.name}${ANSI.reset}`,
+    `${ANSI.bold}${PROFILE.shownName}${ANSI.reset}`,
     pick(PROFILE.shortRole, lang),
     "",
     `${ANSI.dim}${PROFILE.sites.join(" | ")}${ANSI.reset}`,

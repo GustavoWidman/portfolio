@@ -5,7 +5,6 @@
  */
 import { THEME_STORAGE_KEY } from "../../lib/config";
 import { closest, store } from "../util";
-import { blinkLed } from "./led";
 
 export type Theme = "light" | "dark";
 export type ThemeChoice = Theme | "system";
@@ -31,11 +30,17 @@ function syncButtons(): void {
   }
 }
 
+/** Tells the canvases to read their colours again (`themechange` on document) and syncs the buttons. */
+function announce(): void {
+  syncButtons();
+  document.dispatchEvent(new Event("themechange"));
+}
+
 function apply(choice: ThemeChoice): void {
   if (choice === "system") delete root.dataset.theme;
   else root.dataset.theme = choice;
   store(THEME_STORAGE_KEY, choice === "system" ? undefined : choice);
-  syncButtons();
+  announce();
 }
 
 /**
@@ -58,7 +63,6 @@ export function setTheme(choice: ThemeChoice, x = innerWidth / 2, y = innerHeigh
   } else {
     apply(choice);
   }
-  blinkLed();
 }
 
 /** The choice stored by this or another page of the site. */
@@ -74,7 +78,7 @@ function storedChoice(): ThemeChoice {
 export function init(): void {
   syncButtons();
   // Under the system choice the page follows an OS change while open; so does the button.
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", syncButtons);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", announce);
   // A page shown again from the back/forward cache takes a choice made on another page since.
   addEventListener("pageshow", (event) => event.persisted && apply(storedChoice()));
   document.addEventListener("click", (event) => {

@@ -1,0 +1,57 @@
+---
+import { PROJECTS } from "../../data/projects";
+import type { Language } from "../../lib/config";
+import { t } from "../../i18n";
+import Panel from "./Panel.astro";
+
+interface Props {
+  lang: Language;
+  /** Links to released posts by slug. */
+  posts: ReadonlyMap<string, string>;
+}
+
+const { lang, posts } = Astro.props;
+const work = t(lang).home.work;
+
+/** The art of each project, by the name of its component: `upstreamer` is `Upstreamer.astro`. */
+const ART = import.meta.glob<{ default: typeof Panel }>("../art/*.astro", { eager: true });
+const art = (id: string): typeof Panel | undefined =>
+  ART[`../art/${id[0]!.toUpperCase()}${id.slice(1)}.astro`]?.default;
+---
+
+<section class="work" id="work" aria-labelledby="work-h">
+  <div class="frame work__head">
+    <h2 class="sec__title" id="work-h">{work.title}</h2>
+  </div>
+  <div class="track">
+    <canvas class="shore shore--in" data-shore="in" aria-hidden="true"></canvas>
+    {/* One for each project, one before the first and one after the last. */}
+    {Array.from({ length: PROJECTS.length + 2 }, () => <span class="stop" data-stop aria-hidden="true" />)}
+    <div class="stage" data-stage>
+      {
+        PROJECTS.map((project) => {
+          const Art = art(project.id) as unknown as ((props: { lang: Language }) => unknown) | undefined;
+          return (
+            <Panel project={project} lang={lang} post={project.post && posts.get(project.post)}>
+              {Art && <Art lang={lang} />}
+            </Panel>
+          );
+        })
+      }
+      <canvas class="shore" data-shore="rise" aria-hidden="true"></canvas>
+      <nav class="names" data-stage-index aria-label={work.index}>
+        <ul>
+          {PROJECTS.map((project) => (
+            <li>
+              <a href={`#${project.id}`} data-stage-name>{project.id}</a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </div>
+    <canvas class="shore shore--out" data-shore="out" aria-hidden="true"></canvas>
+  </div>
+</section>
+<script>
+  import "../../scripts/stage/index.ts";
+</script>

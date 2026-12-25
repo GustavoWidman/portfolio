@@ -1,22 +1,17 @@
 ---
+import { CAREER } from "../../data/experience";
+import { pick, text } from "../../data/types";
+import { t } from "../../i18n";
 import Base from "../../layouts/Base.astro";
-import PostCard from "../PostCard.astro";
-import About from "../home/About.astro";
-import Hero from "../home/Hero.astro";
-import Paper from "../home/Paper.astro";
-import SectionHead from "../home/SectionHead.astro";
-import SmallBuilds from "../home/SmallBuilds.astro";
-import SpecSheet from "../home/SpecSheet.astro";
-import { postRefs } from "../home/post-refs";
-import { PROFILE } from "../../data/profile";
-import { PAPERS } from "../../data/research";
-import { pick } from "../../data/types";
-import { SPEC_SHEETS } from "../../data/work";
 import { getPosts } from "../../lib/posts";
 import { servedPosts } from "../../lib/release";
 import { homeMeta } from "../../lib/seo";
-import { blogIndexHref } from "../../lib/urls";
-import { t } from "../../i18n";
+import { blogIndexHref, postHref } from "../../lib/urls";
+import Story from "../home/Story.astro";
+import River from "../home/River.astro";
+import Research from "../home/Research.astro";
+import Work from "../home/Work.astro";
+import PostCard from "../PostCard.astro";
 import type { HostKind, Language } from "../../lib/config";
 import type { Epoch } from "../../lib/epochs";
 import type { Post } from "../../lib/posts";
@@ -31,50 +26,72 @@ interface Props {
   releasedSlugs: string[];
 }
 
-const WRITING_ROWS = 4;
+const WRITING_ROWS = 5;
 
 const { lang, host, epoch, latest, releasedSlugs } = Astro.props;
 const h = t(lang).home;
-const refs = postRefs(servedPosts(await getPosts(), epoch, lang), host);
-const half = SPEC_SHEETS.filter((sheet) => sheet.size === "half");
-const full = SPEC_SHEETS.filter((sheet) => sheet.size === "full");
+const posts = new Map(
+  servedPosts(await getPosts(), epoch, lang).map((post) => [post.slug, postHref(host, post.slug)]),
+);
 ---
 
-<Base lang={lang} host={host} epoch={epoch} meta={homeMeta(lang)} page="home">
-  <Hero lang={lang} host={host} />
-
-  <section class="sec sec--first" id="work" aria-labelledby="work-h">
+<Base lang={lang} host={host} meta={homeMeta(lang)} page="home">
+  <River />
+  <section class="hero" id="top">
     <div class="frame">
-      <SectionHead n="01" id="work-h" title={h.sections.work.title} lede={h.sections.work.lede} />
-      <div class="sheets">
-        {full.map((sheet) => <SpecSheet sheet={sheet} lang={lang} refs={refs} />)}
+      <div class="bank" data-bank="hero">
+        <h1>gustavo <br class="narrow" />widman</h1>
+        <p class="hero__lead">{h.hero.lead}</p>
+        <p class="hero__role">{h.hero.role}</p>
       </div>
+    </div>
+    <div class="reach" data-reach="hero"></div>
+  </section>
+
+  <section class="about" id="about" aria-labelledby="about-h">
+    <div class="frame">
+      <div class="bank" data-bank="right">
+        <h2 class="sec__title" id="about-h">{h.about.title}</h2>
+        <p class="about__lead">{h.about.lead}</p>
+        {h.about.body.map((paragraph) => <Story text={paragraph} posts={posts} />)}
+      </div>
+    </div>
+    <div class="reach" data-reach="bend"></div>
+  </section>
+
+  <section class="career" id="career" aria-labelledby="career-h">
+    <div class="frame">
+      <h2 class="sec__title bank" data-bank="right" id="career-h">{h.career.title}</h2>
+      <ol class="career__path" data-career>
+        {
+          CAREER.map((stop, i) => (
+            <li
+              class="stop-card bank"
+              data-bank={i % 2 ? "left" : "right"}
+              data-stop-card={stop.id}
+              data-tributary={stop.tributary}
+            >
+              <p class="stop-card__when">{pick(stop.when, lang)}</p>
+              <h3>{text(stop.place, lang)}</h3>
+              <p class="stop-card__role">{pick(stop.role, lang)}</p>
+              {stop.body.map((paragraph) => (
+                <p>{pick(paragraph, lang)}</p>
+              ))}
+            </li>
+          ))
+        }
+      </ol>
     </div>
   </section>
 
-  <section class="sec" id="research" aria-labelledby="research-h">
-    <div class="frame">
-      <SectionHead n="02" id="research-h" title={h.sections.research.title} lede={h.sections.research.lede} />
-      <div class="papers">
-        {PAPERS.map((paper) => <Paper paper={paper} lang={lang} refs={refs} />)}
-      </div>
-    </div>
-  </section>
+  <Work lang={lang} posts={posts} />
 
-  <section class="sec" id="more-work" aria-labelledby="more-work-h">
-    <div class="frame">
-      <SectionHead n="03" id="more-work-h" title={h.sections.more.title} lede={h.sections.more.lede} />
-      <div class="sheets__half">
-        {half.map((sheet) => <SpecSheet sheet={sheet} lang={lang} refs={refs} />)}
-      </div>
-      <SmallBuilds lang={lang} refs={refs} />
-    </div>
-  </section>
+  <Research lang={lang} posts={posts} />
 
-  <section class="sec" id="writing" aria-labelledby="writing-h">
+  <section class="writing" id="writing" aria-labelledby="writing-h">
     <div class="frame">
-      <SectionHead n="04" id="writing-h" title={h.sections.writing.title} lede={h.sections.writing.lede} />
-      <ol class="plist">
+      <h2 class="sec__title bank" id="writing-h">{h.writing.title}</h2>
+      <ol class="plist bank">
         {
           latest.slice(0, WRITING_ROWS).map((post) => (
             <li>
@@ -83,16 +100,10 @@ const full = SPEC_SHEETS.filter((sheet) => sheet.size === "full");
           ))
         }
       </ol>
-      <p class="writing__more">
-        <a class="btn" href={blogIndexHref(host)}>{h.writing.all(releasedSlugs.length)}<span class="arr" aria-hidden="true">→</span></a>
+      <p class="writing__all bank">
+        <a class="ul" href={blogIndexHref(host)}>{h.writing.all(releasedSlugs.length)}</a>
       </p>
     </div>
-  </section>
-
-  <section class="sec" id="about" aria-labelledby="about-h">
-    <div class="frame">
-      <SectionHead n="05" id="about-h" title={h.sections.about.title} lede={pick(PROFILE.education, lang)} />
-      <About lang={lang} />
-    </div>
+    <div class="reach" data-reach="mouth"></div>
   </section>
 </Base>

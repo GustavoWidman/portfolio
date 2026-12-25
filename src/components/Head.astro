@@ -1,6 +1,6 @@
 ---
-import geist from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url";
-import geistMono from "@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2?url";
+import onest from "@fontsource-variable/onest/files/onest-latin-wght-normal.woff2?url";
+import commitMono from "@fontsource/commit-mono/files/commit-mono-latin-400-normal.woff2?url";
 
 import { headScript } from "../scripts/head";
 import { AUTHOR } from "../lib/config";
@@ -26,8 +26,8 @@ const ogLocaleAlternate = lang === "pt" ? "en_US" : "pt_BR";
 /**
  * Same-origin page links are prefetched when the pointer rests on one (or on touch start),
  * so the next page's HTML is already here when it is followed. Documents are only fetched,
- * never prerendered: a prerender would run the head script and the client module early (LED
- * blink, language reload, theme read). Links with an extension (feeds, résumés,
+ * never prerendered: a prerender would run the head script and the client module early
+ * (language reload, theme read). Links with an extension (feeds, résumés,
  * markdown) and the language links are left alone.
  */
 const speculationRules = JSON.stringify({
@@ -47,15 +47,15 @@ const speculationRules = JSON.stringify({
 ---
 
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>{meta.title}</title>
 <meta name="description" content={meta.description} />
 <meta name="author" content={AUTHOR.name} />
 <meta name="color-scheme" content="light dark" />
-<meta name="theme-color" content="#f6f6f3" media="(prefers-color-scheme: light)" />
-<meta name="theme-color" content="#0c0d0f" media="(prefers-color-scheme: dark)" />
+<meta name="theme-color" content="#f3f6f5" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0b1213" media="(prefers-color-scheme: dark)" />
 <script is:inline set:html={headScript()} />
-{[geist, geistMono].map((font) => <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />)}
+{[onest, commitMono].map((font) => <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />)}
 <style is:inline set:html={styles} />
 <script is:inline type="speculationrules" set:html={speculationRules} />
 {meta.canonical && <link rel="canonical" href={meta.canonical} />}

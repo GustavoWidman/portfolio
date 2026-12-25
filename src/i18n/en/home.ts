@@ -1,50 +1,6 @@
-/** Strings of the home page. Copy about projects and figures lives in `src/data/`. */
+/** Strings of the home page. Projects, career and papers live in `src/data/`. */
 export const home = {
   home: {
-    hero: {
-      github: "GitHub",
-      linkedin: "LinkedIn",
-      resume: "Résumé",
-      resumeNote: "PDF",
-      readouts: "Measured figures, one per body of work",
-    },
-    status: {
-      preprint: "Preprint",
-      review: "Under review",
-      progress: "In progress",
-    },
-    sections: {
-      work: {
-        title: "Selected work",
-        lede: "Three builds where the number is the point. Every figure is measured and carries its condition.",
-      },
-      research: {
-        title: "Research",
-        lede: "How far unattended agents can push program optimization, and the systems underneath.",
-      },
-      more: {
-        title: "More work",
-        lede: "Two embedded builds, then the smaller things, one line each.",
-      },
-      writing: {
-        title: "Writing",
-        lede: "Long-form, lowercase, with the numbers left in.",
-      },
-      about: {
-        title: "About",
-      },
-    },
-    sheet: {
-      lang: "Lang",
-      target: "Target",
-      writeup: "Write-up",
-      parameter: "Parameter",
-      condition: "Condition",
-      value: "Value",
-      specs: (name: string): string => `${name} specifications`,
-      sourceAria: (name: string): string => `${name} source on GitHub`,
-      writeupAria: (name: string, date: string): string => `${name} write-up, ${date}`,
-    },
     scope: {
       at: "At",
       delta: "Δ vs best other",
@@ -60,29 +16,45 @@ export const home = {
     columns: {
       attempt: "attempt",
     },
-    research: {
-      code: "Code",
-      essay: "Essay",
-      doi: "DOI",
-    },
-    small: {
-      title: "Smaller builds",
-      caption: "Smaller builds with their headline figure",
-      project: "Project",
-      what: "What",
-      figure: "Figure",
-      context: "Context",
+    hero: {
+      lead: "i run my own servers with a proxy, a deployment system and monitoring i built. one of them boots my own kernel.",
+      role: "software engineer @ azion, an edge computing platform. são paulo.",
     },
     about: {
-      experience: "Experience",
-      experienceCaption: "Experience",
-      period: "Period",
-      role: "Role",
-      now: "now",
-      openSource: "Open source",
+      title: "about",
+      lead: "i hate magic.",
+      // `[words](slug)` links to a post when it is released.
+      body: [
+        "college asked for [udp from scratch](udp-impl). i asked if i could use rust, and it spiraled: then came [tcp](tcp-impl), then [http](http-impl), then [a reverse proxy](upstreamer), and that one served you this page.",
+        "another assignment was [a small bootloader in c](based-kernel). i hate writing c, so i asked again. some time later i wrote a kernel that boots nixos.",
+        "i've been writing software for a living since 2021. i write about what i build, always in lowercase, and i keep the numbers that make me look bad. most of it is named after myths: coeus turns the sky, phoebe is his wife, and the norns carve fate into the roots of a tree.",
+      ],
+    },
+    career: {
+      title: "how i got here",
+    },
+    work: {
+      title: "work",
+      index: "projects",
+      writeup: "write-up",
+    },
+    research: {
+      title: "research",
+      paper: "paper",
+      code: "code",
+      post: "write-up",
     },
     writing: {
-      all: (count: number): string => `All ${count} posts`,
+      title: "writing",
+      all: (count: number): string => `all ${count} posts`,
     },
+    contact: {
+      title: "write to me",
+      copy: "copy",
+      copied: "copied",
+      resume: "résumé",
+    },
+    still: "still the water",
+    flow: "let it flow",
   },
 } as const;

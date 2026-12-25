@@ -1,0 +1,64 @@
+---
+import { PAPERS } from "../../data/research";
+import { pick, text } from "../../data/types";
+import type { Paper } from "../../data/research";
+import type { Language } from "../../lib/config";
+import { t } from "../../i18n";
+import Gungnir from "../art/Gungnir.astro";
+import Volund from "../art/Volund.astro";
+
+interface Props {
+  lang: Language;
+  /** Links to released posts by slug. */
+  posts: ReadonlyMap<string, string>;
+}
+
+const { lang, posts } = Astro.props;
+const words = t(lang).home.research;
+/** The papers with a chart; the others are a title, a line and their links. */
+const CHARTS: Record<string, typeof Gungnir | undefined> = { gungnir: Gungnir, volund: Volund };
+
+const links = (paper: Paper): { href: string; label: string }[] => {
+  const post = paper.post && posts.get(paper.post);
+  return [
+    ...(paper.doi ? [{ href: `https://doi.org/${paper.doi}`, label: words.paper }] : []),
+    ...(post ? [{ href: post, label: words.post }] : []),
+    ...(paper.code ? [{ href: paper.code, label: words.code }] : []),
+  ];
+};
+---
+
+<section class="research" id="research" aria-labelledby="research-h">
+  <div class="frame">
+    <h2 class="sec__title bank" data-bank="left" id="research-h">{words.title}</h2>
+    <ul class="papers">
+      {
+        PAPERS.map((paper) => {
+          const Chart = CHARTS[paper.id];
+          return (
+            <li class:list={["paper", `paper--${paper.id}`, Chart ? "paper--chart" : "paper--quiet"]}>
+              <div class="bank" data-bank="left">
+              <div class="paper__text">
+                <h3>{text(paper.title, lang)}</h3>
+                <div class="paper__about">
+                  <p>{pick(paper.body, lang)}</p>
+                  <p class="paper__note">{pick(paper.note, lang)}</p>
+                  <p class="paper__links">
+                    {links(paper).map((link) => (
+                      <a class="ul" href={link.href}>
+                        {link.label}
+                      </a>
+                    ))}
+                  </p>
+                </div>
+              </div>
+              </div>
+              {Chart && <Chart lang={lang} />}
+            </li>
+          );
+        })
+      }
+    </ul>
+  </div>
+  <div class="reach" data-reach="bend"></div>
+</section>

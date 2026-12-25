@@ -23,10 +23,6 @@
       # Release epochs of scheduled posts are computed against it, never the wall clock.
       buildTime = toString self.lastModified;
 
-      # Commit shown in the footer and the console: the flake's revision. A dirty tree builds
-      # from its parent commit, which is also what a local build reports (`jj log -r @-`).
-      commit = self.rev or (if self ? dirtyRev then nixpkgs.lib.removeSuffix "-dirty" self.dirtyRev else null);
-
       # How a Caddy site block serves the site: `import <snippet> <root> <main|blog>`.
       caddyImport = package: kind: "import ${package}/caddy/portfolio.caddy ${package} ${kind}";
 
@@ -82,7 +78,6 @@
             ASTRO_TELEMETRY_DISABLED = "1";
             PORTFOLIO_BUILD_TIME = buildTime;
           }
-          // lib.optionalAttrs (commit != null) { PORTFOLIO_COMMIT = commit; }
           // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
             # Prebuilt native modules (sharp, resvg) link libstdc++ and libgcc_s.
             LD_LIBRARY_PATH = lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib ];
@@ -115,7 +110,7 @@
 
           dontFixup = true;
 
-          passthru = { inherit buildTime commit; };
+          passthru = { inherit buildTime; };
 
           meta = {
             description = "Gustavo Widman's portfolio and blog (static files, Caddy snippet, upstreamer fragments)";

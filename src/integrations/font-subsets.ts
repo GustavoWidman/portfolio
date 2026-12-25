@@ -11,8 +11,9 @@ import { formatDate, formatDateTime, formatMonth } from "../i18n";
 
 /** The web fonts of the site (`@font-face` in global.css, preloaded by Head.astro). */
 const FONTS = [
-  "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2",
-  "@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2",
+  "@fontsource-variable/onest/files/onest-latin-wght-normal.woff2",
+  "@fontsource/commit-mono/files/commit-mono-latin-400-normal.woff2",
+  "@fontsource/commit-mono/files/commit-mono-latin-700-normal.woff2",
 ];
 
 /** Text sources: everything the pages render comes from these files or from Intl. */
@@ -47,7 +48,7 @@ function outputCodepoints(dist: string): Set<number> {
 }
 
 /**
- * Code points the site can render: printable ASCII (typed into the console), every
+ * Code points the site can render: printable ASCII (drawn by the canvases), every
  * character of the text sources, and what Intl writes for dates in both languages.
  */
 function siteCodepoints(root: string): Set<number> {

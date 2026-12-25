@@ -26,28 +26,32 @@ export function t(lang: Language): Dictionary {
   return DICTIONARIES[lang];
 }
 
-/** `October 29, 2026` / `29 de outubro de 2026`, in the site timezone. */
+/** `october 29, 2026` / `29 de outubro de 2026`, in the site timezone. */
 export function formatDate(date: Date, lang: Language): string {
-  return date.toLocaleDateString(t(lang).locale, {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-    timeZone: SITE_TIMEZONE,
-  });
+  return date
+    .toLocaleDateString(t(lang).locale, {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      timeZone: SITE_TIMEZONE,
+    })
+    .toLowerCase();
 }
 
-/** `Apr 2026` / `abr. de 2026`, in the site timezone. */
+/** `apr 2026` / `abr. de 2026`, in the site timezone. */
 export function formatMonth(date: Date, lang: Language): string {
-  return date.toLocaleDateString(t(lang).locale, {
-    year: "numeric",
-    month: "short",
-    timeZone: SITE_TIMEZONE,
-  });
+  return date
+    .toLocaleDateString(t(lang).locale, {
+      year: "numeric",
+      month: "short",
+      timeZone: SITE_TIMEZONE,
+    })
+    .toLowerCase();
 }
 
-/** Date and time with the zone offset, e.g. `October 30, 2026 at 14:00 GMT-3`. */
+/** Date and time with the zone offset, e.g. `october 30, 2026 at 14:00 GMT-3`. */
 export function formatDateTime(date: Date, lang: Language): string {
-  return date.toLocaleString(t(lang).locale, {
+  return new Intl.DateTimeFormat(t(lang).locale, {
     year: "numeric",
     month: "long",
     day: "numeric",
@@ -56,5 +60,8 @@ export function formatDateTime(date: Date, lang: Language): string {
     hourCycle: "h23",
     timeZone: SITE_TIMEZONE,
     timeZoneName: "short",
-  });
+  })
+    .formatToParts(date)
+    .map((part) => (part.type === "timeZoneName" ? part.value : part.value.toLowerCase()))
+    .join("");
 }

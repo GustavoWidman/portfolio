@@ -1,0 +1,51 @@
+---
+import { text, pick } from "../../data/types";
+import type { Project } from "../../data/projects";
+import type { Language } from "../../lib/config";
+import { t } from "../../i18n";
+
+interface Props {
+  project: Project;
+  lang: Language;
+  /** Where its blog post is, when released. */
+  post?: string;
+}
+
+const { project, lang, post } = Astro.props;
+const work = t(lang).home.work;
+---
+
+<article class="panel" id={project.id} data-panel={project.id} aria-labelledby={`${project.id}-name`}>
+  <div class="panel__in">
+    <div class="panel__text">
+      <h3 class="panel__name" id={`${project.id}-name`}>{project.id}</h3>
+      <div class="panel__body">
+      <p class="panel__line">{pick(project.line, lang)}</p>
+      <p class="panel__more">{pick(project.more, lang)}</p>
+      <ul class="panel__links">
+        {
+          project.links.map((link) => (
+            <li>
+              <a class="ul" href={link.href}>
+                {text(link.label, lang)}
+              </a>
+            </li>
+          ))
+        }
+        {
+          post && (
+            <li>
+              <a class="ul" href={post}>
+                {work.writeup}
+              </a>
+            </li>
+          )
+        }
+      </ul>
+      </div>
+    </div>
+    <div class="panel__art">
+      <slot />
+    </div>
+  </div>
+</article>
