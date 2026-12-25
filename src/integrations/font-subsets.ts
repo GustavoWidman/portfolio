@@ -9,11 +9,15 @@ import type { AstroIntegration } from "astro";
 import { LANGUAGES } from "../lib/config";
 import { formatDate, formatDateTime, formatMonth } from "../i18n";
 
-/** The web fonts of the site (`@font-face` in global.css, preloaded by Head.astro). */
+/**
+ * The web fonts of the site (`@font-face` in global.css, preloaded by Head.astro), and whether
+ * they keep their layout features. Those of the monospaced font move some letters by a hair
+ * and are more than half of its files.
+ */
 const FONTS = [
-  "@fontsource-variable/onest/files/onest-latin-wght-normal.woff2",
-  "@fontsource/commit-mono/files/commit-mono-latin-400-normal.woff2",
-  "@fontsource/commit-mono/files/commit-mono-latin-700-normal.woff2",
+  { file: "@fontsource-variable/onest/files/onest-latin-wght-normal.woff2", features: true },
+  { file: "@fontsource/commit-mono/files/commit-mono-latin-400-normal.woff2", features: false },
+  { file: "@fontsource/commit-mono/files/commit-mono-latin-700-normal.woff2", features: false },
 ];
 
 /** Text sources: everything the pages render comes from these files or from Intl. */
@@ -48,8 +52,9 @@ function outputCodepoints(dist: string): Set<number> {
 }
 
 /**
- * Code points the site can render: printable ASCII (drawn by the canvases), every
- * character of the text sources, and what Intl writes for dates in both languages.
+ * Code points the site can render: printable ASCII (drawn by the canvases), the no-break space
+ * (written as an escape), every character of the text sources, and what Intl writes for dates
+ * in both languages.
  */
 function siteCodepoints(root: string): Set<number> {
   const points = new Set<number>();
@@ -57,6 +62,7 @@ function siteCodepoints(root: string): Set<number> {
     for (const char of text) points.add(char.codePointAt(0)!);
   };
   for (let c = 0x20; c < 0x7f; c++) points.add(c);
+  points.add(0xa0);
   for (const dir of TEXT_DIRS) {
     for (const file of textFiles(join(root, dir))) add(readFileSync(file, "utf8"));
   }
@@ -90,8 +96,13 @@ interface HarfBuzz {
   hb_subset_or_fail(face: number, input: number): number;
 }
 
-/** Subsets an OpenType font to `codepoints`, keeping every layout feature (tnum and the rest). */
-function subset(hb: HarfBuzz, font: Uint8Array, codepoints: Set<number>): Uint8Array {
+/** Subsets an OpenType font to `codepoints`, with all of its layout features (tnum and the rest) or none. */
+function subset(
+  hb: HarfBuzz,
+  font: Uint8Array,
+  codepoints: Set<number>,
+  features: boolean,
+): Uint8Array {
   const ptr = hb.malloc(font.byteLength);
   new Uint8Array(hb.memory.buffer).set(font, ptr);
   const blob = hb.hb_blob_create(ptr, font.byteLength, 2, 0, 0);
@@ -100,9 +111,9 @@ function subset(hb: HarfBuzz, font: Uint8Array, codepoints: Set<number>): Uint8A
   const input = hb.hb_subset_input_create_or_fail();
   const unicodes = hb.hb_subset_input_unicode_set(input);
   for (const point of codepoints) hb.hb_set_add(unicodes, point);
-  const features = hb.hb_subset_input_set(input, LAYOUT_FEATURES);
-  hb.hb_set_clear(features);
-  hb.hb_set_invert(features);
+  const kept = hb.hb_subset_input_set(input, LAYOUT_FEATURES);
+  hb.hb_set_clear(kept);
+  if (features) hb.hb_set_invert(kept);
   const result = hb.hb_subset_or_fail(face, input);
   hb.hb_subset_input_destroy(input);
   hb.hb_face_destroy(face);
@@ -120,12 +131,11 @@ function subset(hb: HarfBuzz, font: Uint8Array, codepoints: Set<number>): Uint8A
 }
 
 /**
- * Serves the two web fonts subset to the characters the site renders (about a third
- * smaller than the Latin files). The subsets are written to Astro's cache directory before
- * Vite runs and replace the package files through an alias, so the stylesheet, the preload
- * links and the hashed file names all refer to them. After the build, every character in
- * the output that the full fonts cover is checked against the subset; a miss fails the
- * build instead of rendering in a fallback font.
+ * Serves the web fonts subset to the characters the site renders. The subsets are written to
+ * Astro's cache directory before Vite runs and replace the package files through an alias, so
+ * the stylesheet, the preload links and the hashed file names all refer to them. After the
+ * build, every character in the output that the full fonts cover is checked against the
+ * subset; a miss fails the build instead of rendering in a fallback font.
  */
 export function fontSubsets(): AstroIntegration {
   let codepoints: Set<number>;
@@ -144,10 +154,10 @@ export function fontSubsets(): AstroIntegration {
         const alias: { find: RegExp; replacement: string }[] = [];
         let before = 0;
         let after = 0;
-        for (const spec of FONTS) {
+        for (const { file: spec, features } of FONTS) {
           const source = readFileSync(join(root, "node_modules", spec));
           const font = await decompress(source);
-          const woff2 = await compress(subset(hb, font, codepoints));
+          const woff2 = await compress(subset(hb, font, codepoints, features));
           const target = join(dir, basename(spec));
           writeFileSync(target, woff2);
           alias.push({ find: new RegExp(`^${spec.replaceAll(".", "\\.")}`), replacement: target });
@@ -161,7 +171,7 @@ export function fontSubsets(): AstroIntegration {
         const hb = await harfbuzz;
         const rendered = outputCodepoints(fileURLToPath(dir));
         const missing = new Set<number>();
-        for (const spec of FONTS) {
+        for (const { file: spec } of FONTS) {
           const font = await decompress(readFileSync(join(root, "node_modules", spec)));
           const face = hb.createFace(hb.createBlob(font), 0);
           for (const point of face.collectUnicodes()) {

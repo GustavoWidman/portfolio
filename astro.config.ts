@@ -16,10 +16,9 @@ const root = fileURLToPath(new URL(".", import.meta.url));
 
 /**
  * Vite wraps every dynamic `import()` in a helper (about 1.7 KB minified) that preloads the
- * imported chunk's CSS and JS dependencies. The dynamic imports here are the console and the
- * replay player chunks: neither has CSS to preload (the console inlines its stylesheet, the
- * player's rules are in the page's) and their one dependency is the client module that imports
- * them, so the helper is replaced by a plain call.
+ * imported chunk's CSS and JS dependencies. No script here has CSS to preload, since styles are
+ * inlined, and what the chunks share is loaded with the page, so the helper is replaced by a
+ * plain call.
  */
 function plainDynamicImports(): PluginOption {
   const id = "\0vite/preload-helper.js";
@@ -67,6 +66,17 @@ export default defineConfig({
               entryFileNames: "_astro/client.[hash].js",
               chunkFileNames: "_astro/chunk.[hash].js",
               assetFileNames,
+              // What several modules share is one file instead of a dozen of a few lines each;
+              // `distLayout` lets pages ask for it at once.
+              codeSplitting: {
+                groups: [
+                  {
+                    name: "shared",
+                    test: /src\/scripts\/(?!art\/\w+\/)|preload-helper/,
+                    minShareCount: 2,
+                  },
+                ],
+              },
             },
           },
         },

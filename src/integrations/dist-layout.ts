@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, readdirSync, renameSync, rmdirSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmdirSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -25,10 +33,44 @@ export interface SiteManifest {
   og?: { path: string; files: Record<string, string[]> };
 }
 
+const IMPORTS = /(?:from|import)\s*"\.\/([^"]+\.js)"/g;
+const MODULES = /<script type="module" src="\/_astro\/([^"]+)"/g;
+
+/**
+ * Names in every page the files that its scripts import. The browser would only learn of them
+ * once the scripts are there, a whole trip to the server later.
+ */
+function preloadImports(dist: string): void {
+  const assets = join(dist, "_astro");
+  const imports = new Map<string, string[]>();
+  const importsOf = (file: string): string[] => {
+    let found = imports.get(file);
+    if (!found) {
+      const source = readFileSync(join(assets, file), "utf8");
+      found = [...source.matchAll(IMPORTS)].map(([, name]) => name!);
+      imports.set(file, found);
+    }
+    return found;
+  };
+  for (const entry of readdirSync(join(dist, "site"), { recursive: true, encoding: "utf8" })) {
+    if (!entry.endsWith(".html")) continue;
+    const path = join(dist, "site", entry);
+    const html = readFileSync(path, "utf8");
+    const scripts = new Set([...html.matchAll(MODULES)].map(([, name]) => name!));
+    const wanted = new Set(scripts);
+    for (const file of wanted) for (const name of importsOf(file)) wanted.add(name);
+    const links = [...wanted]
+      .filter((name) => !scripts.has(name))
+      .map((name) => `<link rel="modulepreload" href="/_astro/${name}">`);
+    if (links.length) writeFileSync(path, html.replace("</head>", `${links.join("")}</head>`));
+  }
+}
+
 /**
  * Shapes `dist/` after Astro has written it:
  * - files from `public/` move to `dist/static/` (served at `/` by the web server);
  * - every `site/<epoch>/<host>/<lang>/404/index.html` becomes `.../404.html`;
+ * - every page names the files its scripts import (`preloadImports`);
  * - `dist/site/manifest.json` lists the epochs (name, start in unix seconds), hosts,
  *   languages and machine file names, for the web-server config generator.
  */
@@ -69,6 +111,8 @@ export function distLayout(): AstroIntegration {
           }
         }
 
+        preloadImports(dist);
+
         const manifest: SiteManifest = {
           buildTime: buildTime(),
           epochs: epochs.map(({ name, start }) => ({ name, start })),
@@ -79,6 +123,7 @@ export function distLayout(): AstroIntegration {
             llms: treeFiles.llms,
             llmsFull: treeFiles.llmsFull,
             curl: treeFiles.curl,
+            search: treeFiles.search,
             blogMarkdown: treeFiles.blogMarkdown,
             postMarkdown: treeFiles.postMarkdown("<slug>"),
             feedMain: treeFiles.feed("main"),
