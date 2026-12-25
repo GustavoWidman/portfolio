@@ -3,25 +3,23 @@ import { t } from "../../i18n";
 import type { PostFigures } from "../../data/post-figures";
 import type { Language } from "../../lib/config";
 
-/** The Key figures box of a post: measured values and the conditions they hold under. */
+/** What a post measured, in large numbers, and the conditions they hold under. */
 interface Props {
   figures: NonNullable<PostFigures["key"]>;
   lang: Language;
 }
 
 const { figures, lang } = Astro.props;
-const dict = t(lang);
 ---
 
-<aside class="glance" aria-labelledby="glance-h">
-  <p class="label" id="glance-h">{dict.post.keyFigures}</p>
-  <ul style={`--cols: ${figures.rows.length}`}>
+<aside class="glance" aria-label={t(lang).post.keyFigures}>
+  <ul>
     {
-      figures.rows.map((row, i) => (
-        <li class:list={{ "is-sig": row.signal }} data-reveal="rise" style={`--i: ${i}`}>
+      figures.rows.map((row) => (
+        <li class:list={{ "is-sig": row.signal }}>
           <span class="glance__v">
             {row.value[lang]}
-            {row.unit && <span class="unit">{row.unit}</span>}
+            {row.unit && <small>{row.unit}</small>}
           </span>{" "}
           <span class="glance__l">{row.label[lang]}</span>
         </li>

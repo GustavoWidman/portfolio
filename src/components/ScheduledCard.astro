@@ -1,14 +1,13 @@
 ---
 import { formatDateTime, t } from "../i18n";
 import { htmlLang } from "../lib/config";
-import { isoDate } from "./blog/format";
 import type { Language } from "../lib/config";
 import type { Post } from "../lib/posts";
 
 /**
- * A post that is not released yet, as a "coming soon" row of a post listing: release date,
- * title and a live countdown (`features/countdown.ts`) that reloads the page at zero.
- * Without JavaScript the row shows the release date and time.
+ * A post that is not released yet, as a row of a post listing: title, release date and a
+ * live countdown (`features/countdown.ts`) that reloads the page at zero. Without JavaScript
+ * the row shows the release date and time.
  */
 interface Props {
   post: Post;
@@ -25,26 +24,23 @@ const units = ["days", "hours", "minutes", "seconds"] as const;
 ---
 
 <article class="pr pr--soon">
-  <time class="pr-date" datetime={release}>{isoDate(post.published)}</time>
-  <div class="pr-main">
-    <div class="pr-title">
-      <Heading lang={post.lang === lang ? undefined : htmlLang(post.lang)}>{post.title}</Heading>
-    </div>
-    <p class="pr-meta countdown" data-countdown data-release={release}>
-      <span>{dict.scheduled.releasesOn}</span>{" "}
-      <time datetime={release}>{formatDateTime(post.published, lang)}</time>{" "}
-      <span class="countdown-live" data-countdown-live role="timer" hidden>
-        {
-          units.map((unit) => (
-            <span class="countdown-cell">
-              <span data-unit={unit}>--</span>
-              {dict.scheduled.units[unit]}
-            </span>
-          ))
-        }
-      </span>{" "}
-      <span data-countdown-done hidden>{dict.scheduled.released}</span>
-    </p>
+  <div class="pr-title">
+    <Heading lang={post.lang === lang ? undefined : htmlLang(post.lang)}>{post.title}</Heading>
   </div>
-  <p class="pr-fig"><span class="badge">{dict.scheduled.badge}</span></p>
+  <div class="pr-when" data-countdown data-release={release}>
+    {dict.scheduled.badge}<span class="sep" aria-hidden="true">·</span><time datetime={release}
+      >{formatDateTime(post.published, lang)}</time
+    >
+    <p class="pr-count" data-countdown-live role="timer" hidden>
+      {
+        units.map((unit) => (
+          <span>
+            <span data-unit={unit}>--</span>
+            <small>{dict.scheduled.units[unit]}</small>
+          </span>
+        ))
+      }
+    </p>
+    <p data-countdown-done hidden>{dict.scheduled.released}</p>
+  </div>
 </article>

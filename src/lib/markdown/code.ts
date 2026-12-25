@@ -4,12 +4,12 @@ import type { HighlighterGeneric, ThemeRegistration } from "shiki";
 
 /**
  * Syntax colours of code listings. Every colour is a `--t-*` token of `global.css`, which
- * has a light and a dark value, so one theme serves both colour schemes. Scopes not listed
- * (operators, punctuation, plain identifiers) keep the text colour.
+ * has a light and a dark value, so one theme serves both colour schemes. Operators and
+ * punctuation step back; scopes not listed (plain identifiers) keep the text colour.
  */
 const TOKEN_COLORS: readonly (readonly [scopes: string[], color: string])[] = [
   [["keyword", "storage", "variable.language", "constant.language.bool"], "var(--t-kw)"],
-  [["keyword.operator", "punctuation"], "var(--fg)"],
+  [["keyword.operator", "punctuation"], "var(--fg-2)"],
   [["keyword.operator.word", "keyword.operator.new"], "var(--t-kw)"],
   [
     ["entity.name.type", "support.type", "support.class", "entity.other.inherited-class"],
@@ -38,7 +38,7 @@ const TOKEN_COLORS: readonly (readonly [scopes: string[], color: string])[] = [
 ];
 
 const CODE_THEME: ThemeRegistration = {
-  name: "instrument",
+  name: "river",
   type: "light",
   colors: { "editor.foreground": "var(--fg)", "editor.background": "var(--bg-code)" },
   tokenColors: TOKEN_COLORS.map(([scope, foreground]) => ({ scope, settings: { foreground } })),
@@ -77,9 +77,9 @@ export interface CodeBlockOptions {
 
 /**
  * Highlights one fenced block and wraps it as a listing:
- * `<figure class="code-block"><figcaption>title? language copy</figcaption><pre class="shiki">…</pre></figure>`.
- * The listing number (`L1`, `L2`, …) is a CSS counter. The copy button is inert markup;
- * `src/scripts/features/code.ts` implements it by event delegation.
+ * `<figure class="code-block"><figcaption>title? copy</figcaption><pre class="shiki">…</pre></figure>`.
+ * The copy button is inert markup; `src/scripts/features/code.ts` implements it by event
+ * delegation.
  */
 export async function renderCodeBlock(options: CodeBlockOptions): Promise<Element> {
   const shiki = await getHighlighter();
@@ -104,25 +104,17 @@ export async function renderCodeBlock(options: CodeBlockOptions): Promise<Elemen
       children: [{ type: "text", value: options.title }],
     });
   }
-  caption.push(
-    {
-      type: "element",
-      tagName: "span",
-      properties: { className: ["code-block-lang"] },
-      children: [{ type: "text", value: lang }],
+  caption.push({
+    type: "element",
+    tagName: "button",
+    properties: {
+      type: "button",
+      className: ["code-block-copy"],
+      dataCopyCode: "",
+      dataCopiedLabel: options.copiedLabel,
     },
-    {
-      type: "element",
-      tagName: "button",
-      properties: {
-        type: "button",
-        className: ["code-block-copy"],
-        dataCopyCode: "",
-        dataCopiedLabel: options.copiedLabel,
-      },
-      children: [{ type: "text", value: options.copyLabel }],
-    },
-  );
+    children: [{ type: "text", value: options.copyLabel }],
+  });
 
   return {
     type: "element",

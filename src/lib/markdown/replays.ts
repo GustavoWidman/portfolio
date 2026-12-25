@@ -99,6 +99,10 @@ export function replayFigure(
   const position = labels.position.replace("{n}", String(count)).replace("{total}", String(count));
 
   const screen = h("div", { className: ["replay__screen"] }, [
+    h("div", { className: ["replay__head"] }, [
+      h("span", { className: ["replay__meta"] }, [text(data.meta.join(" · "))]),
+      h("span", { className: ["replay__pos"], dataReplayPos: "" }, [text(position)]),
+    ]),
     h("p", { className: ["replay__note"], dataReplayNote: "" }),
     h("div", { className: ["replay__term"], dataReplayTerm: "" }, rest),
     ...(data.result
@@ -174,10 +178,6 @@ export function replayFigure(
       dataLPosition: labels.position,
     },
     [
-      h("div", { className: ["replay__head"] }, [
-        h("span", { className: ["replay__meta"] }, [text(data.meta.join(" · "))]),
-        h("span", { className: ["replay__pos"], dataReplayPos: "" }, [text(position)]),
-      ]),
       screen,
       track,
       bar,

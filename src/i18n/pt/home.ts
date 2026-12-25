@@ -3,21 +3,6 @@ import type { Widen } from "../types";
 
 export const home: Widen<typeof en> = {
   home: {
-    scope: {
-      at: "Em",
-      delta: "Δ vs melhor outro",
-      deltaRow: "Δ vs melhor outro proxy",
-      nextBest: "segundo melhor",
-      otherProxies: "outros proxies",
-      target: "Alvo",
-      slowest: "requisição mais lenta",
-      tableCaption: "Latência por percentil, mais a requisição mais lenta",
-      group:
-        "Latência por percentil. As setas esquerda e direita movem a leitura. A tabela abaixo lista todos os valores.",
-    },
-    columns: {
-      attempt: "tentativa",
-    },
     hero: {
       lead: "meus servidores rodam com um proxy, um sistema de deploy e um monitoramento que eu fiz. um deles inicia no meu próprio kernel.",
       role: "engenheiro de software @ azion, uma plataforma de edge computing. são paulo.",

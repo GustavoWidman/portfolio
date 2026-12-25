@@ -20,7 +20,7 @@ const { epoch, host, lang, page } = Astro.props;
 }
 {
   page.kind === "blog" && (
-    <BlogIndexPage lang={lang} host={host} epoch={epoch} released={page.released} scheduled={page.scheduled} />
+    <BlogIndexPage lang={lang} host={host} released={page.released} scheduled={page.scheduled} />
   )
 }
 {page.kind === "post" && <PostPage post={page.post} host={host} epoch={epoch} newer={page.newer} older={page.older} />}

@@ -8,7 +8,7 @@
  * motion), pauses when it leaves and resumes when it comes back. Play/pause, the barcode
  * (a range input over it) and the list of notes take over from there.
  */
-import { reducedMotion } from "./util";
+import { calm, onCalm } from "./motion";
 import { commandAt, failedBuilds, SCREEN_LINES, schedule, sessionLines } from "./replay-model";
 import type { ReplayData, ReplayLine } from "./replay-model";
 
@@ -153,7 +153,7 @@ export function mountReplay(figure: HTMLElement, data: ReplayData): void {
   new IntersectionObserver(
     ([entry]) => {
       if (entry.isIntersecting) {
-        if (resume || (!started && !reducedMotion())) {
+        if (resume || (!started && !calm())) {
           resume = false;
           if (!started) t = 0;
           play();
@@ -165,6 +165,12 @@ export function mountReplay(figure: HTMLElement, data: ReplayData): void {
     },
     { threshold: 0.6 },
   ).observe(part("term"));
+
+  onCalm((still) => {
+    if (!still) return;
+    resume = false;
+    if (playing) stop();
+  });
 
   for (const control of [button, seek, ...noteButtons]) control.disabled = false;
   figure.dataset.ready = "";

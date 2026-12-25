@@ -1,21 +1,6 @@
 /** Strings of the home page. Projects, career and papers live in `src/data/`. */
 export const home = {
   home: {
-    scope: {
-      at: "At",
-      delta: "Δ vs best other",
-      deltaRow: "Δ vs best other proxy",
-      nextBest: "next best",
-      otherProxies: "other proxies",
-      target: "Target",
-      slowest: "slowest request",
-      tableCaption: "Latency by percentile, plus the single slowest request",
-      group:
-        "Latency by percentile. Left and right arrow keys move the readout. The table below lists every value.",
-    },
-    columns: {
-      attempt: "attempt",
-    },
     hero: {
       lead: "i run my own servers with a proxy, a deployment system and monitoring i built. one of them boots my own kernel.",
       role: "software engineer @ azion, an edge computing platform. são paulo.",

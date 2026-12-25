@@ -4,13 +4,11 @@ import type { Element, ElementContent, Root } from "hast";
 import type { ImageMetadata } from "astro";
 
 /**
- * Rendered width of the post column (`blog.css`): 820px beside the table of contents from
- * 1200px up, the frame minus the contents column down to 1024px, a single column of at most
- * 768px with 24px gutters below that, and the full viewport under 720px, where figures bleed
- * to the screen edges.
+ * Rendered width of a post image (`blog.css`): the 640px column and 24px past it on each side,
+ * the frame while that does not fit, and the full viewport under 720px.
  */
 export const POST_IMAGE_SIZES =
-  "(min-width: 1200px) 820px, (min-width: 1024px) calc(100vw - 380px), (min-width: 816px) 768px, (min-width: 721px) calc(100vw - 48px), 100vw";
+  "(min-width: 736px) 688px, (min-width: 721px) calc(100vw - 48px), 100vw";
 const WIDTHS = [480, 800, 1200, 1600];
 const MAX_WIDTH = 1600;
 /**
