@@ -8,11 +8,13 @@
  * text by itself; it is moved only when the window comes near one of its ends.
  */
 import { monoReady } from "../art/ink";
+import { onLoss } from "../art/link";
 import { spare } from "../spare";
 import { clamp, damp, mix, onFrame, smoothstep } from "../clock";
 import { DUSK_MS } from "../dusk";
 import { calm, onCalm } from "../motion";
 import { currentPage, onPage } from "../page";
+import { onSight } from "../sight";
 import { Body } from "./body";
 import { NODES, room } from "./fish";
 import { onDrift } from "./drift";
@@ -150,7 +152,7 @@ async function start(
   canvas: HTMLCanvasElement,
   layer: HTMLCanvasElement,
 ): Promise<void> {
-  const water = new Water(canvas);
+  let water = new Water(canvas);
   const body = new Body(layer);
   // The workers come in while the fonts do.
   Promise.resolve()
@@ -171,7 +173,7 @@ async function start(
   let tall = 0;
   let top = -1;
   let turn = 0;
-  /** The graphics are gone until the browser gives them back. */
+  /** The graphics are gone, and there are no new ones yet. */
   let lost = false;
   let stop: (() => void) | undefined;
 
@@ -204,7 +206,7 @@ async function start(
       (top + tall - scrollY - screen >= free || top >= most);
     if (!force && fits) return;
     top = Math.round(Math.min(most, Math.max(0, scrollY - margin)));
-    canvas.style.transform = `translate3d(0,${top}px,0)`;
+    water.canvas.style.transform = `translate3d(0,${top}px,0)`;
   };
 
   /** Tells the water where the body is. */
@@ -532,31 +534,39 @@ async function start(
     if (cover && y > cover[0] && y < cover[1]) return;
     if (fish.distance(event.clientX, y) < 74) fish.dart(scrollY);
   });
-  // A phone may take the graphics away from a page in the background.
-  canvas.addEventListener("webglcontextlost", (event) => {
-    event.preventDefault();
-    lost = true;
-    stop?.();
-    stop = undefined;
-    turn++;
-    now = gone = undefined;
-    holder.removeAttribute("data-live");
-  });
-  canvas.addEventListener("webglcontextrestored", () => {
-    lost = false;
-    width = 0;
-    water.setUp();
-    void layout();
-  });
+  const guard = (): void =>
+    onLoss(water.canvas, (blank) => {
+      lost = true;
+      stop?.();
+      stop = undefined;
+      turn++;
+      now = gone = undefined;
+      holder.removeAttribute("data-live");
+      onSight(holder, () => {
+        try {
+          water = new Water(blank);
+        } catch (error) {
+          dry(error);
+          return;
+        }
+        lost = false;
+        width = 0;
+        guard();
+        void layout().then(() => water.prepare());
+      });
+    });
+  guard();
+}
+
+/** Without WebGL the page stays as it is, with the room the river would have taken given back. */
+function dry(error: unknown): void {
+  document.documentElement.classList.add("dry");
+  console.warn("the river stays dry:", error);
 }
 
 const holder = document.querySelector<HTMLElement>("[data-river]");
 const canvas = holder?.querySelector<HTMLCanvasElement>("canvas");
 const layer = document.querySelector<HTMLCanvasElement>("[data-salmon]");
 if (holder && canvas && layer) {
-  start(holder, canvas, layer).catch((error: unknown) => {
-    // Without WebGL the page stays as it is, with the room the river would have taken given back.
-    document.documentElement.classList.add("dry");
-    console.warn("the river stays dry:", error);
-  });
+  start(holder, canvas, layer).catch(dry);
 }

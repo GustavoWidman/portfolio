@@ -157,9 +157,9 @@ interface Load {
 export class Water {
   readonly canvas: HTMLCanvasElement;
   readonly gl: WebGL2RenderingContext;
-  #water!: Program;
+  readonly #water: Program;
   #rapids?: Program;
-  #atlas!: WebGLTexture;
+  readonly #atlas: WebGLTexture;
   inks?: Inks;
   #cell: Cell = { font: 15, step: 10, line: 11 };
   #sprite = 1;
@@ -179,14 +179,7 @@ export class Water {
     if (!gl) throw new Error("no webgl2");
     this.canvas = canvas;
     this.gl = gl;
-    this.setUp();
-  }
-
-  /** Everything that lives on the graphics card but the water itself; again after a lost context. */
-  setUp(): void {
-    const gl = this.gl;
     this.#water = this.build(WATER);
-    this.#rapids = undefined;
     this.#atlas = gl.createTexture()!;
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
