@@ -98,107 +98,85 @@
 }
 
 .gungnir {
-  margin-top: 28px;
+  /* The height at the top of the scale, the room for a number above it and a name below. */
+  --plot: 370px;
+  --above: 40px;
+  --below: 32px;
+  margin-top: 16px;
 }
 
-.gungnir__chart {
+.gungnir__pools {
   position: relative;
+  height: calc(var(--above) + var(--plot) + var(--below));
 }
 
-.gungnir__plot {
-  position: relative;
-  height: clamp(300px, 44svh, 420px);
-  touch-action: pan-y pinch-zoom;
+.research .gungnir canvas {
+  top: var(--above);
+  height: var(--plot);
 }
 
-.gungnir__tick {
+/* A pool is as deep as its score, which floats on it. */
+.gungnir__pool {
   position: absolute;
-  top: calc((1 - var(--score)) * 100%);
+  bottom: 0;
   left: 0;
-  color: var(--fg-3);
-  font-size: var(--fs-label);
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  transform: translateY(-50%);
-}
-
-/* The average language: a line of dots all the way across. */
-.gungnir__tick--mean::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 34px;
-  width: calc(min(100vw - 2 * var(--gx), var(--maxw)) - 34px);
-  border-top: 1.5px dotted var(--rule-2);
-}
-
-.gungnir__mark {
-  position: absolute;
-  top: calc((1 - var(--score)) * 100%);
-  left: calc(var(--along) * 100%);
-  width: 1em;
-  margin: -0.5em;
-  color: var(--water);
-  font: 700 15px / 1 var(--mono);
-  text-align: center;
-  transition:
-    opacity var(--dur-2),
-    transform var(--dur-3) var(--ease-out);
-}
-
-.gungnir__mark--first {
-  color: var(--salmon);
-}
-
-.gungnir[data-live] .gungnir__mark:not([data-in]) {
-  opacity: 0;
-  transform: scale(0.2);
-}
-
-[data-picked] .gungnir__mark {
-  opacity: 0.28;
-}
-
-[data-picked] .gungnir__mark[data-lit] {
-  opacity: 1;
-  transform: scale(1.35);
-}
-
-.gungnir__languages {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  margin: 14px 0 0;
-  padding: 0;
-  list-style: none;
-  text-align: center;
-}
-
-.gungnir__number {
-  display: block;
-  font-size: var(--fs-h3);
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.03em;
-}
-
-.gungnir__languages li:first-child {
-  color: var(--salmon);
-}
-
-.gungnir__name {
+  width: 12.5%;
+  height: calc(var(--plot) + var(--below));
   color: var(--fg-2);
   font-size: var(--fs-ui);
+  text-align: center;
+  transform: translateX(calc(var(--place) * 100%));
 }
 
-.gungnir__languages li:first-child .gungnir__name {
-  color: inherit;
+.gungnir__pool strong {
+  position: absolute;
+  inset: 0 0 auto;
+  color: var(--fg);
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  line-height: 32px;
+  letter-spacing: -0.035em;
+  transform: translateY(calc((1 - var(--level)) * var(--plot) - 100% - 6px));
+}
+
+.gungnir__pool span {
+  position: absolute;
+  inset: auto 0 0;
+  line-height: 20px;
+}
+
+.gungnir__pool--first,
+.gungnir__pool--first strong {
+  color: var(--salmon);
+}
+
+.gungnir__pool .gungnir__short {
+  display: none;
+}
+
+/* The picture without a script: a pool is a ground of dashes. */
+.gungnir__pool i {
+  position: absolute;
+  inset: auto 6px var(--below);
+  height: calc(var(--level) * var(--plot));
+  background: repeating-linear-gradient(var(--water-2) 0 1.5px, transparent 1.5px 8px);
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 10px);
+  mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 10px);
+}
+
+.gungnir__pool--first i {
+  background: repeating-linear-gradient(var(--salmon) 0 1.5px, transparent 1.5px 8px);
+}
+
+.gungnir[data-live] i {
+  visibility: hidden;
 }
 
 .gungnir__models {
   display: flex;
   flex-wrap: wrap;
   gap: 0 4px;
-  margin: 22px 0 0 -10px;
+  margin: 16px 0 0 -10px;
 }
 
 .gungnir__models button {
@@ -212,6 +190,16 @@
 .gungnir__models button[data-lit] {
   color: var(--fg);
   font-weight: 600;
+}
+
+/* A name is as wide as it is when chosen, so its neighbours stay where they are. */
+.gungnir__models button::after {
+  content: attr(data-name);
+  display: block;
+  height: 0;
+  font-weight: 600;
+  visibility: hidden;
+  overflow: hidden;
 }
 
 /* The names need the script. Their room is kept while it is on its way. */
@@ -540,64 +528,31 @@ html:not(.js) .lsh__cpus {
     margin-top: 12px;
   }
 
-  /* The languages are rows, between their names and their numbers. */
   .gungnir {
-    --row: 42px;
+    --plot: 270px;
+    --above: 28px;
+    --below: 26px;
   }
 
-  .gungnir__chart {
-    padding-top: 30px;
+  .gungnir__pool {
+    font-size: var(--fs-label);
   }
 
-  .gungnir__plot {
-    height: calc(var(--row) * 8);
-    margin-inline: 88px 48px;
+  .gungnir__pool strong {
+    font-size: var(--fs-prose);
+    line-height: 22px;
   }
 
-  .gungnir__plot svg {
+  .gungnir__pool .gungnir__long {
     display: none;
   }
 
-  .gungnir__tick {
-    top: -22px;
-    left: calc(var(--score) * 100%);
-    transform: translate(-50%, -50%);
+  .gungnir__pool .gungnir__short {
+    display: block;
   }
 
-  .gungnir__tick--mean::after {
-    top: 22px;
-    left: 50%;
-    width: 0;
-    height: calc(var(--row) * 8);
-    border-top: 0;
-    border-left: 1.5px dotted var(--rule-2);
-  }
-
-  .gungnir__mark {
-    top: calc(var(--along) * 100%);
-    left: calc(var(--score) * 100%);
-    font-size: 13px;
-  }
-
-  .gungnir__languages {
-    position: absolute;
-    inset: 30px 0 0;
-    grid-template-rows: repeat(8, var(--row));
-    grid-template-columns: none;
-    margin: 0;
-    line-height: var(--row);
-    pointer-events: none;
-  }
-
-  .gungnir__languages li {
-    display: flex;
-    flex-direction: row-reverse;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .gungnir__number {
-    font-size: var(--fs-lead);
+  .gungnir__pool i {
+    inset-inline: 2.5px;
   }
 
   .gungnir__models {
@@ -712,14 +667,16 @@ html:not(.js) .lsh__cpus {
   }
 }
 
-/* The dashes of an arm are too fine for the picture a print makes of a mask. */
+/* The dashes are too fine for the picture a print makes of a mask. */
 @media print {
+  .gungnir__pool i,
   .lsh li i {
     background: var(--water-2);
     -webkit-mask: none;
     mask: none;
   }
 
+  .gungnir__pool--first i,
   .lsh li.own i {
     background: var(--salmon);
   }

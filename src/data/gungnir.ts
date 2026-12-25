@@ -7,6 +7,12 @@ import { both } from "./types";
 
 /** In the order of their overall score; the scores below follow it. */
 export const LANGUAGES = ["rust", "go", "c++", "c", "javascript", "typescript", "zig", "python"];
+/** The names that are too long for an eighth of a phone. */
+export const SHORT: Readonly<Record<string, string>> = {
+  javascript: "js",
+  typescript: "ts",
+  python: "py",
+};
 
 export interface Model {
   id: string;
@@ -64,14 +70,17 @@ export const MODELS: Model[] = [
   },
 ];
 
-/** The scale of the chart: the index at its two ends. */
-export const INDEX_SCALE: [number, number] = [40, 170];
-export const INDEX_TICKS = [50, 100, 150];
+/** The index at the top of the chart, which begins at nothing. */
+export const INDEX_TOP = 170;
+
+/** The languages by the score they have with a model, or over all of them, best first. */
+export const ranked = (scores: readonly number[]): number[] =>
+  scores.map((_, i) => i).sort((a, b) => scores[b]! - scores[a]!);
 
 export const GUNGNIR_WORDS = {
   caption: both(
-    "the gungnir index of each language, for each model. 100 is the average language, higher is better.",
-    "o índice gungnir de cada linguagem, para cada modelo. 100 é a linguagem média, e mais alto é melhor.",
+    "the gungnir index of each language. 100 is the average language, higher is better.",
+    "o índice gungnir de cada linguagem. 100 é a linguagem média, e mais alto é melhor.",
   ),
   all: both("all nine", "os nove"),
   model: both("model", "modelo"),

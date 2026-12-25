@@ -1,5 +1,5 @@
 ---
-import { GUNGNIR_WORDS, INDEX_SCALE, INDEX_TICKS, LANGUAGES, MODELS, OVERALL } from "../../data/gungnir";
+import { GUNGNIR_WORDS, INDEX_TOP, LANGUAGES, MODELS, OVERALL, SHORT } from "../../data/gungnir";
 import { pick } from "../../data/types";
 import type { Language } from "../../lib/config";
 
@@ -8,14 +8,10 @@ interface Props {
 }
 
 const { lang } = Astro.props;
-/**
- * The chart has two axes, `along` the languages and `score`, which is a height where there is
- * room for eight columns and a distance to the right where the languages are rows.
- */
-const SPREAD = 0.62; // the share of a language its nine marks take, in the order of the models
-const along = (model: number, language: number): number =>
-  (language + 0.5 + ((model - (MODELS.length - 1) / 2) / MODELS.length) * SPREAD) / LANGUAGES.length;
-const share = (score: number): number => (score - INDEX_SCALE[0]) / (INDEX_SCALE[1] - INDEX_SCALE[0]);
+const pools = LANGUAGES.map((language, i) => {
+  const score = OVERALL[i]!;
+  return { language, short: SHORT[language], score, level: (score / INDEX_TOP).toFixed(4) };
+});
 ---
 
 <figure class="gungnir" data-art="gungnir">
@@ -46,59 +42,30 @@ const share = (score: number): number => (score - INDEX_SCALE[0]) / (INDEX_SCALE
     </tbody>
   </table>
   </div>
-  <div class="gungnir__chart">
-  <div class="gungnir__plot" data-plot data-spread={SPREAD} aria-hidden="true">
+  <div class="gungnir__pools" data-pools aria-hidden="true">
+    <canvas data-blank></canvas>
     {
-      INDEX_TICKS.map((tick) => (
-        <span class:list={["gungnir__tick", tick === 100 && "gungnir__tick--mean"]} style={`--score:${share(tick).toFixed(4)}`}>
-          {tick}
-        </span>
+      pools.map(({ language, short, score, level }, i) => (
+        <div
+          class:list={["gungnir__pool", i === 0 && "gungnir__pool--first"]}
+          style={`--place:${i};--level:${level}`}
+          data-pool
+        >
+          <i />
+          <strong data-number>{Math.round(score)}</strong>
+          <span class:list={[short && "gungnir__long"]}>{language}</span>
+          {short && <span class="gungnir__short">{short}</span>}
+        </div>
       ))
     }
-    <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-      {
-        MODELS.map((model, i) => (
-          <polyline
-            points={model.scores.map((score, j) => `${(along(i, j) * 100).toFixed(2)},${((1 - share(score)) * 100).toFixed(2)}`).join(" ")}
-          />
-        ))
-      }
-    </svg>
-    <canvas></canvas>
-    {
-      MODELS.flatMap((model, i) =>
-        model.scores.map((score, j) => (
-          <i
-            class:list={["gungnir__mark", j === 0 && "gungnir__mark--first"]}
-            style={`--along:${along(i, j).toFixed(4)};--score:${share(score).toFixed(4)}`}
-            data-mark={i}
-          >
-            o
-          </i>
-        )),
-      )
-    }
-  </div>
-  <ol class="gungnir__languages" aria-hidden="true">
-    {
-      LANGUAGES.map((language, i) => (
-        <li>
-          <span class="gungnir__number" data-number>
-            {Math.round(OVERALL[i]!)}
-          </span>
-          <span class="gungnir__name">
-            {language}
-          </span>
-        </li>
-      ))
-    }
-  </ol>
   </div>
   <div class="gungnir__models" role="group" aria-label={pick(GUNGNIR_WORDS.model, lang)}>
-    <button type="button" data-model aria-pressed="true" data-lit>{pick(GUNGNIR_WORDS.all, lang)}</button>
+    <button type="button" data-model data-name={pick(GUNGNIR_WORDS.all, lang)} aria-pressed="true" data-lit>
+      {pick(GUNGNIR_WORDS.all, lang)}
+    </button>
     {
       MODELS.map((model) => (
-        <button type="button" data-model aria-pressed="false" aria-label={model.name}>
+        <button type="button" data-model data-name={model.id} aria-pressed="false" aria-label={model.name}>
           {model.id}
         </button>
       ))

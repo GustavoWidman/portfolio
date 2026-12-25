@@ -1,51 +1,63 @@
 /**
- * Nine currents, one per model, falling through the eight languages from rust to the last.
- * The marks and numbers are in the page; this draws the lines between them. Where the
- * languages are columns all nine are drawn, once, from left to right. Where they are rows
- * the lines would be a knot, so only the chosen model has one, running down the chart.
- * Pointing at a model or pressing its name lights its profile and shows its numbers instead
- * of the average.
+ * A fish ladder: eight pools, one per language, as deep as what it scores, each spilling into
+ * the next one down. They fill once, from rust to the last. With a model the pools take its
+ * scores and sort themselves again. Pointing at a name shows a model, pressing it stays there.
  */
-import { INDEX_SCALE, MODELS, OVERALL } from "../../../data/gungnir";
-import { clamp, damp, mix, smoothstep } from "../../clock";
-import { monoReady } from "../ink";
-import { Pen } from "./pen";
+import { INDEX_TOP, MODELS, OVERALL, ranked } from "../../../data/gungnir";
+import { clamp, damp, smoothstep } from "../../clock";
+import { monoReady, rgb, token } from "../ink";
+import { letters } from "../letters";
+import { link, webgl } from "../link";
+import { pace } from "../pace";
+import { CHARS, DROPS, LANES, POOL } from "./shader";
 import type { MountArt } from "../art";
 
-const LAST = OVERALL.length - 1;
-const DASH = 0;
-const WAVE = 1;
-/** Where the languages are rows; the style sheet turns the chart at the same width. */
-const ROWS = "(max-width: 720px)";
+/** Seconds a pool takes to fill, and until the next one starts. */
+const FILL = 1.1;
+const NEXT = 0.14;
 
-/** A character of a line: where it is, how far along, its turn and its glyph. */
-interface Stroke {
-  way: number;
-  x: number;
-  y: number;
-  angle: number;
-  glyph: number;
+interface Pool {
+  element: HTMLElement;
+  number: HTMLElement;
+  /** Its score and its place from the left, on their way to those of the choice. */
+  score: number;
+  place: number;
+  /** What the number says. */
+  said: number;
 }
 
 export const mount: MountArt = async (root, env) => {
-  const plot = root.querySelector<HTMLElement>("[data-plot]")!;
-  const marks = [...root.querySelectorAll<HTMLElement>("[data-mark]")];
-  const numbers = [...root.querySelectorAll<HTMLElement>("[data-number]")];
+  const field = root.querySelector<HTMLElement>("[data-pools]")!;
+  const canvas = field.querySelector("canvas")!;
   const names = [...root.querySelectorAll<HTMLButtonElement>("[data-model]")];
-  const pen = new Pen(root.querySelector("canvas")!, await monoReady(), "-~", [
-    "--water-2",
-    "--water",
-  ]);
-  const spread = Number(plot.dataset.spread);
-  const light = MODELS.map(() => 0);
-  const arrived = marks.map(() => false);
-  let rows = false;
-  let dim = 0;
-  let drawn = 0;
-  let started = env.calm;
+  const family = await monoReady();
+  const gl = webgl(canvas, { alpha: true, antialias: false, depth: false });
+  if (!gl) throw new Error("no webgl2");
+  const [water] = await link(gl, [POOL]);
+  if (!water) throw new Error("no shader");
+  const texture = gl.createTexture()!;
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.bindVertexArray(gl.createVertexArray());
+  water.use();
+
+  const pools = [...field.querySelectorAll<HTMLElement>("[data-pool]")].map((element, i): Pool => ({
+    element,
+    number: element.querySelector<HTMLElement>("[data-number]")!,
+    score: OVERALL[i]!,
+    place: i,
+    said: -1,
+  }));
+  let scores: readonly number[] = OVERALL;
+  let order = ranked(scores);
   let picked = -1;
   let pointed = -1;
-  let dirty = true;
+  let [width, height] = [1, 1];
+  let [cell, line, gap] = [10, 11, 10];
+  let since = 0;
+  let started = env.calm;
+  let moving = true;
+  const worth = pace();
 
   const sight = new IntersectionObserver(
     (entries) => {
@@ -53,174 +65,136 @@ export const mount: MountArt = async (root, env) => {
       sight.disconnect();
       started = true;
     },
-    { threshold: 0.4 },
+    { threshold: 0.35 },
   );
-  sight.observe(plot);
+  sight.observe(field);
   env.signal.addEventListener("abort", () => sight.disconnect(), { once: true });
 
-  /** Where a model's mark for a language is, along the languages: 0 to 1. */
-  const along = (model: number, language: number): number =>
-    (language + 0.5 + ((model - (MODELS.length - 1) / 2) / MODELS.length) * spread) / (LAST + 1);
-  const share = (score: number): number =>
-    (score - INDEX_SCALE[0]) / (INDEX_SCALE[1] - INDEX_SCALE[0]);
-  /** A model's score, 0 to 1, along the languages: level at every mark, a slope between two. */
-  const scoreAt = (model: number, at: number): number => {
-    const { scores } = MODELS[model]!;
-    const place = clamp((at - along(model, 0)) * (LAST + 1), 0, LAST);
-    const i = Math.min(Math.floor(place), LAST - 1);
-    return share(mix(scores[i]!, scores[i + 1]!, smoothstep(0.08, 0.92, place - i)));
-  };
-  const x = (at: number, score: number): number => (rows ? score : at) * pen.width;
-  const y = (at: number, score: number): number => (rows ? at : 1 - score) * pen.height;
-
-  let lines: Stroke[][] = [];
-  /** Sets the characters of every line, as far apart on a slope as on the level. */
-  const lay = (): void => {
-    const length = rows ? pen.height : pen.width;
-    const pace = pen.width > 700 ? 8.4 : 6.2;
-    lines = MODELS.map((_, model) => {
-      const strokes: Stroke[] = [];
-      let way = along(model, 0) * length;
-      while (way < along(model, LAST) * length) {
-        const [at, next, before] = [way / length, (way + 1) / length, (way - 1) / length];
-        const [score, ahead, behind] = [at, next, before].map((place) => scoreAt(model, place));
-        const dx = (x(next, ahead!) - x(before, behind!)) / 2;
-        const dy = (y(next, ahead!) - y(before, behind!)) / 2;
-        const aside = Math.abs(rows ? dx : dy); // away from the way the river runs
-        strokes.push({
-          way,
-          x: x(at, score!),
-          y: y(at, score!),
-          angle: Math.atan2(dy, dx),
-          glyph: aside < 0.45 ? WAVE : DASH,
-        });
-        way += pace / Math.hypot(dx, dy);
-      }
-      return strokes;
-    });
-  };
-
-  const active = (): number => (pointed >= 0 ? pointed : picked);
   const show = (): void => {
-    const model = active();
-    const scores = MODELS[model]?.scores ?? OVERALL;
-    numbers.forEach((number, i) => (number.textContent = String(Math.round(scores[i]!))));
+    const model = pointed >= 0 ? pointed : picked;
+    scores = MODELS[model]?.scores ?? OVERALL;
+    order = ranked(scores);
     names.forEach((name, i) => {
       name.toggleAttribute("data-lit", i === model + 1);
       name.setAttribute("aria-pressed", String(i === picked + 1));
     });
-    plot.toggleAttribute("data-picked", model >= 0);
-    marks.forEach((mark) => mark.toggleAttribute("data-lit", Number(mark.dataset.mark) === model));
-    dirty = true;
+    moving = true;
     env.redraw();
   };
-
   names.forEach((name, i) => {
     name.addEventListener("click", () => {
       picked = picked === i - 1 ? -1 : i - 1;
       pointed = -1;
       show();
     });
-    name.addEventListener("pointerenter", (event) => {
-      if (event.pointerType !== "mouse") return;
-      pointed = i - 1;
-      show();
-    });
-    name.addEventListener("pointerleave", (event) => {
-      if (event.pointerType !== "mouse") return;
-      pointed = -1;
-      show();
-    });
+    for (const type of ["pointerenter", "pointerleave"] as const)
+      name.addEventListener(type, (event) => {
+        if (event.pointerType !== "mouse") return;
+        pointed = type === "pointerenter" ? i - 1 : -1;
+        show();
+      });
   });
 
-  /** The model whose line, or whose mark where the lines are hidden, is under the pointer. */
-  const nearest = (event: PointerEvent): number => {
-    const box = plot.getBoundingClientRect();
-    const [left, top] = [event.clientX - box.left, event.clientY - box.top];
-    let best = -1;
-    let distance = 26;
-    for (let model = 0; model < MODELS.length; model++) {
-      const { scores } = MODELS[model]!;
-      const away = rows
-        ? Math.min(
-            ...scores.map((score, i) => {
-              const at = along(model, i);
-              return Math.hypot(x(at, share(score)) - left, y(at, share(score)) - top);
-            }),
-          )
-        : Math.abs(y(0, scoreAt(model, left / pen.width)) - top);
-      if (away < distance) [best, distance] = [model, away];
-    }
-    return best;
+  const inks = (): void => {
+    gl.uniform3fv(water.at("uPale"), rgb(token("--water-2")));
+    gl.uniform3fv(water.at("uDeep"), rgb(token("--water")));
+    gl.uniform3fv(water.at("uOwn"), rgb(token("--salmon")));
   };
-  plot.addEventListener("pointermove", (event) => {
-    if (event.pointerType !== "mouse") return;
-    const model = nearest(event);
-    if (model !== pointed) {
-      pointed = model;
-      show();
-    }
-  });
-  plot.addEventListener("pointerleave", () => {
-    if (pointed < 0) return;
-    pointed = -1;
-    show();
-  });
-  plot.addEventListener("click", (event) => {
-    const model = nearest(event as PointerEvent);
-    picked = model === picked ? -1 : model;
-    show();
-  });
+
+  /** Moves the pools towards the choice; says whether any is still on its way. */
+  const settle = (step: number): boolean => {
+    let still = true;
+    const to = (value: number, target: number, rate: number, near: number): number => {
+      const next = env.calm ? target : damp(value, target, rate, step);
+      if (Math.abs(next - target) < near) return target;
+      still = false;
+      return next;
+    };
+    pools.forEach((pool, i) => {
+      pool.score = to(pool.score, scores[i]!, 6, 0.05);
+      pool.place = to(pool.place, order.indexOf(i), 6, 0.002);
+    });
+    return !still;
+  };
+
+  /** How full the pool at a place is. */
+  const filled = (place: number): number =>
+    env.calm ? 1 : 1 - (1 - clamp((since - place * NEXT) / FILL)) ** 3;
 
   return {
-    resize(width, _height, dpr) {
-      rows = matchMedia(ROWS).matches;
-      pen.resize(plot.clientWidth, plot.clientHeight, dpr, width > 700 ? 12 : 9.5);
-      lay();
-      dirty = true;
+    resize(_width, _height, dpr) {
+      [width, height] = [canvas.clientWidth, canvas.clientHeight];
+      const wide = width > 640;
+      [cell, line, gap] = wide ? [9.6, 11, 12] : [6.6, 8.4, 5];
+      const sharp = Math.min(dpr, 2);
+      canvas.width = Math.round(width * sharp);
+      canvas.height = Math.round(height * sharp);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.uniform2f(water.at("uView"), width, height);
+      gl.uniform2f(water.at("uCell"), cell, line);
+      gl.uniform1f(water.at("uSprite"), letters(gl, texture, CHARS, wide ? 14 : 10, family, sharp));
+      inks();
+      moving = true;
     },
-    theme() {
-      pen.colours();
-      dirty = true;
-    },
-    frame(_time, dt) {
-      if (drawn < 1 && (started || env.calm)) {
-        drawn = env.calm ? 1 : Math.min(1, drawn + dt / 1.9);
-        dirty = true;
-      }
-      const model = active();
-      let moving = false;
-      const towards = (value: number, target: number): number => {
-        if (value === target) return value;
-        moving = true;
-        const next = env.calm ? target : damp(value, target, 12, dt);
-        return Math.abs(next - target) < 0.01 ? target : next;
-      };
-      dim = towards(dim, model >= 0 ? 1 : 0);
-      for (let i = 0; i < light.length; i++) light[i] = towards(light[i]!, i === model ? 1 : 0);
-      if (!dirty && !moving) return;
-      dirty = false;
+    theme: inks,
+    frame(time, step) {
+      const filling = started && since < NEXT * pools.length + FILL;
+      if (!worth(time, step, moving || filling)) return;
+      const passed = Math.min(0.1, step);
+      if (started) since += passed;
+      const wasMoving = moving;
+      if (moving) moving = settle(passed);
 
-      const length = rows ? pen.height : pen.width; // of the way through the languages
-      const front = smoothstep(0, 1, drawn) * (length + 160);
-      marks.forEach((mark, i) => {
-        const language = i % (LAST + 1);
-        const there = along((i - language) / (LAST + 1), language) * length < front - 40;
-        if (arrived[i] === there) return;
-        arrived[i] = there;
-        mark.toggleAttribute("data-in", there);
-      });
-      pen.clear();
-      lines.forEach((strokes, i) => {
-        const lit = light[i]!;
-        const faint = rows ? 0 : mix(0.95, 0.4, dim) * (1 - lit);
-        if (lit + faint < 0.02) return;
-        for (const { way, x, y, angle, glyph } of strokes) {
-          if (way > front) break;
-          const near = clamp((front - way) / 140);
-          pen.put(glyph, x, y, angle, 0, near * faint);
-          pen.put(glyph, x, y, angle, 1, near * lit);
+      const across = width / pools.length;
+      const top = ({ score, place }: Pool): number =>
+        height - (score / INDEX_TOP) * height * filled(place);
+      if (wasMoving || filling || !since)
+        for (const pool of pools) {
+          const full = filled(pool.place);
+          const said = Math.round(pool.score * full);
+          const { style } = pool.element;
+          style.setProperty("--place", pool.place.toFixed(4));
+          style.setProperty("--level", ((pool.score / INDEX_TOP) * full).toFixed(4));
+          pool.number.style.opacity = smoothstep(0, 0.4, full).toFixed(2);
+          if (said !== pool.said) pool.number.textContent = String((pool.said = said));
         }
+
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniform1f(water.at("uTime"), time % 7200);
+      const columns = Math.ceil((across - gap) / cell) + 2;
+      gl.uniform1i(water.at("uColumns"), columns);
+      pools.forEach((pool, i) => {
+        const surface = top(pool);
+        const rows = Math.ceil((height - surface) / line);
+        if (rows < 1) return;
+        const next = pools[order[order.indexOf(i) + 1] ?? -1];
+        // Water falls between two pools that are where they belong.
+        const apart = next ? Math.abs(next.place - pool.place - 1) : 1;
+        const falls = next
+          ? (1 - smoothstep(0, 0.12, apart)) * smoothstep(5, 14, top(next) - surface)
+          : 0;
+        gl.uniform1i(water.at("uRows"), rows);
+        gl.uniform1f(water.at("uSeed"), i + 1);
+        gl.uniform4f(
+          water.at("uPool"),
+          pool.place * across + gap / 2,
+          surface,
+          across - gap,
+          i ? 0 : 1,
+        );
+        gl.uniform3f(
+          water.at("uNext"),
+          (next?.place ?? 0) * across + gap / 2,
+          next ? top(next) : surface,
+          falls,
+        );
+        gl.drawArraysInstanced(
+          gl.TRIANGLE_STRIP,
+          0,
+          4,
+          columns * rows + (falls ? LANES * DROPS : 0),
+        );
       });
     },
   };
