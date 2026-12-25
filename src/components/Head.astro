@@ -19,6 +19,10 @@ interface Props {
   page: string;
 }
 
+/**
+ * What describes the page comes before the styles: they are tens of kilobytes, and what reads a
+ * page for its preview (Slack above all) stops after the first 32.
+ */
 const { lang, host, meta, shell, page } = Astro.props;
 const dict = t(lang);
 const ogLocale = lang === "pt" ? "pt_BR" : "en_US";
@@ -29,17 +33,9 @@ const ogLocaleAlternate = lang === "pt" ? "en_US" : "pt_BR";
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>{meta.title}</title>
 <meta name="description" content={meta.description} />
-<meta name="author" content={AUTHOR.name} />
-<meta name="color-scheme" content="light dark" />
-<meta name="theme-color" content="#f3f6f5" media="(prefers-color-scheme: light)" />
-<meta name="theme-color" content="#0b1213" media="(prefers-color-scheme: dark)" />
-<script is:inline set:html={headScript()} />
-{[onest, commitMono].map((font) => <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />)}
-<style is:inline set:html={shell} />
-<style is:inline data-page-style set:html={page} />
 {meta.canonical && <link rel="canonical" href={meta.canonical} />}
 <meta name="robots" content={meta.noindex ? "noindex" : "index, follow, max-image-preview:large"} />
-<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+{meta.alternates?.map(({ hreflang, href }) => <link rel="alternate" hreflang={hreflang} href={href} />)}
 <link rel="alternate" type="application/rss+xml" title={`${dict.site.title} · ${dict.blog.title}`} href={feedHref(host)} />
 {meta.markdownHref && <link rel="alternate" type="text/markdown" href={meta.markdownHref} />}
 <meta property="og:type" content={meta.ogType} />
@@ -72,4 +68,15 @@ const ogLocaleAlternate = lang === "pt" ? "en_US" : "pt_BR";
 <meta name="twitter:description" content={meta.description} />
 <meta name="twitter:image" content={meta.ogImage.url} />
 <meta name="twitter:image:alt" content={meta.ogImage.alt} />
+<meta name="author" content={AUTHOR.name} />
+<meta name="color-scheme" content="light dark" />
+<meta name="theme-color" content="#f3f6f5" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0b1213" media="(prefers-color-scheme: dark)" />
+<link rel="icon" href="/favicon.ico" sizes="32x32" />
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<script is:inline set:html={headScript()} />
+{[onest, commitMono].map((font) => <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />)}
+<style is:inline set:html={shell} />
+<style is:inline data-page-style set:html={page} />
 {meta.jsonLd.map((data) => <script is:inline type="application/ld+json" set:html={serializeJsonLd(data)} />)}
