@@ -1,6 +1,8 @@
 /** The WebGL side of the board: three passes from a list of pieces to printed characters. */
 import { rgb, token } from "../ink";
+import { link, webgl } from "../link";
 import { CELLS, FULL, GLYPHS, INK, MAX_PIECES, SCENE } from "./shaders";
+import type { Program } from "../link";
 import type { View } from "./view";
 
 /** What the scene needs to know of a moment. Arrays are written in place, never replaced. */
@@ -19,29 +21,19 @@ export interface Scene {
   time: number;
 }
 
-type Uniforms = Record<string, WebGLUniformLocation | null>;
-
 export class Screen {
-  private readonly gl: WebGL2RenderingContext;
-  private readonly passes: { program: WebGLProgram; at: Uniforms }[];
   private readonly textures: WebGLTexture[];
   private readonly targets: WebGLFramebuffer[];
   private cell: [number, number] = [6, 10];
   private grid: [number, number] = [1, 1];
   private dark = 0;
 
-  constructor(
+  private constructor(
+    private readonly gl: WebGL2RenderingContext,
+    private readonly passes: readonly [scene: Program, cells: Program, ink: Program],
     private readonly canvas: HTMLCanvasElement,
     private readonly font: string,
   ) {
-    const gl = canvas.getContext("webgl2", {
-      alpha: true,
-      antialias: false,
-      powerPreference: "low-power",
-    });
-    if (!gl) throw new Error("no webgl2");
-    this.gl = gl;
-    this.passes = [SCENE, CELLS, INK].map((source) => this.program(source));
     this.textures = [0, 1, 2].map(() => {
       const texture = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -54,30 +46,19 @@ export class Screen {
     this.targets = [0, 1].map(() => gl.createFramebuffer());
   }
 
-  private program(source: string): { program: WebGLProgram; at: Uniforms } {
-    const { gl } = this;
-    const program = gl.createProgram();
-    for (const [kind, text] of [
-      [gl.VERTEX_SHADER, FULL],
-      [gl.FRAGMENT_SHADER, source],
-    ] as const) {
-      const shader = gl.createShader(kind)!;
-      gl.shaderSource(shader, text);
-      gl.compileShader(shader);
-      gl.attachShader(program, shader);
-      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
-        throw new Error(gl.getShaderInfoLog(shader) ?? "shader");
-    }
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS))
-      throw new Error(gl.getProgramInfoLog(program) ?? "link");
-    const at: Uniforms = {};
-    const count = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS) as number;
-    for (let i = 0; i < count; i++) {
-      const name = gl.getActiveUniform(program, i)!.name.replace("[0]", "");
-      at[name] = gl.getUniformLocation(program, name);
-    }
-    return { program, at };
+  static async open(canvas: HTMLCanvasElement, font: string): Promise<Screen> {
+    const gl = webgl(canvas, {
+      alpha: true,
+      antialias: false,
+      powerPreference: "low-power",
+    });
+    if (!gl) throw new Error("no webgl2");
+    const passes = await link(gl, [
+      [FULL, SCENE],
+      [FULL, CELLS],
+      [FULL, INK],
+    ]);
+    return new Screen(gl, passes as [Program, Program, Program], canvas, font);
   }
 
   /** Lays out the cells and draws the glyph sheet for `size`, the font size in CSS pixels. */
@@ -135,34 +116,34 @@ export class Screen {
     });
 
     const [, cells, ink] = this.passes;
-    gl.useProgram(cells!.program);
-    gl.uniform3fv(cells!.at.uShape!, shape);
-    gl.useProgram(ink!.program);
-    gl.uniform2f(ink!.at.uCell!, w, h);
-    gl.uniform1f(ink!.at.uTall!, canvas.height);
-    gl.uniform1i(ink!.at.uSheet!, 1);
+    cells.use();
+    gl.uniform3fv(cells.at("uShape"), shape);
+    ink.use();
+    gl.uniform2f(ink.at("uCell"), w, h);
+    gl.uniform1f(ink.at("uTall"), canvas.height);
+    gl.uniform1i(ink.at("uSheet"), 1);
   }
 
   look(view: View, dpr: number): void {
     const { gl } = this;
-    const { program, at } = this.passes[0]!;
+    const [pass] = this.passes;
     const [w, h] = this.cell;
     const tall = this.grid[1] * h;
-    gl.useProgram(program);
-    gl.uniform3f(at.uView!, view.focal * dpr, view.x * dpr, tall - view.y * dpr);
-    gl.uniform2f(at.uSample!, w / 2, h / 3);
-    gl.uniform1f(at.uLine!, ((w / 2 / dpr) * 15 * 0.55) / view.focal); // half a sample, on the board
-    gl.uniform3fv(at.uEye!, view.eye);
-    gl.uniform3fv(at.uRight!, view.right);
-    gl.uniform3fv(at.uUp!, view.up);
-    gl.uniform3fv(at.uAhead!, view.ahead);
+    pass.use();
+    gl.uniform3f(pass.at("uView"), view.focal * dpr, view.x * dpr, tall - view.y * dpr);
+    gl.uniform2f(pass.at("uSample"), w / 2, h / 3);
+    gl.uniform1f(pass.at("uLine"), ((w / 2 / dpr) * 15 * 0.55) / view.focal); // half a sample, on the board
+    gl.uniform3fv(pass.at("uEye"), view.eye);
+    gl.uniform3fv(pass.at("uRight"), view.right);
+    gl.uniform3fv(pass.at("uUp"), view.up);
+    gl.uniform3fv(pass.at("uAhead"), view.ahead);
   }
 
   colours(root: Element, dark: boolean): void {
     const { gl } = this;
     this.dark = dark ? 1 : 0;
-    const { program, at } = this.passes[2]!;
-    gl.useProgram(program);
+    const [, , pass] = this.passes;
+    pass.use();
     const names = dark
       ? {
           uBoard: "--water-2",
@@ -179,31 +160,35 @@ export class Screen {
           uSalmon: "--salmon",
         };
     for (const [name, colour] of Object.entries(names))
-      gl.uniform3fv(at[name]!, rgb(token(colour, root)));
+      gl.uniform3fv(pass.at(name), rgb(token(colour, root)));
+  }
+
+  clear(): void {
+    this.gl.clear(this.gl.COLOR_BUFFER_BIT);
   }
 
   draw(scene: Scene): void {
     const { gl, passes, textures, targets, grid } = this;
-    const { program, at } = passes[0]!;
+    const [pass, cells, ink] = passes;
     gl.disable(gl.BLEND);
-    gl.useProgram(program);
-    gl.uniform4fv(at.uPos!, scene.pos);
-    gl.uniform4fv(at.uTurn!, scene.turn);
-    gl.uniform2fv(at.uInk!, scene.ink);
-    gl.uniform1i(at.uCount!, Math.min(scene.count, MAX_PIECES));
-    gl.uniform1i(at.uMarks!, scene.marks);
-    gl.uniform1i(at.uRings!, scene.rings);
-    gl.uniform1f(at.uMark!, scene.mark);
-    gl.uniform1f(at.uFrom!, scene.from);
-    gl.uniform1f(at.uFocus!, scene.focus);
-    gl.uniform1f(at.uShow!, scene.shown);
-    gl.uniform1f(at.uTime!, scene.time);
-    gl.uniform1f(at.uDark!, this.dark);
+    pass.use();
+    gl.uniform4fv(pass.at("uPos"), scene.pos);
+    gl.uniform4fv(pass.at("uTurn"), scene.turn);
+    gl.uniform2fv(pass.at("uInk"), scene.ink);
+    gl.uniform1i(pass.at("uCount"), Math.min(scene.count, MAX_PIECES));
+    gl.uniform1i(pass.at("uMarks"), scene.marks);
+    gl.uniform1i(pass.at("uRings"), scene.rings);
+    gl.uniform1f(pass.at("uMark"), scene.mark);
+    gl.uniform1f(pass.at("uFrom"), scene.from);
+    gl.uniform1f(pass.at("uFocus"), scene.focus);
+    gl.uniform1f(pass.at("uShow"), scene.shown);
+    gl.uniform1f(pass.at("uTime"), scene.time);
+    gl.uniform1f(pass.at("uDark"), this.dark);
     gl.bindFramebuffer(gl.FRAMEBUFFER, targets[0]!);
     gl.viewport(0, 0, grid[0] * 2, grid[1] * 3);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    gl.useProgram(passes[1]!.program);
+    cells.use();
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, textures[2]!);
     gl.activeTexture(gl.TEXTURE0);
@@ -212,7 +197,7 @@ export class Screen {
     gl.viewport(0, 0, grid[0], grid[1]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    gl.useProgram(passes[2]!.program);
+    ink.use();
     gl.bindTexture(gl.TEXTURE_2D, textures[1]!);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);

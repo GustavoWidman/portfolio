@@ -44,7 +44,9 @@ export class Nodes {
   }
 
   get up(): number {
-    return this.nodes.filter((node) => node.up).length;
+    let count = 0;
+    for (const node of this.nodes) if (node.up) count++;
+    return count;
   }
 
   private tell(key: Saying, dead = 0, teller = 0): void {

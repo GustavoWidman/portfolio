@@ -1,3 +1,6 @@
+import { owe } from "../../spare";
+import { MARKS } from "./engrave";
+
 /** Every character of the pictures drawn once per tone, to be copied from. */
 export interface Sheet {
   canvas: HTMLCanvasElement;
@@ -22,15 +25,17 @@ export function drawSheet(
   tones.forEach(({ color, bold }, tone) => {
     pen.fillStyle = color;
     pen.font = `${bold ? 700 : 400} ${cw / 0.6}px ${font}`;
-    for (let k = 1; k < 95; k++) {
+    for (const mark of MARKS) {
+      const k = mark.charCodeAt(0) - 32;
       pen.save();
       pen.beginPath();
       pen.rect(k * cw, tone * ch, cw, ch);
       pen.clip();
-      pen.fillText(String.fromCharCode(32 + k), (k + 0.5) * cw, tone * ch + ch * 0.76);
+      pen.fillText(mark, (k + 0.5) * cw, tone * ch + ch * 0.76);
       pen.restore();
     }
   });
+  owe(tones.length * MARKS.length * 4);
   return { canvas, cw, ch };
 }
 
@@ -43,5 +48,7 @@ export function stamp(
   x: number,
   y: number,
 ): void {
-  if (code > 32) pen.drawImage(canvas, (code - 32) * cw, tone * ch, cw, ch, x, y, cw, ch);
+  if (code <= 32) return;
+  pen.drawImage(canvas, (code - 32) * cw, tone * ch, cw, ch, x, y, cw, ch);
+  owe(1);
 }

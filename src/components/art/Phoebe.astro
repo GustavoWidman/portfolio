@@ -57,7 +57,7 @@ const nodes = Array.from({ length: NODES }, (_, i) => i);
 
 <div class="phoebe" data-art="phoebe" data-words={JSON.stringify(words.live)}>
   <p class="phoebe__spoken">{words.about}</p>
-  <svg class="phoebe__still" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} aria-hidden="true">
+  <svg class="drawn phoebe__still" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} aria-hidden="true">
     <defs>
       <clipPath id="phoebe-disc"><circle r={size}></circle></clipPath>
       <g id="phoebe-moon">
@@ -95,7 +95,7 @@ const nodes = Array.from({ length: NODES }, (_, i) => i);
       ))
     }
   </svg>
-  <canvas aria-hidden="true"></canvas>
+  <canvas data-blank aria-hidden="true"></canvas>
   <div class="phoebe__nodes">
     {
       nodes.map((i) => (

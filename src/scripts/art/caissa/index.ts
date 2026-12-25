@@ -41,6 +41,8 @@ const HEIGHTS = [0.8, 0.92, 1.2, 1.18, 1.4, 1.7];
 const square = (name: string): number =>
   FILES.indexOf(name[0]!) + (Number(name[1]) - FIRST_RANK) * 5;
 const nameOf = (id: number): string => FILES[id % 5]! + (Math.floor(id / 5) + FIRST_RANK);
+/** The least change of a piece in one frame that shows. */
+const STIR = 0.0004;
 const DRAG = 6; // pixels before a press becomes a drag
 
 export const mount: MountArt = async (root, env) => {
@@ -48,7 +50,7 @@ export const mount: MountArt = async (root, env) => {
   const line = root.querySelector<HTMLElement>("[data-line]")!;
   const buttons = [...root.querySelectorAll<HTMLButtonElement>("[data-square]")];
   const slot = canvas.parentElement!;
-  const screen = new Screen(canvas, await monoReady());
+  const screen = await Screen.open(canvas, await monoReady());
   screen.colours(root, env.dark);
 
   const scene: Scene = {
@@ -82,12 +84,18 @@ export const mount: MountArt = async (root, env) => {
   const at = (id: number): Piece | undefined => pieces.find((p) => p.square === id && !p.gone);
   const legal = (piece: Piece, to: number): boolean =>
     now()?.legal.includes(nameOf(piece.square) + nameOf(to)) ?? false;
+  const waiting = new Set<number>();
   const later = (seconds: number, run: () => void): void => {
-    setTimeout(() => {
+    const timer = window.setTimeout(() => {
+      waiting.delete(timer);
       run();
       env.redraw();
     }, seconds * 1000);
+    waiting.add(timer);
   };
+  env.signal.addEventListener("abort", () => waiting.forEach((timer) => clearTimeout(timer)), {
+    once: true,
+  });
   const say = (words: keyof typeof CAISSA_WORDS): void => {
     line.textContent = CAISSA_WORDS[words][env.lang];
   };
@@ -392,15 +400,15 @@ export const mount: MountArt = async (root, env) => {
         }
       }
     }
-    const changed = [
-      piece.x - x,
-      piece.z - z,
-      piece.lift - height,
-      piece.ink - ink,
-      piece.tilt - tilt,
-      piece.salmon - salmon,
-    ];
-    return piece.wait > 0 || changed.some((by) => Math.abs(by) > 0.0004);
+    return (
+      piece.wait > 0 ||
+      Math.abs(piece.x - x) > STIR ||
+      Math.abs(piece.z - z) > STIR ||
+      Math.abs(piece.lift - height) > STIR ||
+      Math.abs(piece.ink - ink) > STIR ||
+      Math.abs(piece.tilt - tilt) > STIR ||
+      Math.abs(piece.salmon - salmon) > STIR
+    );
   };
 
   set(0);
@@ -413,7 +421,10 @@ export const mount: MountArt = async (root, env) => {
       screen.resize(width, height, ratio, wide ? 8.4 : 6.4);
       view = look(width, height, wide ? -0.24 : -0.12, wide ? 0.66 : 0.7);
       screen.look(view, ratio);
-      drawn = 0;
+      // A new size empties the canvas. The very first draw makes the browser finish the shaders,
+      // which is better done out of sight than on arrival.
+      screen.draw(scene);
+      if (!drawn) screen.clear();
       for (const button of buttons) {
         const id = square(button.dataset.square!);
         const [x0] = project(view, [id % 5, 0, Math.floor(id / 5) + 0.5]);
@@ -425,7 +436,7 @@ export const mount: MountArt = async (root, env) => {
     },
     theme(dark) {
       screen.colours(root, dark);
-      drawn = 0;
+      rested = 0;
     },
     frame(time, dt, shown) {
       scene.time = env.calm ? 0 : time;
@@ -433,7 +444,8 @@ export const mount: MountArt = async (root, env) => {
       scene.shown = shown;
       scene.mark = env.calm ? (chosen ? 1 : 0) : damp(scene.mark, chosen ? 1 : 0, 14, dt);
       scene.count = pieces.length;
-      pieces.forEach((piece, i) => {
+      for (let i = 0; i < pieces.length; i++) {
+        const piece = pieces[i]!;
         if (env.calm) {
           piece.wait = 0;
           piece.ink = piece.gone ? 0 : 1;
@@ -445,19 +457,22 @@ export const mount: MountArt = async (root, env) => {
         const here = smoothstep(0.3 + i * 0.05, 0.62 + i * 0.05, shown);
         const drop =
           piece.going || piece.gone ? 0 : 1.1 * (1 - piece.ink) ** 2 + 0.9 * (1 - here) ** 2;
-        scene.pos.set([piece.x, piece.lift + drop, piece.z, piece.kind], i * 4);
+        scene.pos[i * 4] = piece.x;
+        scene.pos[i * 4 + 1] = piece.lift + drop;
+        scene.pos[i * 4 + 2] = piece.z;
+        scene.pos[i * 4 + 3] = piece.kind;
         scene.turn[i * 4] = piece.tilt;
         scene.turn[i * 4 + 1] = piece.fall?.x ?? 0;
         scene.turn[i * 4 + 2] = piece.fall?.z ?? 0;
         scene.turn[i * 4 + 3] = piece.black ? 1 : 0;
         scene.ink[i * 2] = piece.ink * here;
         scene.ink[i * 2 + 1] = piece.salmon;
-      });
+      }
       // At rest only the water breathes, and it does not need every frame.
       if (Math.abs(scene.mark - (chosen ? 1 : 0)) > 0.004 || scene.focus !== focus) moving = true;
       focus = scene.focus;
       rested = moving ? 0 : rested + dt;
-      if (!env.calm && rested > 0.1 && time - drawn < 1 / 15) return;
+      if (dt && rested > 0.1 && time - drawn < 1 / 15) return;
       drawn = time;
       screen.draw(scene);
     },

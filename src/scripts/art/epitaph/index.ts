@@ -92,7 +92,6 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
     } else {
       now = 0;
       speed = at;
-      root.toggleAttribute("data-slow", at < 1);
     }
     stale = true;
     env.redraw();
@@ -173,11 +172,13 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
         now = Math.min(BOOT.linux, now + step * 1000 * speed);
         stale = true;
       }
-      if (shown !== seen) stale = true;
+      if (shown !== seen) {
+        stale = true;
+        seen = shown;
+        root.style.setProperty("--there", clamp(shown * 1.6 - 0.4).toFixed(3));
+      }
       if (!stale) return;
       stale = false;
-      seen = shown;
-      root.style.setProperty("--there", clamp(shown * 1.6 - 0.4).toFixed(3));
       root.toggleAttribute("data-waiting", now === WAITING);
       clock(linux);
       clock(epitaph);

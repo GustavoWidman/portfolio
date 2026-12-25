@@ -17,8 +17,7 @@ const slowest = Math.max(...SPEEDS.map(({ cycles }) => cycles));
 
 <div class="shimeji" data-art="shimeji">
   <div class="shimeji__picture" role="img" aria-label={pick(SHIMEJI_TEXT.figure, lang)}>
-    <pre class="shimeji__still shimeji__still--wide" aria-hidden="true" set:text={clusterText(120, 40, true, digest)} />
-    <pre class="shimeji__still shimeji__still--tall" aria-hidden="true" set:text={clusterText(88, 26, false, digest)} />
+    <pre class="shimeji__still" aria-hidden="true" set:text={clusterText(88, 26, false, digest)} />
     <canvas aria-hidden="true"></canvas>
   </div>
   <div class="shimeji__hash">

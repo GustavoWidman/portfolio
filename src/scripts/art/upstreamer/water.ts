@@ -11,8 +11,8 @@ export const ROWS = 14;
 const PITCH = 2;
 
 const TAU = Math.PI * 2;
+const LETTERS = [...new Set(RAMP)];
 
-/** How dense the water is at a cell, 0 to 1. Whole cycles only, so the row loops. */
 function density(cell: number, row: number): number {
   const x = (cell / CELLS) * TAU;
   const swell =
@@ -22,6 +22,11 @@ function density(cell: number, row: number): number {
   return Math.min(0.999, Math.max(0, 0.52 + swell * 0.52));
 }
 
+/** How dense the water is at each cell, row by row, 0 to 1. Whole cycles only, so a row loops. */
+const DENSITY = Float32Array.from({ length: ROWS * CELLS }, (_, i) =>
+  density(i % CELLS, Math.floor(i / CELLS)),
+);
+
 export interface Metrics {
   cell: number;
   line: number;
@@ -30,25 +35,53 @@ export interface Metrics {
   weight: number;
 }
 
-export function sheet(
-  color: string,
-  { cell, line, dpr, family, weight }: Metrics,
-): HTMLCanvasElement {
+/** Places between two device pixels that the browser tells apart when it draws text. */
+const PLACES = 4;
+/** Room around a character on the strip, in device pixels. */
+const ROOM = 2;
+
+/** Each character once per place, a row for each place. */
+function strip(color: string, scale: number, metrics: Metrics): HTMLCanvasElement {
+  const { cell, line, dpr, family, weight } = metrics;
   const canvas = document.createElement("canvas");
-  canvas.width = Math.round(CELLS * cell * dpr);
-  canvas.height = Math.ceil(ROWS * PITCH * line * dpr);
+  canvas.width = sideOf(cell * scale) * LETTERS.length;
+  canvas.height = Math.ceil(PLACES * PITCH * line * dpr);
   const ink = canvas.getContext("2d")!;
-  ink.scale(canvas.width / (CELLS * cell), dpr);
+  ink.scale(scale, dpr);
   ink.font = `${weight} ${cell / 0.6}px ${family}`;
   ink.textBaseline = "middle";
   ink.fillStyle = color;
+  for (let place = 0; place < PLACES; place++)
+    LETTERS.forEach((letter, i) => {
+      const x = i * sideOf(cell * scale) + ROOM + place / PLACES;
+      ink.fillText(letter, x / scale, (place + 0.5) * PITCH * line);
+    });
+  return canvas;
+}
+const sideOf = (cell: number): number => Math.ceil(cell) + 2 * ROOM;
+
+/** Yields after each row, so a caller can spread the work. */
+export function* sheet(color: string, metrics: Metrics): Generator<void, HTMLCanvasElement> {
+  const { cell, line, dpr } = metrics;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(CELLS * cell * dpr);
+  canvas.height = Math.ceil(ROWS * PITCH * line * dpr);
+  const wide = canvas.width / CELLS;
+  const tall = PITCH * line * dpr;
+  const side = sideOf(wide);
+  const letters = strip(color, wide / cell, metrics);
+  const ink = canvas.getContext("2d")!;
   for (let row = 0; row < ROWS; row++) {
     for (let i = 0; i < CELLS; i++) {
-      const d = density(i, row);
-      const glyph = RAMP[Math.floor(d * RAMP.length)]!;
+      const d = DENSITY[row * CELLS + i]!;
+      const letter = LETTERS.indexOf(RAMP[Math.floor(d * RAMP.length)]!);
+      const at = Math.round(i * wide * PLACES);
+      const place = at % PLACES;
+      const x = (at - place) / PLACES - ROOM;
       ink.globalAlpha = 0.3 + 0.7 * d;
-      ink.fillText(glyph, i * cell, (row + 0.5) * PITCH * line);
+      ink.drawImage(letters, letter * side, place * tall, side, tall, x, row * tall, side, tall);
     }
+    yield;
   }
   return canvas;
 }

@@ -135,6 +135,17 @@
   font-weight: 600;
 }
 
+/* Where the names would run into the times, those leave the columns of the race. */
+@container (max-width: 580px) {
+  .epi__days div {
+    grid-template-columns: minmax(0, 1fr) 72px 60px;
+  }
+
+  .epi__days dd + dd {
+    padding-left: 0;
+  }
+}
+
 .epi__note {
   margin-top: 10px;
   color: var(--fg-2);

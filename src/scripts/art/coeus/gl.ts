@@ -1,16 +1,13 @@
 import { mix } from "../../clock";
 import { calm } from "../../motion";
 import { rgb, token } from "../ink";
+import { webgl } from "../link";
+import type { Program, Source } from "../link";
 
-/** WebGL shared by the fleet and the moons: programs, the sheet of characters, and strings of them. */
-
-export interface Program {
-  use(): void;
-  at(name: string): WebGLUniformLocation | null;
-}
+/** WebGL shared by the fleet and the moons: the sheet of characters, and strings of them. */
 
 export function context(canvas: HTMLCanvasElement): WebGL2RenderingContext {
-  const gl = canvas.getContext("webgl2", {
+  const gl = webgl(canvas, {
     alpha: true,
     premultipliedAlpha: true,
     antialias: true,
@@ -21,34 +18,11 @@ export function context(canvas: HTMLCanvasElement): WebGL2RenderingContext {
   return gl;
 }
 
-export function program(gl: WebGL2RenderingContext, vertex: string, fragment: string): Program {
-  const id = gl.createProgram();
-  for (const [type, source] of [
-    [gl.VERTEX_SHADER, vertex],
-    [gl.FRAGMENT_SHADER, fragment],
-  ] as const) {
-    const shader = gl.createShader(type)!;
-    gl.shaderSource(
-      shader,
-      `#version 300 es\nprecision highp float;precision highp int;\n${source}`,
-    );
-    gl.compileShader(shader);
-    gl.attachShader(id, shader);
-  }
-  gl.linkProgram(id);
-  if (!gl.getProgramParameter(id, gl.LINK_STATUS)) {
-    const logs = gl.getAttachedShaders(id)?.map((shader) => gl.getShaderInfoLog(shader));
-    throw new Error(`${gl.getProgramInfoLog(id)} ${logs?.join(" ")}`);
-  }
-  const places = new Map<string, WebGLUniformLocation | null>();
-  return {
-    use: () => gl.useProgram(id),
-    at(name) {
-      if (!places.has(name)) places.set(name, gl.getUniformLocation(id, name));
-      return places.get(name) ?? null;
-    },
-  };
-}
+const HEAD = "#version 300 es\nprecision highp float;precision highp int;\n";
+export const source = (vertex: string, fragment: string): Source => [
+  HEAD + vertex,
+  HEAD + fragment,
+];
 
 export type Colour = readonly number[];
 
@@ -69,19 +43,19 @@ export function inks(
   };
 }
 
-const RAMP = " .'-:=+*o%#@";
 const WIDE = 48;
 const TALL = 80;
+/** Twelve characters from empty to dense, by the ink each one has in bold Commit Mono. */
+export const RAMP = Float32Array.from(" .':=+*oo##@", (character) => character.charCodeAt(0));
 
-/**
- * Draws printable ASCII into a texture bound to unit 0, sixteen characters in a row. Returns
- * twelve character codes from empty to dense, by the ink each one really has in this font.
- */
-export function sheet(gl: WebGL2RenderingContext, family: string): Float32Array {
+let letters: HTMLCanvasElement | undefined;
+
+/** Printable ASCII, sixteen characters in a row. */
+function draw(family: string): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = WIDE * 16;
   canvas.height = TALL * 6;
-  const pen = canvas.getContext("2d", { willReadFrequently: true })!;
+  const pen = canvas.getContext("2d")!;
   pen.fillStyle = "#fff";
   pen.font = `700 74px ${family}`;
   pen.textAlign = "center";
@@ -92,31 +66,19 @@ export function sheet(gl: WebGL2RenderingContext, family: string): Float32Array 
       ((i % 16) + 0.5) * WIDE,
       (Math.floor(i / 16) + 0.52) * TALL,
     );
-  const ink = (character: string): number => {
-    const i = character.charCodeAt(0) - 32;
-    const { data } = pen.getImageData((i % 16) * WIDE, Math.floor(i / 16) * TALL, WIDE, TALL);
-    let sum = 0;
-    for (let k = 3; k < data.length; k += 4) sum += data[k] ?? 0;
-    return sum;
-  };
-  const known = [...RAMP].map((character) => ({
-    code: character.charCodeAt(0),
-    ink: ink(character),
-  }));
-  const most = Math.max(...known.map((one) => one.ink));
-  const ramp = Float32Array.from({ length: 12 }, (_, i) => {
-    const wanted = (i / 11) * most;
-    return known.reduce((a, b) => (Math.abs(b.ink - wanted) < Math.abs(a.ink - wanted) ? b : a))
-      .code;
-  });
+  return canvas;
+}
+
+/** Puts the sheet of characters into a texture bound to unit 0. */
+export function sheet(gl: WebGL2RenderingContext, family: string): void {
+  letters ??= draw(family);
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, letters);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-  return ramp;
 }
 
 /**
@@ -167,35 +129,35 @@ export function square(gl: WebGL2RenderingContext): WebGLBuffer {
 
 const EACH = 7;
 
-/** Characters set one by one in CSS pixels, refilled every frame. */
-export class Threads {
-  private readonly data: Float32Array;
-  private readonly shader: Program;
-  private readonly vao: WebGLVertexArrayObject;
-  private readonly buffer: WebGLBuffer;
-  private count = 0;
-
-  constructor(
-    private readonly gl: WebGL2RenderingContext,
-    quad: WebGLBuffer,
-    private readonly most: number,
-    ramp: Float32Array,
-  ) {
-    this.data = new Float32Array(most * EACH);
-    this.shader = program(
-      gl,
-      `layout(location=0) in vec2 q;layout(location=1) in vec4 P;layout(location=2) in vec3 G;
+export const THREADS = source(
+  `layout(location=0) in vec2 q;layout(location=1) in vec4 P;layout(location=2) in vec3 G;
 uniform vec2 size;out vec2 uv;flat out vec3 g;
 void main(){vec2 k=(q-.5)*vec2(P.w*.6,P.w);float c=cos(P.z),s=sin(P.z);
 vec2 p=P.xy+vec2(k.x*c+k.y*s,k.x*s-k.y*c);uv=q;g=G;
 gl_Position=vec4(p.x/size.x*2.-1.,1.-p.y/size.y*2.,0.,1.);}`,
-      `in vec2 uv;flat in vec3 g;uniform vec3 ink,hot;out vec4 o;${GLYPH}
+  `in vec2 uv;flat in vec3 g;uniform vec3 ink,hot;out vec4 o;${GLYPH}
 void main(){float a=glyph(g.x,uv,dFdx(uv),dFdy(uv))*g.y;o=vec4(mix(ink,hot,g.z)*a,a);}`,
-    );
+);
+
+/** Characters set one by one in CSS pixels, refilled every frame. */
+export class Threads {
+  private readonly data: Float32Array;
+  private readonly vao: WebGLVertexArrayObject;
+  private readonly buffer: WebGLBuffer;
+  private count = 0;
+
+  /** `shader` is `THREADS`, linked. */
+  constructor(
+    private readonly gl: WebGL2RenderingContext,
+    private readonly shader: Program,
+    quad: WebGLBuffer,
+    private readonly most: number,
+  ) {
+    this.data = new Float32Array(most * EACH);
     ({ vao: this.vao, buffer: this.buffer } = instances(gl, quad, [4, 3]));
     gl.bufferData(gl.ARRAY_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW);
-    this.shader.use();
-    gl.uniform1fv(this.shader.at("ramp"), ramp);
+    shader.use();
+    gl.uniform1fv(shader.at("ramp"), RAMP);
   }
 
   colours(ink: readonly number[], hot: readonly number[]): void {
@@ -244,10 +206,11 @@ void main(){float a=glyph(g.x,uv,dFdx(uv),dFdy(uv))*g.y;o=vec4(mix(ink,hot,g.z)*
   }
 }
 
-/** Tells a screen reader the latest line, at most one every three seconds. */
-export function speaker(status: HTMLElement): (line: string) => void {
+/** Tells a screen reader the latest line, at most one every three seconds, until `signal`. */
+export function speaker(status: HTMLElement, signal: AbortSignal): (line: string) => void {
   let timer = 0;
   let last = -Infinity;
+  signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
   return (line) => {
     clearTimeout(timer);
     timer = window.setTimeout(

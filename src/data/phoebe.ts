@@ -23,7 +23,7 @@ const NAME = 22;
 /** Where each node hangs in a box, in pixels. A narrow box has one moon fewer. */
 export function ring(width: number, height: number): Ring {
   const count = width < 480 ? NODES - 1 : NODES;
-  const row = height < 250;
+  const row = height < 290;
   const size = row
     ? Math.min(width / (count * 2.45), (height - 76) / 2.3)
     : Math.min(width / (count === NODES ? 8.7 : 7.9), height / (count === NODES ? 7 : 7.4));

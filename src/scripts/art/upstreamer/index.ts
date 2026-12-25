@@ -6,9 +6,12 @@
 import { BENCHMARKS, COPY, SUBJECT, pickLanes } from "../../../data/upstreamer";
 import { clamp, smoothstep } from "../../clock";
 import { monoReady, token } from "../ink";
+import { written } from "./number";
 import { Spring } from "./spring";
+import { breather, brisk } from "../../spare";
 import { ROWS, flow, sheet } from "./water";
 import type { Art, ArtEnv } from "../art";
+import type { Metrics } from "./water";
 
 interface Lane {
   server: string;
@@ -26,12 +29,15 @@ interface Lane {
   seed: number;
   /** Has a number in this benchmark. */
   runs: boolean;
+  /** Its text is where it belongs. */
+  rests: boolean;
 }
 
 /** On a phone a lane needs height for a finger and not every server fits. */
 const phone = matchMedia("(max-width: 720px)");
 
 export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
+  const breathe = breather();
   const find = <T extends HTMLElement>(selector: string): T => root.querySelector<T>(selector)!;
   const field = find(".ups__field");
   const list = find(".ups__lanes");
@@ -51,16 +57,21 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
   let height = 0;
   let dpr = 1;
   let names = 0;
-  let metrics = { cell: 6, line: 8, dpr: 1, family, weight: 400 };
+  let metrics: Metrics;
+  /** What the present sheets were drawn for. */
+  let made: Metrics;
   let salmon: HTMLCanvasElement;
   let water: HTMLCanvasElement;
+  /** Counts the times the sheets were ordered; an order that is not the last one is dropped. */
+  let order = 0;
   let all = false;
   let against: Lane | undefined;
   const split = new Spring();
   const count = new Spring(benchmark.results[0]![1]);
-  let written = "";
+  let said = "";
 
-  const number = (value: number): string => Math.round(value).toLocaleString(copy.locale);
+  /** `shown` in the last frame; the page's own text only moves with it, or while a lane does. */
+  let seen = -1;
 
   const lanes = [...list.children].map((item, i): Lane => {
     const hit = document.createElement("button");
@@ -80,23 +91,24 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
       rank: i,
       seed: (i * 5) % ROWS,
       runs: true,
+      rests: false,
     };
   });
   const subject = lanes.find((lane) => lane.server === SUBJECT)!;
 
   /** The number of the subject, or how many times faster it is than the lane under the pointer. */
   const headline = (): void => {
-    let text = number(count.value);
+    let text = written(count.value, env.lang);
     let label: string = benchmark.unit?.[env.lang] ?? copy.unit;
     if (against) {
       const other = benchmark.results.find(([server]) => server === against!.server)![1];
-      const times =
+      const ratio =
         Math.floor((benchmark.results[0]![1] / other) * 10 + (benchmark.atLeast ? 0 : 0.5)) / 10;
-      text = `${times.toLocaleString(copy.locale, { minimumFractionDigits: 1 })}\u00d7`;
+      text = `${written(ratio, env.lang, 1)}\u00d7`;
       label = copy.times(against.server) + (benchmark.atLeast ? ` ${copy.orMore}` : "");
     }
-    if (text + label === written) return;
-    written = text + label;
+    if (text + label === said) return;
+    said = text + label;
     best.textContent = text;
     unit.textContent = label;
   };
@@ -112,6 +124,7 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
   /** Where every lane belongs for the benchmark and the size of the field. */
   const place = (snap: boolean): void => {
     if (!width) return;
+    if (snap) seen = -1;
     const narrow = phone.matches;
     const roomForAll = height >= 26 + 15.5 * (lanes.length - 1);
     const roomy = Math.floor((height - 44) / 29) + 1;
@@ -182,17 +195,18 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
       const value = benchmark.results[rank]?.[1];
       lane.rank = value === undefined ? behind++ : rank;
       lane.value.textContent =
-        value === undefined ? (benchmark.absent?.why[env.lang] ?? "") : number(value);
+        value === undefined ? (benchmark.absent?.why[env.lang] ?? "") : written(value, env.lang);
       lane.item.toggleAttribute("data-absent", value === undefined);
       if (value !== undefined) {
-        const times = (most / value).toLocaleString(copy.locale, { maximumFractionDigits: 1 });
-        lane.hit.ariaLabel = `${SUBJECT}: ${times}\u00d7 ${copy.times(lane.server)}`;
+        lane.hit.ariaLabel = `${SUBJECT}: ${written(most / value, env.lang, 1).replace(/\D0$/, "")}\u00d7 ${copy.times(lane.server)}`;
       }
     }
     list.append(...[...lanes].sort((a, b) => a.rank - b.rank).map((lane) => lane.item));
     count.target = most;
-    measure();
-    place(env.calm);
+    if (names) {
+      measure();
+      place(env.calm);
+    }
     if (env.calm) count.snap();
     headline();
     env.redraw();
@@ -221,17 +235,45 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
       compare(byTouch && lane === against ? undefined : lane);
     });
   }
-  document.addEventListener("pointerdown", (event) => {
-    if (against && !field.contains(event.target as Node)) compare(undefined);
-  });
+  document.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (against && !field.contains(event.target as Node)) compare(undefined);
+    },
+    { signal: env.signal },
+  );
 
-  const colours = (): void => {
-    salmon = sheet(token("--salmon", root), { ...metrics, weight: 700 });
-    water = sheet(token("--water", root), metrics);
+  const fit = (ratio: number): Metrics => {
+    const narrow = phone.matches;
+    const dpr = Math.min(ratio, narrow ? 3 : 2);
+    const line = Math.round((narrow ? 6.6 : 8) * dpr) / dpr;
+    return { cell: narrow ? 5 : 6, line, dpr, family, weight: 400 };
+  };
+
+  /** Draws the sheets a few rows at a time; until they are done the last ones serve. */
+  const colours = async (breathe = brisk()): Promise<void> => {
+    const mine = ++order;
+    const next = metrics;
+    const works = [
+      sheet(token("--salmon", root), { ...next, weight: 700 }),
+      sheet(token("--water", root), next),
+    ];
+    const done: HTMLCanvasElement[] = [];
+    for (const work of works) {
+      let step = work.next();
+      for (; !step.done; step = work.next()) {
+        await breathe();
+        if (mine !== order || env.signal.aborted) return;
+      }
+      done.push(step.value);
+    }
+    [salmon, water] = done as [HTMLCanvasElement, HTMLCanvasElement];
+    made = next;
+    env.redraw();
   };
 
   const draw = (lane: Lane, shown: number): void => {
-    const { cell, line } = metrics;
+    const { cell, line } = made;
     const deep = Math.max(
       1,
       Math.min(ROWS, Math.floor((lane.height.value * (lane === subject ? 0.98 : 0.74)) / line)),
@@ -257,22 +299,24 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
     }
   };
 
+  await breathe();
   show(benchmark.id);
+  metrics = fit(Math.min(devicePixelRatio || 1, 3));
+  await breathe();
+  await colours(breathe);
 
   return {
     resize(_width, _height, ratio) {
-      const narrow = phone.matches;
-      dpr = Math.min(ratio, narrow ? 3 : 2);
+      const next = fit(ratio);
+      dpr = next.dpr;
       names = parseFloat(getComputedStyle(root).getPropertyValue("--names"));
       measure();
-      const line = Math.round((narrow ? 6.6 : 8) * dpr) / dpr;
-      metrics = { cell: narrow ? 5 : 6, line, dpr, family, weight: 400 };
-      colours();
+      const same = next.cell === metrics.cell && next.dpr === metrics.dpr;
+      metrics = next;
+      if (!same) void colours();
       place(true);
     },
-    theme() {
-      colours();
-    },
+    theme: () => void colours(),
     frame(_time, step, shown) {
       ink.clearRect(0, 0, canvas.width, canvas.height);
       if (count.value !== count.target) {
@@ -282,6 +326,8 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
       }
       split.step(step, 12);
       const fast = (phone.matches ? 0.42 : 0.36) * width;
+      const arriving = shown !== seen;
+      seen = shown;
       for (const lane of lanes) {
         lane.y.step(step);
         lane.height.step(step);
@@ -291,13 +337,17 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
         const there = smoothstep(late, 0.62 + late, shown);
         lane.shift += (lane.length.value / width) * fast * step;
         draw(lane, there);
+        const { y, height, length, ink: strength } = lane;
+        const rests = y.still && height.still && length.still && strength.still;
+        if (rests && lane.rests && !arriving) continue;
+        lane.rests = rests;
         const { style } = lane.item;
         style.transform = `translateY(${lane.y.value.toFixed(2)}px)`;
         style.height = `${lane.height.value.toFixed(1)}px`;
         style.opacity = (lane.ink.value * there).toFixed(3);
         lane.value.style.transform = `translateX(${(lane.length.value * there).toFixed(1)}px)`;
       }
-      root.style.setProperty("--there", clamp(shown * 1.6 - 0.3).toFixed(3));
+      if (arriving) root.style.setProperty("--there", clamp(shown * 1.6 - 0.3).toFixed(3));
     },
   };
 }

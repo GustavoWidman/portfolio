@@ -1,6 +1,6 @@
-import { GLYPH } from "../coeus/gl";
+import { GLYPH, source } from "../coeus/gl";
 
-export const MOON_VERTEX = `
+const MOON_VERTEX = `
 layout(location=0) in vec2 q;uniform vec2 size;uniform vec4 at[6];out vec2 px;flat out int id;
 void main(){id=gl_InstanceID;vec4 m=at[id];px=(q*2.-1.)*(m.z+2.);vec2 p=m.xy+px*vec2(1.,-1.);
 gl_Position=vec4(p.x/size.x*2.-1.,1.-p.y/size.y*2.,0.,1.);}`;
@@ -10,7 +10,7 @@ gl_Position=vec4(p.x/size.x*2.-1.,1.-p.y/size.y*2.,0.,1.);}`;
  * round the equator with a dark sea below. It turns with the ground, so the newest sample
  * comes up on the right.
  */
-export const MOON_FRAGMENT = `
+const MOON_FRAGMENT = `
 in vec2 px;flat in int id;uniform vec4 at[6],now[6];uniform sampler2D land;
 uniform vec3 ground,paper,shade,ink,deep;uniform float time,dark,cell;
 out vec4 o;${GLYPH}
@@ -75,3 +75,5 @@ void main(){
   col=mix(col,ground,veil*mix(.74,.5,dark));
   float a=disc*at[id].w;o=vec4(col*a,a);
 }`;
+
+export const MOON = source(MOON_VERTEX, MOON_FRAGMENT);

@@ -1,10 +1,10 @@
-import { GLYPH } from "./gl";
+import { GLYPH, source } from "./gl";
 
 /** Everything is in units of the model until the last line; `view` is its place in pixels. */
 const VIEW = `uniform vec2 size;uniform vec4 view,cam;`;
 
 /** A wall or a lid of a machine: one quad, the characters are cut in the fragment shader. */
-export const WALL_VERTEX = `
+const WALL_VERTEX = `
 layout(location=0) in vec2 q;layout(location=1) in vec4 A;layout(location=2) in vec4 B;layout(location=3) in vec2 N;
 ${VIEW}uniform vec4 at[8];uniform float mirror;
 out vec2 uv;out float high;flat out int id,face;flat out vec2 span,cells;
@@ -20,7 +20,7 @@ void main(){
   gl_Position=vec4(p.x/size.x*2.-1.,1.-p.y/size.y*2.,0.,1.);
 }`;
 
-export const WALL_FRAGMENT = `
+const WALL_FRAGMENT = `
 in vec2 uv;in float high;flat in int id,face;flat in vec2 span,cells;
 uniform vec4 load[8],sign[8];uniform vec3 ground,paper,shade,ink,deep,hot;uniform float mirror,time,dark;
 out vec4 o;${GLYPH}
@@ -84,11 +84,11 @@ void main(){
 }`;
 
 /** The water: contour lines of the distance to the nearest machine, broken into characters. */
-export const WATER_VERTEX = `
+const WATER_VERTEX = `
 layout(location=0) in vec2 q;uniform vec2 size;out vec2 px;
 void main(){px=vec2(q.x,1.-q.y)*size;gl_Position=vec4(q*2.-1.,0.,1.);}`;
 
-export const WATER_FRAGMENT = `
+const WATER_FRAGMENT = `
 in vec2 px;${VIEW}uniform vec4 at[8],ring[4];uniform vec2 half_[8],cell;uniform vec3 ink;uniform float time,calm;
 out vec4 o;${GLYPH}
 float reach(vec2 g){
@@ -119,3 +119,6 @@ void main(){
   float t=glyph(code,vec2(f.x,1.-f.y),vec2(1./cell.x,0.)*dFdx(px.x),vec2(0.,1./cell.y)*abs(dFdy(px.y)))*fade*calm;
   o=vec4(ink*t,t);
 }`;
+
+export const WALLS = source(WALL_VERTEX, WALL_FRAGMENT);
+export const WATER = source(WATER_VERTEX, WATER_FRAGMENT);

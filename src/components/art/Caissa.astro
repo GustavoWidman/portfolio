@@ -23,7 +23,7 @@ const ranks = [4, 3, 2, 1, 0].map((row) => row + FIRST_RANK);
 <div class="caissa" data-art="caissa" role="group" aria-label={pick(CAISSA_WORDS.board, lang)}>
   <div class="caissa__board">
     <pre class="caissa__still" aria-hidden="true">{STILL_ROWS.join("\n")}</pre>
-    <canvas aria-hidden="true"></canvas>
+    <canvas data-blank aria-hidden="true"></canvas>
     {
       ranks.flatMap((rank) =>
         [...FILES].map((file) => (

@@ -21,13 +21,13 @@ const levels = [1, 0.5, 0.3, 0, 0, 0.34, 0.62];
 const CUT = 4;
 const f = (n: number): string => n.toFixed(2);
 
-/** The matrix of a wall: x along it, y up from the water. `side` is -1 for the reflection. */
-function wall({ r, d, w, p }: Machine, right: boolean, side = 1): string {
+/** The matrix of a wall: x along it, y up from the water. */
+function wall({ r, d, w, p }: Machine, right: boolean): string {
   const [u, v] = [right ? w / 2 : -w / 2, -p / 2];
   const x = ox + (r + u * ca + v * sa) * s;
   const y = oy - (d - u * sa + v * ca) * sp * s;
   const [a, b] = right ? [sa * s, -ca * sp * s] : [ca * s, sa * sp * s];
-  return `matrix(${[a, b, 0, cp * s * side, x, y].map(f).join(" ")})`;
+  return `matrix(${[a, b, 0, -cp * s, x, y].map(f).join(" ")})`;
 }
 function lid({ r, d, w, p, h }: Machine): string {
   const x = ox + (r + (-w / 2) * ca + (p / 2) * sa) * s;
@@ -54,7 +54,7 @@ const PATTERNS = [
 <div class="coeus" data-art="coeus" data-words={JSON.stringify(words.live)}>
   <p class="coeus__spoken">{words.about}</p>
   <div class="coeus__scene">
-    <svg class="coeus__still" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} aria-hidden="true">
+    <svg class="drawn coeus__still" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} aria-hidden="true">
       <defs>
         {
           PATTERNS.map(([name, one, two]) => (
@@ -75,27 +75,23 @@ const PATTERNS = [
           const next = level > 0.55;
           return (
             <g opacity={i === CUT ? 0.55 : 1}>
-              {[-1, 1].map((side) => (
-                <g opacity={side < 0 ? 0.16 : 1}>
-                  {[false, true].map((right) => {
-                    const span = right ? p : w;
-                    return (
-                      <g transform={wall(machine, right, -side)}>
+              {[false, true].map((right) => {
+                const span = right ? p : w;
+                return (
+                      <g transform={wall(machine, right)}>
                         <rect width={span} height={h} class={right ? "coeus__shade" : "coeus__body"} />
                         <rect width={span} height={h} fill={`url(#coeus-${right ? "side" : "front"})`} />
                         {level > 0 && <rect width={span} height={h * level} class={right ? "coeus__wet coeus__wet--side" : "coeus__wet"} />}
                         {level > 0 && <rect width={span} height={h * level} fill="url(#coeus-hot)" />}
                         {!right && <rect x="0.1" y={h - 0.42} width={w - 0.2} height="0.32" class={next ? "coeus__sign coeus__sign--new" : "coeus__sign"} />}
-                        {!right && side > 0 && (
+                        {!right && (
                           <text class={next ? "coeus__version coeus__version--new" : "coeus__version"} x={w * 50} y={-(h - 0.35) * 100} font-size="30" transform="scale(0.01 -0.01)">
                             v{FIRST_VERSION + Number(next)}
                           </text>
                         )}
                       </g>
-                    );
-                  })}
-                </g>
-              ))}
+                );
+              })}
               <g transform={lid(machine)}>
                 <rect width={w} height={p} class="coeus__top" />
                 <rect width={w} height={p} fill={`url(#coeus-${full ? "hot" : "lid"})`} opacity={full ? 0.6 : 1} />
@@ -107,7 +103,7 @@ const PATTERNS = [
       <path class="coeus__line" d={`M${f(ox)} ${f(oy)}V${f(oy - MAST * cp * s)}`} stroke-width="4" />
       {machines.map((machine, i) => <path class="coeus__line" d={line(machine, i)} stroke-dasharray="5 3" stroke-width="1.6" />)}
     </svg>
-    <canvas aria-hidden="true"></canvas>
+    <canvas data-blank aria-hidden="true"></canvas>
     <div class="coeus__racks">
       {
         racks.map((rack) => (

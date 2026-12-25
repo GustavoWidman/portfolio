@@ -5,6 +5,7 @@
  * (see `engrave.ts`).
  */
 import { SX, SY, cellInk, pickGlyph, random } from "./engrave";
+import type { Work } from "./engrave";
 
 /** Layer 0 is the tree itself, 1 to 3 the roots of a service. */
 export const LAYERS = 4;
@@ -19,7 +20,7 @@ interface Box {
   h: number;
 }
 
-export interface Layout {
+interface Layout {
   ground: number;
   /** Where each service's button is centred, and where each record hangs. */
   buttons: Point[];
@@ -231,7 +232,7 @@ const TALL: Layout = {
   ],
 };
 
-export interface Strand {
+interface Strand {
   layer: number;
   parent: number;
   /** x, y, radius and distance from the foot of the tree, per step. */
@@ -277,7 +278,7 @@ export interface Labels {
 /** The layout of a picture that is `wide`, for the markup that lies on it. */
 export const layoutOf = (wide: boolean): Layout => (wide ? WIDE : TALL);
 
-export function plant(cols: number, rows: number, wide: boolean, labels: Labels): Tree {
+export function* plant(cols: number, rows: number, wide: boolean, labels: Labels): Work<Tree> {
   const w = cols * SX;
   const h = rows * SY;
   const layout = layoutOf(wide);
@@ -404,7 +405,9 @@ export function plant(cols: number, rows: number, wide: boolean, labels: Labels)
     return found;
   };
 
-  const mains = layout.strands.map(({ layer, r, end, path }) => {
+  const mains: number[] = [];
+  for (const { layer, r, end, path } of layout.strands) {
+    yield;
     const xy = spline(path, w, h);
     // Roots wander; the more, the farther from the tree.
     const p = rand() * 6;
@@ -420,17 +423,11 @@ export function plant(cols: number, rows: number, wide: boolean, labels: Labels)
     const down = path.at(-1)![1] > path[0]![1];
     // A root that starts below the ground forks off the one it starts on.
     const from = down && path[0]![1] > layout.ground ? forkOf(layer, xy[0]!, xy[1]!) : undefined;
-    return add(
-      layer,
-      from?.id ?? -1,
-      xy,
-      r * scale,
-      end,
-      from?.along ?? (down ? -toFoot : 0),
-      down ? 1.25 : 1.05,
-    );
-  });
+    const along = from?.along ?? (down ? -toFoot : 0);
+    mains.push(add(layer, from?.id ?? -1, xy, r * scale, end, along, down ? 1.25 : 1.05));
+  }
   for (const id of mains) {
+    yield;
     const { points, length, layer } = strands[id]!;
     let from = 0;
     if (layer || points[(length - 1) * 4 + 1]! > foot)
@@ -456,12 +453,12 @@ const LIGHT = [-0.58, -0.52, 0.63] as const;
  * instead of the shadow, for light characters on a dark ground. `spans` receives, per layer
  * and character, how far along the roots of that layer it lies.
  */
-export function paint(
+export function* paint(
   tree: Tree,
   alive: number,
   dark: boolean,
   spans?: Float32Array[],
-): Float32Array {
+): Work<Float32Array> {
   const w = tree.cols * SX;
   const h = tree.rows * SY;
   const field = new Float32Array(w * h);
@@ -481,6 +478,7 @@ export function paint(
   for (const id of order) {
     const strand = tree.strands[id]!;
     if (!(alive & (1 << strand.layer))) continue;
+    yield;
     const { points, length, parent } = strand;
     let x0 = Infinity,
       x1 = 0,
@@ -585,14 +583,26 @@ export interface Print {
 }
 
 /** The characters of a field, row by row. */
-export function print(field: Float32Array, cols: number, rows: number): Print {
+export function* print(field: Float32Array, cols: number, rows: number): Work<Print> {
   const codes = new Uint8Array(cols * rows);
   const tones = new Uint8Array(cols * rows);
-  for (let row = 0, k = 0; row < rows; row++)
+  for (let row = 0, k = 0; row < rows; row++) {
+    yield;
     for (let col = 0; col < cols; col++, k++) {
       codes[k] = pickGlyph(field, cols * SX, col, row);
       const ink = cellInk(field, cols * SX, col, row);
       tones[k] = ink > 0.52 ? 3 : ink > 0.34 ? 2 : ink > 0.2 ? 1 : 0;
     }
+  }
   return { codes, tones };
+}
+
+/** The characters of the tree with the layers in `alive`; see `paint`. */
+export function* engrave(
+  tree: Tree,
+  alive: number,
+  dark: boolean,
+  spans?: Float32Array[],
+): Work<Print> {
+  return yield* print(yield* paint(tree, alive, dark, spans), tree.cols, tree.rows);
 }

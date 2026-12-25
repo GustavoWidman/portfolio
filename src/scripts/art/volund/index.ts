@@ -7,6 +7,7 @@ import { RUNS, SPEED_SCALE, speedupAt, TIME_SCALE } from "../../../data/volund";
 import { clamp, damp, mix, smoothstep } from "../../clock";
 import { Pen } from "../gungnir/pen";
 import { monoReady } from "../ink";
+import { trace } from "./trace";
 import type { MountArt } from "../art";
 
 const [DASH, WAVE, DOT, BAR, STEP] = [0, 1, 2, 3, 4];
@@ -34,14 +35,16 @@ export const mount: MountArt = async (root, env) => {
   let line = 0;
   let dirty = true;
 
-  new IntersectionObserver(
-    (entries, observer) => {
+  const sight = new IntersectionObserver(
+    (entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
-      observer.disconnect();
+      sight.disconnect();
       started = true;
     },
     { threshold: 0.4 },
-  ).observe(plot);
+  );
+  sight.observe(plot);
+  env.signal.addEventListener("abort", () => sight.disconnect(), { once: true });
 
   const across = (seconds: number): number =>
     ((seconds - TIME_SCALE[0]) / (TIME_SCALE[1] - TIME_SCALE[0])) * pen.width;
@@ -81,18 +84,12 @@ export const mount: MountArt = async (root, env) => {
     const box = plot.getBoundingClientRect();
     return clamp((event.clientX - box.left) / box.width) * TIME_SCALE[1];
   };
-  let leaving = 0;
-  const point = (event: PointerEvent): void => {
-    clearTimeout(leaving);
-    if (drawn === 1) show(under(event));
-  };
-  plot.addEventListener("pointermove", point);
-  plot.addEventListener("pointerdown", point);
-  plot.addEventListener("pointerleave", (event) => {
-    // A finger covers what it points at: the reading stays a while after it lifts.
-    clearTimeout(leaving);
-    leaving = window.setTimeout(() => show(-1), event.pointerType === "mouse" ? 0 : 2600);
-  });
+  trace(
+    plot,
+    (event) => drawn === 1 && show(under(event)),
+    () => show(-1),
+    env.signal,
+  );
   slider.addEventListener("input", () => show(Number(slider.value) * 60));
   slider.addEventListener(
     "focus",
@@ -111,9 +108,8 @@ export const mount: MountArt = async (root, env) => {
       dirty = true;
     },
     frame(_time, dt) {
-      if (env.calm) drawn = 1;
-      else if (started && drawn < 1) {
-        drawn = Math.min(1, drawn + dt / 2.6);
+      if (drawn < 1 && (started || env.calm)) {
+        drawn = env.calm ? 1 : Math.min(1, drawn + dt / 2.6);
         dirty = true;
       }
       const wanted = read >= 0 ? 1 : 0;

@@ -23,17 +23,9 @@
   margin: 0;
   overflow: hidden;
   color: var(--water);
+  font-size: min(calc(100cqw / 50.4), calc(100cqh / 44));
   line-height: 1;
   font-variant-ligatures: none;
-}
-
-.norn__still--wide {
-  font-size: min(calc(100cqw / 72), calc(100cqh / 56));
-}
-
-.norn__still--tall {
-  display: none;
-  font-size: min(calc(100cqw / 50.4), calc(100cqh / 44));
 }
 
 .norn[data-live] .norn__still {
@@ -131,15 +123,13 @@
   text-align: center;
 }
 
+/* The still is the tree of a narrow stage, whatever its width. */
+.norn:not([data-live]) :is(button, .norn__record) {
+  top: var(--ty);
+  left: var(--tx);
+}
+
 @container (max-width: 560px) {
-  .norn__still--wide {
-    display: none;
-  }
-
-  .norn__still--tall {
-    display: block;
-  }
-
   .norn button,
   .norn__record {
     top: var(--ty);

@@ -2,23 +2,28 @@ import { fleet as place, frame, MAST, VIEW } from "../../../data/coeus";
 import type { Machine } from "../../../data/coeus";
 import type { CoeusWords } from "../../../data/coeus-words";
 import { clamp, damp, mix, smoothstep } from "../../clock";
+import { breather } from "../../spare";
 import type { Art, ArtEnv } from "../art";
 import { monoReady } from "../ink";
+import { link } from "../link";
+import { pace } from "../pace";
 import { Fleet } from "./fleet";
 import {
   blend,
   context,
   inks,
   instances,
-  program,
+  RAMP,
   settle,
   sheet,
   speaker,
   square,
   Threads,
+  THREADS,
 } from "./gl";
 import type { Colour } from "./gl";
-import { WALL_FRAGMENT, WALL_VERTEX, WATER_FRAGMENT, WATER_VERTEX } from "./shaders";
+import type { Program } from "../link";
+import { WALLS, WATER } from "./shaders";
 
 const MAST_ID = 7;
 const RINGS = 4;
@@ -45,17 +50,19 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
   const canvas = root.querySelector("canvas")!;
   const racks = [...root.querySelectorAll<HTMLButtonElement>("[data-rack]")];
   const tags = racks.map((rack) => rack.querySelector<HTMLElement>("i")!);
+  const breathe = breather();
   const gl = context(canvas);
-  const ramp = sheet(gl, family);
+  await breathe();
+  const linking = link(gl, [WALLS, WATER, THREADS]);
+  sheet(gl, family);
+  const [walls, water, strings] = (await linking) as [Program, Program, Program];
   const quad = square(gl);
-  const walls = program(gl, WALL_VERTEX, WALL_FRAGMENT);
-  const water = program(gl, WATER_VERTEX, WATER_FRAGMENT);
-  const threads = new Threads(gl, quad, 900, ramp);
+  const threads = new Threads(gl, strings, quad, 900);
   const wall = instances(gl, quad, [4, 4, 2]);
   const flat = instances(gl, quad, [1]);
   for (const shader of [walls, water]) {
     shader.use();
-    gl.uniform1fv(shader.at("ramp"), ramp);
+    gl.uniform1fv(shader.at("ramp"), RAMP);
     gl.uniform4f(shader.at("cam"), VIEW.ca, VIEW.sa, VIEW.cp, VIEW.sp);
   }
 
@@ -82,9 +89,15 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
   }));
   const shownTag = racks.map(() => "");
   let over = -1;
+  let busy = false;
+  /** The last frame asked for. */
+  let arrived = false;
+  let moment = 0;
+  let seen = 1;
+  const due = pace();
 
   const status = root.querySelector<HTMLElement>("[data-say]")!;
-  const speak = speaker(root.querySelector("[role=status]")!);
+  const speak = speaker(root.querySelector("[role=status]")!, env.signal);
   // Every line gets time to be read; of those that pile up, the oldest is dropped.
   const queue: string[] = [];
   let dwell = 0;
@@ -217,14 +230,19 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
     model.still = env.calm;
     if (!env.calm) model.step(step);
     tell(step);
-    machines.forEach((_, i) => {
+    busy = false;
+    for (let i = 0; i < machines.length; i++) {
       const rack = model.racks[i]!;
       const line = lines[i]!;
       const target = rack.net ? 0.07 : 1.25;
-      if (env.calm) Object.assign(line, { sag: target, hum: 0, bob: 0, dim: rack.net ? 0 : 1 });
-      else {
+      if (env.calm) {
+        line.sag = target;
+        line.hum = line.bob = 0;
+        line.dim = rack.net ? 0 : 1;
+      } else {
         // Falls slowly, snaps back tight.
-        const [pull, drag] = rack.net ? [190, 13] : [26, 5.5];
+        const pull = rack.net ? 190 : 26;
+        const drag = rack.net ? 13 : 5.5;
         line.speed += ((target - line.sag) * pull - line.speed * drag) * step;
         line.sag += line.speed * step;
         line.bobSpeed += (-line.bob * 70 - line.bobSpeed * 7) * step;
@@ -233,12 +251,18 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
         line.dim = damp(line.dim, rack.net || rack.doing !== "idle" ? 0 : 1, 3, step);
       }
       line.warm = damp(line.warm, over === i ? 1 : 0, 12, step || 1);
+      busy ||=
+        rack.order > 0 ||
+        rack.doing === "rising" ||
+        rack.doing === "draining" ||
+        Math.abs(line.speed) + Math.abs(line.bobSpeed) + line.hum > 0.02 ||
+        Math.abs(line.warm - (over === i ? 1 : 0)) > 0.01;
       const tag = rack.doing === "lost" ? String(Math.max(1, Math.ceil(rack.wait))) : "";
       if (tag !== shownTag[i]) {
         shownTag[i] = tag;
         tags[i]!.textContent = tag;
       }
-    });
+    }
     for (let i = 0; i < RINGS; i++) {
       rings[i * 4 + 2]! += step;
       rings[i * 4 + 3]! *= Math.exp(-1.5 * step);
@@ -254,40 +278,94 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
     const { ox, oy, s } = view;
     const top = mix(-0.1, MAST, tight);
     const end = at[i * 4 + 1]! + machine.h;
-    const [r1, d1] = [machine.r, machine.d + machine.p * 0.18];
+    const r1 = machine.r;
+    const d1 = machine.d + machine.p * 0.18;
     const size = clamp(s * 0.125, 7.5, 13);
     const gap = size * 0.66;
     const run =
       Math.hypot(r1 * s, ((top - end) * VIEW.cp - d1 * VIEW.sp) * s) + Math.abs(line.sag) * s * 1.3;
     const count = Math.max(4, Math.round(run / gap));
-    const spot = (k: number, out: { x: number; y: number }): void => {
-      const belly = 4 * k * (1 - k);
-      const hum = line.hum * 0.05 * Math.sin(k * Math.PI * 3) * Math.sin(time * 46);
-      const y = Math.max(0.015, mix(top, end, k) - belly * line.sag + hum);
-      // A slack line that would hang straight down swings out to the side.
-      out.x = ox + (r1 * k + belly * Math.max(0, line.sag - 0.1) * 0.34 * (r1 < 0 ? -1 : 1)) * s;
-      out.y = oy - (y * VIEW.cp + d1 * k * VIEW.sp) * s;
-    };
-    const here = { x: 0, y: 0 };
-    const next = { x: 0, y: 0 };
-    spot(0, here);
+    // A slack line that would hang straight down swings out to the side.
+    const aside = Math.max(0, line.sag - 0.1) * 0.34 * (r1 < 0 ? -1 : 1);
+    const hum = line.hum * 0.05 * Math.sin(time * 46);
     const head = rack.order > 0 ? rack.order / 0.7 : -1;
-    for (let j = 0; j < count; j++) {
-      const k = (j + 1) / count;
-      spot(k, next);
+    let x0 = ox;
+    let y0 = oy - Math.max(0.015, top) * VIEW.cp * s;
+    for (let j = 1; j <= count; j++) {
+      const k = j / count;
+      const belly = 4 * k * (1 - k);
+      const y = Math.max(
+        0.015,
+        mix(top, end, k) - belly * line.sag + hum * Math.sin(k * Math.PI * 3),
+      );
+      const x1 = ox + (r1 * k + belly * aside) * s;
+      const y1 = oy - (y * VIEW.cp + d1 * k * VIEW.sp) * s;
       const near = head < 0 ? 0 : Math.exp(-(((k - head) * run) ** 2) / 260);
       threads.add(
-        (here.x + next.x) / 2,
-        (here.y + next.y) / 2,
-        Math.atan2(next.y - here.y, next.x - here.x),
+        (x0 + x1) / 2,
+        (y0 + y1) / 2,
+        Math.atan2(y1 - y0, x1 - x0),
         size * (1 + near * 0.55),
         near > 0.45 ? PULSE_GLYPH : ROPE_GLYPH,
         tight * tight * mix(env.dark ? 0.75 : 0.85, 0.36, line.dim) + near * 0.4,
         near,
       );
-      here.x = next.x;
-      here.y = next.y;
+      x0 = x1;
+      y0 = y1;
     }
+  };
+
+  /** They come up out of the water, the mast first, then the far machines before the near. */
+  const risen = (from: number, shown: number): number => {
+    const t = smoothstep(from, from + 0.5, shown);
+    return 1 - (1 - t) * (1 - t);
+  };
+
+  const draw = (time: number, shown: number): void => {
+    for (let i = 0; i < machines.length; i++) {
+      const machine = machines[i]!;
+      const rack = model.racks[i]!;
+      const line = lines[i]!;
+      const up = risen(0.12 + (0.3 * (2.4 - machine.d)) / 4.8, shown);
+      const k = i * 4;
+      at[k + 1] = (up - 1) * (machine.h + 0.1) + line.bob * 0.35 + line.warm * 0.05;
+      at[k + 3] = up;
+      load[k] = rack.level;
+      load[k + 1] = clamp(rack.heat);
+      load[k + 2] = line.dim;
+      load[k + 3] = line.warm;
+      sign[k] = rack.runs;
+      sign[k + 1] = rack.takes;
+    }
+    at[MAST_ID * 4 + 1] = (risen(0, shown) - 1) * MAST;
+
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    walls.use();
+    gl.uniform4fv(walls.at("at"), at);
+    gl.uniform4fv(walls.at("load"), load);
+    gl.uniform4fv(walls.at("sign"), sign);
+    gl.uniform1f(walls.at("time"), env.calm ? 0 : time % 1000);
+    gl.uniform1f(walls.at("mirror"), -1);
+    gl.bindVertexArray(wall.vao);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, faces);
+
+    water.use();
+    gl.uniform4fv(water.at("at"), at);
+    gl.uniform4fv(water.at("ring"), rings);
+    gl.uniform1f(water.at("time"), env.calm ? 0 : time % 1000);
+    gl.uniform1f(water.at("calm"), smoothstep(0.05, 0.6, shown));
+    gl.bindVertexArray(flat.vao);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1);
+
+    walls.use();
+    gl.uniform1f(walls.at("mirror"), 1);
+    gl.bindVertexArray(wall.vao);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, faces);
+
+    const tight = smoothstep(0.62, 0.98, shown);
+    if (tight > 0) for (let i = 0; i < machines.length; i++) rope(i, time, tight);
+    threads.draw();
   };
 
   theme();
@@ -331,58 +409,17 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
         gl.uniform2fv(shader.at("half_"), halves);
       }
       threads.resize(w, h);
+      // A new size empties the canvas. The very first draw makes the browser finish the shaders,
+      // which is better done out of sight than on arrival.
+      draw(moment, seen);
+      if (!arrived) gl.clear(gl.COLOR_BUFFER_BIT);
     },
     frame(time, step, shown) {
+      arrived = true;
+      moment = time;
+      seen = shown;
       simulate(step);
-      // They come up out of the water, the mast first, then the far machines before the near.
-      const risen = (from: number): number => {
-        const t = smoothstep(from, from + 0.5, shown);
-        return 1 - (1 - t) * (1 - t);
-      };
-      machines.forEach((machine, i) => {
-        const rack = model.racks[i]!;
-        const line = lines[i]!;
-        const up = risen(0.12 + (0.3 * (2.4 - machine.d)) / 4.8);
-        at[i * 4 + 1] = (up - 1) * (machine.h + 0.1) + line.bob * 0.35 + line.warm * 0.05;
-        at[i * 4 + 3] = up;
-        const k = i * 4;
-        load[k] = rack.level;
-        load[k + 1] = clamp(rack.heat);
-        load[k + 2] = line.dim;
-        load[k + 3] = line.warm;
-        sign[k] = rack.runs;
-        sign[k + 1] = rack.takes;
-      });
-      const mast = risen(0);
-      at[MAST_ID * 4 + 1] = (mast - 1) * MAST;
-
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      walls.use();
-      gl.uniform4fv(walls.at("at"), at);
-      gl.uniform4fv(walls.at("load"), load);
-      gl.uniform4fv(walls.at("sign"), sign);
-      gl.uniform1f(walls.at("time"), env.calm ? 0 : time % 1000);
-      gl.uniform1f(walls.at("mirror"), -1);
-      gl.bindVertexArray(wall.vao);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, faces);
-
-      water.use();
-      gl.uniform4fv(water.at("at"), at);
-      gl.uniform4fv(water.at("ring"), rings);
-      gl.uniform1f(water.at("time"), env.calm ? 0 : time % 1000);
-      gl.uniform1f(water.at("calm"), smoothstep(0.05, 0.6, shown));
-      gl.bindVertexArray(flat.vao);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1);
-
-      walls.use();
-      gl.uniform1f(walls.at("mirror"), 1);
-      gl.bindVertexArray(wall.vao);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, faces);
-
-      const tight = smoothstep(0.62, 0.98, shown);
-      if (tight > 0) machines.forEach((_, i) => rope(i, time, tight));
-      threads.draw();
+      if (due(time, step, busy || shown < 1)) draw(time, shown);
     },
   };
 }

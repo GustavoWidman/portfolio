@@ -1,22 +1,42 @@
 import { NORN_LINES, SERVICES } from "../../../data/norn";
 import { pick } from "../../../data/types";
 import { clamp, damp } from "../../clock";
+import { breather, idler, spare } from "../../spare";
 import { monoReady, token } from "../ink";
+import { finish, unhurried } from "./engrave";
 import { labelsFor } from "./labels";
 import { drawSheet, stamp } from "./sheet";
-import { ALL, LAYERS, paint, plant, print } from "./tree";
+import { ALL, LAYERS, engrave, plant } from "./tree";
 import type { Art, ArtEnv } from "../art";
+import type { Work } from "./engrave";
 import type { Sheet } from "./sheet";
 import type { Print, Tree } from "./tree";
 
 /** Seconds a root takes to wither and to grow back. */
 const WITHER = 1.5;
 const GROW = 1.9;
+/** Frames the tree takes at least to be drawn as it arrives, and in the colours of another theme. */
+const ARRIVE = 26;
+const REDRAW = 12;
 /** Crumbs beyond the front of a moving root, in samples. */
 const CRUMBS = 16;
 const CRUMB = [46, 39, 44, 96, 46, 58];
+/** Set in the key of an engraving made for the dark theme. */
+const DARK = 1 << LAYERS;
 
 const ease = (t: number): number => t * t * (3 - 2 * t);
+
+/** The characters of the picture and where they lie on the canvas. */
+interface Grid {
+  width: number;
+  height: number;
+  wide: boolean;
+  ratio: number;
+  cw: number;
+  ch: number;
+  cols: number;
+  rows: number;
+}
 
 interface Root {
   item: HTMLElement;
@@ -39,17 +59,30 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
   const pen = canvas.getContext("2d")!;
   const font = await monoReady();
 
+  let grid: Grid | undefined;
   let tree: Tree | undefined;
   let sheet: Sheet | undefined;
-  let ratio = 1;
   let left = 0;
+  /** Distance from the foot of the tree to its farthest tip. */
+  let far = 0;
   let spans: Float32Array[] = [];
+  /** How far from the foot it is drawn, and the characters that lie at each distance. */
+  let reached = 0;
+  let crowd = new Uint16Array(0);
+  /** A whole tree is being drawn again in other colours. */
+  let again = false;
   let drawn = new Uint16Array(0);
   /** Nothing moves: the last frame is the picture. */
   let settled = false;
-  let rest = 0;
-  /** The engraving for every set of living roots met so far. */
-  const prints = new Map<number, Print>();
+  /** Counts the trees begun; only the last one is finished. */
+  let crop = 0;
+  /** The engraving for every set of living roots met so far, and the ones being made. */
+  let prints = new Map<number, Print>();
+  let jobs = new Map<number, Work<Print>>();
+  /** Engraving ahead is under way, or done for the present picture. */
+  let busy = false;
+  let ready = false;
+  let moving = false;
 
   const roots = SERVICES.map((service, k): Root => {
     const item = root.querySelector<HTMLElement>(`[data-service="${service.id}"]`)!;
@@ -94,10 +127,10 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
 
   /** The living root under the pointer: it can be pressed like its name. */
   const under = (event: MouseEvent): Root | undefined => {
-    if (!tree || !sheet) return undefined;
+    if (!tree || !grid) return undefined;
     const box = canvas.getBoundingClientRect();
-    const col = Math.floor(((event.clientX - box.left) * ratio - left) / sheet.cw);
-    const row = Math.floor(((event.clientY - box.top) * ratio) / sheet.ch);
+    const col = Math.floor(((event.clientX - box.left) * grid.ratio - left) / grid.cw);
+    const row = Math.floor(((event.clientY - box.top) * grid.ratio) / grid.ch);
     if (col < 0 || col >= tree.cols || row < 0 || row >= tree.rows) return undefined;
     return roots.find(
       (self) => self.alive && spans[self.layer]![row * tree!.cols + col]! < Infinity,
@@ -114,33 +147,127 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
   });
   canvas.addEventListener("pointerleave", () => hover());
 
+  const keyOf = (alive: number, dark: boolean): number => (dark ? alive | DARK : alive);
+  const work = (key: number): Work<Print> => {
+    let job = jobs.get(key);
+    if (!job) jobs.set(key, (job = engrave(tree!, key & ALL, key >= DARK)));
+    return job;
+  };
+  /** The engraving for a set of living roots, now, however far it has got. */
   const printOf = (alive: number): Print => {
-    let known = prints.get(alive);
+    const key = keyOf(alive, env.dark);
+    let known = prints.get(key);
     if (!known) {
-      known = print(paint(tree!, alive, env.dark), tree!.cols, tree!.rows);
-      prints.set(alive, known);
+      prints.set(key, (known = finish(work(key))));
+      jobs.delete(key);
     }
     return known;
   };
 
+  /** What may be shown next: the picture in the other theme, and after a press on each root. */
+  const wanted = (): number | undefined => {
+    let alive = 1;
+    for (const self of roots) if (self.alive) alive |= 1 << self.layer;
+    const next = [keyOf(alive, env.dark), keyOf(alive, !env.dark)];
+    for (const self of roots) next.push(keyOf(alive ^ (1 << self.layer), env.dark));
+    return next.find((key) => !prints.has(key));
+  };
+  /** Engraves ahead while nothing moves. */
+  const prepare = async (): Promise<void> => {
+    if (ready || busy) return;
+    busy = true;
+    await spare();
+    const rest = idler();
+    const mine = crop;
+    const over = (): boolean => env.signal.aborted || mine !== crop || moving;
+    let key = wanted();
+    while (key !== undefined && !over()) {
+      const print = await unhurried(work(key), rest, over);
+      if (print) {
+        prints.set(key, print);
+        jobs.delete(key);
+      }
+      key = wanted();
+    }
+    ready = key === undefined;
+    busy = false;
+  };
+
+  /** Cuts the characters in the colours of the theme and starts the picture over. */
   const ink = (): void => {
-    if (!tree) return;
-    const cw = sheet!.cw;
-    sheet = drawSheet(cw, sheet!.ch, font, [
-      { color: `color-mix(in oklab, ${token("--water", root)} 62%, ${token("--tint", root)})` },
-      { color: `color-mix(in oklab, ${token("--water", root)} 82%, ${token("--tint", root)})` },
-      { color: token("--water", root) },
-      { color: token("--fg", root), bold: true },
-      { color: token("--fg", root), bold: true },
+    if (!tree || !grid) return;
+    const water = token("--water", root);
+    const tint = token("--tint", root);
+    const fg = token("--fg", root);
+    sheet = drawSheet(grid.cw, grid.ch, font, [
+      { color: `color-mix(in oklab, ${water} 62%, ${tint})` },
+      { color: `color-mix(in oklab, ${water} 82%, ${tint})` },
+      { color: water },
+      { color: fg, bold: true },
+      { color: fg, bold: true },
     ]);
-    prints.clear();
-    spans = Array.from({ length: LAYERS }, () =>
-      new Float32Array(tree!.cols * tree!.rows).fill(Infinity),
-    );
-    prints.set(ALL, print(paint(tree, ALL, env.dark, spans), tree.cols, tree.rows));
-    drawn = new Uint16Array(tree.cols * tree.rows);
+    drawn.fill(0);
+    again = reached >= far + CRUMBS;
+    reached = 0;
     settled = false;
     pen.clearRect(0, 0, canvas.width, canvas.height);
+  };
+
+  const measure = (): Grid | undefined => {
+    const width = picture.clientWidth;
+    const height = picture.clientHeight;
+    if (!width || !height) return undefined;
+    const wide = width > 560;
+    const ratio = Math.min(devicePixelRatio || 1, 2);
+    const target = wide ? (ratio > 1.4 ? 4.8 : 5.4) : width / 84;
+    const cw = Math.max(4, Math.round(target * ratio));
+    const ch = Math.round((cw * 5) / 3);
+    const [w, h] = [Math.round(width * ratio), Math.round(height * ratio)];
+    const [cols, rows] = [Math.floor(w / cw), Math.floor(h / ch)];
+    return { width: w, height: h, wide, ratio, cw, ch, cols, rows };
+  };
+
+  /** Grows the tree for the size of the picture; the last one stays until it is ready. */
+  const grow = async (): Promise<void> => {
+    const size = measure();
+    if (!size || (grid && size.width === grid.width && size.height === grid.height)) return;
+    const mine = ++crop;
+    const over = (): boolean => env.signal.aborted || mine !== crop;
+    const breathe = breather();
+    const { cols, rows, cw, ratio, wide } = size;
+    const planted = await unhurried(
+      plant(cols, rows, wide, labelsFor(cw / ratio, wide)),
+      breathe,
+      over,
+    );
+    if (!planted) return;
+    const { dark } = env;
+    const lengths = Array.from({ length: LAYERS }, () =>
+      new Float32Array(cols * rows).fill(Infinity),
+    );
+    const whole = await unhurried(engrave(planted, ALL, dark, lengths), breathe, over);
+    if (!whole) return;
+    await breathe();
+    if (over()) return;
+    tree = planted;
+    grid = size;
+    spans = lengths;
+    far = Math.max(...planted.reach);
+    crowd = new Uint16Array(Math.ceil(far) + 1);
+    for (let k = 0; k < cols * rows; k++) {
+      const first = Math.min(...lengths.map((layer) => layer[k]!));
+      if (first < Infinity && whole.codes[k]! > 32) crowd[Math.floor(first)]!++;
+    }
+    prints = new Map([[keyOf(ALL, dark), whole]]);
+    jobs = new Map();
+    canvas.width = size.width;
+    canvas.height = size.height;
+    left = (size.width - cols * cw) >> 1;
+    drawn = new Uint16Array(cols * rows);
+    ink();
+    env.redraw();
+    ready = false;
+    void prepare();
   };
 
   const wait = (item: HTMLElement, name: string, on: boolean): void => {
@@ -149,46 +276,48 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
 
   const front = new Float32Array(LAYERS);
 
+  /**
+   * Draws on towards `goal`, a distance from the foot, no more characters at once than the
+   * browser can take in a frame. A tree that leaves stays whole under the water that covers it.
+   */
+  const advance = (goal: number): void => {
+    if (env.calm) reached = goal;
+    let room = crowd.reduce((sum, n) => sum + n, 0) / (again ? REDRAW : ARRIVE);
+    while (reached < goal && room > 0) room -= crowd[reached++] ?? 0;
+    if (reached >= far + CRUMBS) again = false;
+  };
+
+  await grow();
+
   return {
-    resize(_width, _height, dpr) {
-      const width = picture.clientWidth;
-      const height = picture.clientHeight;
-      const wide = width > 560;
-      ratio = Math.min(dpr, 2);
-      const target = wide ? (ratio > 1.4 ? 4.8 : 5.4) : width / 84;
-      const cw = Math.max(4, Math.round(target * ratio));
-      const ch = Math.round((cw * 5) / 3);
-      canvas.width = Math.round(width * ratio);
-      canvas.height = Math.round(height * ratio);
-      const cols = Math.floor(canvas.width / cw);
-      const rows = Math.floor(canvas.height / ch);
-      left = (canvas.width - cols * cw) >> 1;
-      tree = plant(cols, rows, wide, labelsFor(cw / ratio, wide));
-      sheet = { canvas, cw, ch };
-      ink();
-    },
+    resize: () => void grow(),
     theme: ink,
     frame(_time, step, shown) {
-      if (!tree || !sheet) return;
-      if (settled && shown >= 1) {
-        // While nothing moves, engrave what the next press will show.
-        if (++rest % 20 === 0 && rest <= 20 * roots.length) {
-          let next = 1;
-          roots.forEach(
-            (self, k) => (next |= Number(self.alive !== (k === rest / 20 - 1)) << self.layer),
-          );
-          printOf(next);
-        }
+      if (!tree || !sheet || !grid) return;
+      if (shown < 0.02 && reached && !env.calm) {
+        // Out of sight: it grows from its foot again the next time.
+        reached = 0;
+        again = settled = false;
+        drawn.fill(0);
+        pen.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      if (settled) {
+        if (shown < 1) return;
+        moving = false;
+        void prepare();
         return;
       }
-      rest = 0;
+      moving = true;
+      ready = false;
       const { cols, rows, reach } = tree;
-      const { cw, ch } = sheet;
-      const far = Math.max(...reach);
+      const { cw, ch } = grid;
       // The tree arrives from its foot, up into the crown and down into the roots.
-      const arrived = shown >= 1 ? Infinity : ease(clamp(shown * 1.1)) * (far + CRUMBS);
+      const whole = Math.ceil(far + CRUMBS);
+      const redrawn = again;
+      advance(again ? whole : Math.round(ease(clamp(shown * 1.1)) * whole));
+      const arrived = reached >= whole ? Infinity : reached;
       let alive = 1;
-      settled = shown >= 1;
+      settled = arrived === Infinity;
       front[0] = Infinity;
       for (const self of roots) {
         const target = self.alive ? 1 : 0;
@@ -197,7 +326,7 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
         const tip = reach[self.layer]!;
         front[self.layer] = self.grown >= 1 ? Infinity : ease(self.grown) * (tip + CRUMBS) - CRUMBS;
         if (self.grown > 0) alive |= 1 << self.layer;
-        const written = arrived >= tip && (self.grown > 0.97 || !self.alive);
+        const written = (arrived >= tip || redrawn) && (self.grown > 0.97 || !self.alive);
         wait(self.item, "data-unwritten", !written || (self.alive && self.grown <= 0.97));
         wait(self.item, "data-gone", !self.alive);
         if (self.lit) self.head = env.calm ? tip : Math.min(tip + 1, self.head + step * 420);
@@ -233,13 +362,13 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
           if (lit && code > 32 && tone < 4) tone++;
         }
         if (code === 32 && crumb && arrived === Infinity) code = CRUMB[(k * 31) % CRUMB.length]!;
-        else if (code > 32 && first > arrived - CRUMBS) tone = 0;
+        else if (code > 32 && first > arrived - CRUMBS && !redrawn) tone = 0;
         const state = (tone << 8) | code;
         if (state === drawn[k] || (code === 32 && !drawn[k])) continue;
-        drawn[k] = code === 32 ? 0 : state;
         const x = left + (k % cols) * cw;
         const y = Math.floor(k / cols) * ch;
-        pen.clearRect(x, y, cw, ch);
+        if (drawn[k]) pen.clearRect(x, y, cw, ch);
+        drawn[k] = code === 32 ? 0 : state;
         stamp(pen, sheet, code, tone, x, y);
       }
     },

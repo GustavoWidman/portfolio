@@ -2,8 +2,9 @@
 import { NORN_LINES, SERVICES } from "../../data/norn";
 import { both, pick } from "../../data/types";
 import type { Language } from "../../lib/config";
+import { finish } from "../../scripts/art/norn/engrave";
 import { labelsFor } from "../../scripts/art/norn/labels";
-import { ALL, layoutOf, paint, plant, print } from "../../scripts/art/norn/tree";
+import { ALL, engrave, layoutOf, plant } from "../../scripts/art/norn/tree";
 
 interface Props {
   lang: Language;
@@ -17,8 +18,9 @@ const figure = both(
 const run = both("run this service", "rodar este serviço");
 
 /** The tree in characters, for the page as it stands without a script. */
-function still(cols: number, rows: number, wide: boolean, cw: number): string {
-  const { codes } = print(paint(plant(cols, rows, wide, labelsFor(cw, wide)), ALL, false), cols, rows);
+function still(cols: number, rows: number, cw: number): string {
+  const tree = finish(plant(cols, rows, false, labelsFor(cw, false)));
+  const { codes } = finish(engrave(tree, ALL, false));
   return Array.from({ length: rows }, (_, row) =>
     String.fromCharCode(...codes.subarray(row * cols, (row + 1) * cols)).trimEnd(),
   ).join("\n");
@@ -31,8 +33,7 @@ const place = (a: readonly [number, number], b: readonly [number, number]): stri
 
 <div class="norn" data-art="norn">
   <div class="norn__picture" role="group" aria-label={pick(figure, lang)}>
-    <pre class="norn__still norn__still--wide" aria-hidden="true" set:text={still(120, 56, true, 6)} />
-    <pre class="norn__still norn__still--tall" aria-hidden="true" set:text={still(84, 44, false, 4.3)} />
+    <pre class="norn__still" aria-hidden="true" set:text={still(84, 44, 4.3)} />
     <canvas aria-hidden="true"></canvas>
     <ul>
       {

@@ -13,13 +13,19 @@ export class Spring {
     this.#speed = 0;
   }
 
+  /** It has arrived. */
+  get still(): boolean {
+    return this.value === this.target && !this.#speed;
+  }
+
   /** `rate` 9 settles in about 0.7 s. */
-  step(seconds: number, rate = 9): number {
+  step(seconds: number, rate = 9): void {
+    if (this.still) return;
     const off = this.value - this.target;
     const push = (this.#speed + rate * off) * seconds;
     const left = Math.exp(-rate * seconds);
     this.value = this.target + (off + push) * left;
     this.#speed = (this.#speed - rate * push) * left;
-    return this.value;
+    if (Math.abs(this.value - this.target) + Math.abs(this.#speed) < 0.001) this.snap();
   }
 }

@@ -1,26 +1,51 @@
 import { clamp } from "../../clock";
-import { spare } from "../../spare";
+import { breather, brisk, idler, spare } from "../../spare";
 import { monoReady, token } from "../ink";
-import { random } from "../norn/engrave";
+import { finish, random, unhurried } from "../norn/engrave";
 import { drawSheet, stamp } from "../norn/sheet";
-import { PATCHES, inkMushroom, marbling, planCluster } from "./cluster";
+import { PATCHES, faceOf, inkMushroom, marbling, planCluster } from "./cluster";
 import { hex, lsh256 } from "./lsh";
 import type { Art, ArtEnv } from "../art";
 import type { Sheet } from "../norn/sheet";
-import type { Marbling, Mushroom } from "./cluster";
+import type { Face, Marbling, Mushroom } from "./cluster";
 
 /** Seconds one cap takes to rearrange, and between one cap and the next. */
 const CHANGE = 0.62;
 const APART = 0.055;
 /** Characters of the digest that are shown. */
 const SHOWN = 16;
+/** The least push that shows, in device pixels: the wind alone does not need every frame. */
+const STIR = 0.06;
 
-interface Plant {
-  m: Mushroom;
-  /** The mushroom in characters on its own ground, a row of the picture per row. */
+/** Size of the picture and of its characters, in device pixels. */
+interface Grid {
+  width: number;
+  height: number;
+  wide: boolean;
+  ratio: number;
+  cw: number;
+  ch: number;
+}
+
+/** A mushroom in characters on its own ground, a row of the picture per row. */
+interface Sprite {
   sprite: HTMLCanvasElement;
   pen: CanvasRenderingContext2D;
-  ground: Path2D;
+  /** What it holds, a character and its tone per cell. */
+  printed: Uint16Array;
+}
+
+/** The characters cut in the colours of a theme, and the ground they stand on. */
+interface Look {
+  sheet: Sheet;
+  tint: string;
+}
+
+interface Plant extends Sprite {
+  m: Mushroom;
+  /** Inked for the light and for the dark theme; `late` when its caps are of an earlier word. */
+  faces: readonly [light: Face, dark: Face];
+  late: [light: boolean, dark: boolean];
   from: Marbling;
   to: Marbling;
   now: Marbling;
@@ -29,10 +54,19 @@ interface Plant {
   /** Sideways push at the top, in device pixels, and its speed. */
   push: number;
   speed: number;
+  /** The push it was last drawn with. */
+  drawn: number;
   phase: number;
   /** Middle of the cap, in device pixels. */
   x: number;
   y: number;
+}
+
+function spriteOf({ cols, rows, solid }: Mushroom, { cw, ch }: Grid): Sprite {
+  const sprite = document.createElement("canvas");
+  sprite.width = cols * cw;
+  sprite.height = rows * ch;
+  return { sprite, pen: sprite.getContext("2d")!, printed: new Uint16Array(solid.length) };
 }
 
 const ease = (t: number): number => 1 - (1 - t) ** 3;
@@ -52,100 +86,178 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
   const first = input.defaultValue;
   let digest = lsh256(encoder.encode(first));
   let plants: Plant[] = [];
-  let sheet: Sheet | undefined;
+  let look: Look | undefined;
+  let grid: Grid | undefined;
   let left = 0;
   let top = 0;
   let turn = 0;
   let grown = -1;
   let pointer: { x: number; y: number } | undefined;
-  let ratio = 1;
   /** Counts the clusters begun; only the last one is finished. */
   let crop = 0;
+  /** Counts the changes of theme, in the same way. */
+  let dusk = 0;
+  let resting = false;
 
-  /** Copies the characters of a mushroom to its sprite, on ground the colour of the panel. */
-  const print = (plant: Plant): void => {
-    const { m, sprite } = plant;
-    const { cw, ch } = sheet!;
-    plant.pen.clearRect(0, 0, sprite.width, sprite.height);
-    plant.pen.fillStyle = token("--tint", root);
-    plant.pen.fill(plant.ground);
-    for (let c = 0; c < m.codes.length; c++)
-      if (m.solid[c])
-        stamp(
-          plant.pen,
-          sheet!,
-          m.codes[c]!,
-          m.tones[c]!,
-          (c % m.cols) * cw,
-          Math.floor(c / m.cols) * ch,
-        );
-  };
-
-  const paint = (plant: Plant): void => {
-    inkMushroom(plant.m, plant.now, env.dark, true);
-    print(plant);
+  /** Copies the characters that changed to a sprite, on ground the colour of the panel. */
+  const print = ({ m, faces }: Plant, { pen: to, printed }: Sprite, { sheet, tint }: Look) => {
+    const { codes, tones } = faces[env.dark ? 1 : 0];
+    const { cw, ch } = sheet;
+    to.fillStyle = tint;
+    for (let c = 0; c < codes.length; c++) {
+      const now = (tones[c]! << 8) | codes[c]!;
+      if (!m.solid[c] || now === printed[c]) continue;
+      printed[c] = now;
+      const x = (c % m.cols) * cw;
+      const y = Math.floor(c / m.cols) * ch;
+      to.fillRect(x, y, cw, ch);
+      stamp(to, sheet, codes[c]!, tones[c]!, x, y);
+    }
   };
 
   /** Cuts the characters in the colours of the theme. */
-  const cut = (): void => {
+  const cut = ({ cw, ch }: Grid): Look => {
     const water = token("--water", root);
-    const tint = token("--tint", root);
     const fg = token("--fg", root);
-    sheet = drawSheet(sheet!.cw, sheet!.ch, font, [
+    const tint = token("--tint", root);
+    const sheet = drawSheet(cw, ch, font, [
       { color: `color-mix(in oklab, ${water} 72%, ${tint})` },
       { color: `color-mix(in oklab, ${water} 90%, ${tint})` },
       { color: water },
       { color: fg, bold: true },
     ]);
+    return { sheet, tint };
   };
 
-  const ink = (): void => {
-    if (!sheet) return;
-    cut();
-    plants.forEach(paint);
+  /** Prints every sprite again in the colours of the theme; until all are done the old ones serve. */
+  const ink = async (): Promise<void> => {
+    const mine = ++dusk;
+    if (!grid) return;
+    const breathe = brisk();
+    const all = plants;
+    const fresh = cut(grid);
+    const face = env.dark ? 1 : 0;
+    const sprites: Sprite[] = [];
+    for (const plant of all) {
+      await breathe();
+      if (mine !== dusk || all !== plants || env.signal.aborted) return;
+      if (plant.late[face]) finish(inkMushroom(plant.m, plant.faces[face], plant.now, false));
+      plant.late[face] = false;
+      const sprite = spriteOf(plant.m, grid);
+      print(plant, sprite, fresh);
+      sprites.push(sprite);
+    }
+    look = fresh;
+    all.forEach((plant, i) => {
+      plant.sprite.width = 0;
+      Object.assign(plant, sprites[i]);
+      // Its caps may have changed since.
+      print(plant, plant, fresh);
+    });
     grown = -1;
+    env.redraw();
   };
 
-  /** Grows the cluster for this many characters, a mushroom at a time so the page keeps moving. */
-  const plant = async (cols: number, rows: number, wide: boolean): Promise<void> => {
+  /** Inks the caps for the other theme while nothing but the wind moves. */
+  const prepare = async (): Promise<void> => {
+    if (resting) return;
+    resting = true;
+    await spare();
+    const rest = idler();
+    const other = env.dark ? 0 : 1;
+    for (const plant of plants) {
+      const over = (): boolean => env.signal.aborted || plant.since < CHANGE;
+      if (over()) break;
+      if (!plant.late[other]) continue;
+      plant.late[other] = false;
+      let done = false;
+      await unhurried(
+        (function* () {
+          yield* inkMushroom(plant.m, plant.faces[other], plant.now, false);
+          done = true;
+        })(),
+        rest,
+        over,
+      );
+      if (!done) plant.late[other] = true;
+    }
+    resting = false;
+  };
+
+  const measure = (): Grid | undefined => {
+    const { clientWidth, clientHeight } = picture;
+    if (!clientWidth || !clientHeight) return undefined;
+    const wide = clientWidth > 560;
+    const ratio = Math.min(devicePixelRatio || 1, wide ? 2 : 3);
+    const cw = Math.max(4, Math.round((wide ? (ratio > 1.4 ? 5 : 5.4) : 3.9) * ratio));
+    return {
+      width: Math.round(clientWidth * ratio),
+      height: Math.round(clientHeight * ratio),
+      wide,
+      ratio,
+      cw,
+      ch: Math.round((cw * 5) / 3),
+    };
+  };
+
+  /** Grows the cluster for the size of the picture; the last one stays until it is ready. */
+  const raise = async (): Promise<void> => {
+    const size = measure();
+    if (!size || (size.width === grid?.width && size.height === grid.height)) return;
     const mine = ++crop;
+    const over = (): boolean => env.signal.aborted || mine !== crop;
+    const breathe = breather();
+    const { cw, ch } = size;
     const word = digest;
-    const { dark } = env;
+    const cols = Math.floor(size.width / cw);
+    const rows = Math.floor(size.height / ch);
+    const from = (size.width - cols * cw) >> 1;
+    const above = size.height - rows * ch;
     const ready: Plant[] = [];
-    cut();
-    for (const [id, seed] of planCluster(cols, rows, wide).entries()) {
-      if (id) await spare();
-      if (mine !== crop) return; // the picture changed size in the meantime
-      const { cw, ch } = sheet!;
-      const m = seed();
-      const sprite = document.createElement("canvas");
-      sprite.width = m.cols * cw;
-      sprite.height = m.rows * ch;
-      const ground = new Path2D();
-      for (let c = 0; c < m.solid.length; c++)
-        if (m.solid[c]) ground.rect((c % m.cols) * cw, Math.floor(c / m.cols) * ch, cw, ch);
+    for (const [id, seed] of planCluster(cols, rows, size.wide).entries()) {
+      const m = await unhurried(seed, breathe, over);
+      if (!m) return;
       const now = marbling(word, id);
-      const one: Plant = {
+      const faces = [faceOf(m, false), faceOf(m, true)] as const;
+      for (const face of faces) {
+        await unhurried(inkMushroom(m, face, now, true), breathe, over);
+        if (over()) return;
+      }
+      ready.push({
+        ...spriteOf(m, size),
         m,
-        sprite,
-        pen: sprite.getContext("2d")!,
-        ground,
+        faces,
+        late: [false, false],
         from: now.slice(),
         to: now.slice(),
         now,
         since: CHANGE,
         push: 0,
         speed: 0,
+        drawn: 0,
         phase: id * 1.7,
-        x: left + (m.col + m.cols / 2) * cw,
-        y: top + m.row * ch + ch * 5,
-      };
-      paint(one);
-      ready.push(one);
+        x: from + (m.col + m.cols / 2) * cw,
+        y: above + m.row * ch + ch * 5,
+      });
     }
+    await breathe();
+    if (over()) return;
+    const theme = dusk;
+    const fresh = cut(size);
+    for (const plant of ready) {
+      print(plant, plant, fresh);
+      await breathe();
+      if (over()) return;
+    }
+    look = fresh;
+    grid = size;
     plants = ready;
+    left = from;
+    top = above;
+    canvas.width = size.width;
+    canvas.height = size.height;
     grown = -1;
-    if (dark !== env.dark) ink();
+    if (theme !== dusk) void ink();
     if (word !== digest) grow(input.value);
     env.redraw();
   };
@@ -186,6 +298,7 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
   canvas.addEventListener("click", changeLetter);
   const point = (event: PointerEvent): void => {
     const box = canvas.getBoundingClientRect();
+    const ratio = grid?.ratio ?? 1;
     pointer = { x: (event.clientX - box.left) * ratio, y: (event.clientY - box.top) * ratio };
   };
   canvas.addEventListener("pointermove", point, { passive: true });
@@ -193,33 +306,21 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
   for (const name of ["pointerleave", "pointercancel"] as const)
     canvas.addEventListener(name, () => (pointer = undefined));
 
+  await raise();
+
   return {
-    resize(_width, _height, dpr) {
-      const width = picture.clientWidth;
-      const height = picture.clientHeight;
-      if (!width || !height) return;
-      const wide = width > 560;
-      ratio = Math.min(dpr, wide ? 2 : 3);
-      const cw = Math.max(4, Math.round((wide ? (ratio > 1.4 ? 5 : 5.4) : 3.9) * ratio));
-      const ch = Math.round((cw * 5) / 3);
-      canvas.width = Math.round(width * ratio);
-      canvas.height = Math.round(height * ratio);
-      const cols = Math.floor(canvas.width / cw);
-      const rows = Math.floor(canvas.height / ch);
-      left = (canvas.width - cols * cw) >> 1;
-      top = canvas.height - rows * ch;
-      sheet = { canvas, cw, ch };
-      plants = [];
-      void plant(cols, rows, wide);
-    },
-    theme: ink,
+    resize: () => void raise(),
+    theme: () => void ink(),
     frame(time, step, shown) {
-      if (!sheet) return;
-      const { cw, ch } = sheet;
+      if (!grid) return;
+      const { ratio, cw, ch } = grid;
+      const face = env.dark ? 1 : 0;
       // A few caps per frame: the change is a flicker of characters, not a glide.
       turn = (turn + 1) % 3;
-      let moving = grown < 1 || shown < 1 || env.calm;
-      plants.forEach((plant, id) => {
+      let changing = false;
+      let moving = grown < 1 || shown < 1 || !step;
+      for (let id = 0; id < plants.length; id++) {
+        const plant = plants[id]!;
         if (
           plant.since < CHANGE ||
           (env.calm && plant.since === CHANGE && plant.now[0] !== plant.to[0])
@@ -231,14 +332,15 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
             const t = env.calm ? 1 : ease(plant.since / CHANGE);
             for (let k = 0; k < PATCHES * 3; k++)
               plant.now[k] = plant.from[k]! + (plant.to[k]! - plant.from[k]!) * t;
-            inkMushroom(plant.m, plant.now, env.dark, false);
-            print(plant);
+            finish(inkMushroom(plant.m, plant.faces[face], plant.now, false));
+            plant.late[1 - face] = true;
+            print(plant, plant, look!);
           }
-          moving = true;
+          changing = moving = true;
         }
         if (env.calm) {
           plant.push = plant.speed = 0;
-          return;
+          continue;
         }
         // A breath of wind, and room for the pointer.
         let aim =
@@ -258,8 +360,9 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
         }
         plant.speed += ((aim - plant.push) * 46 - plant.speed * 8.5) * step;
         plant.push += plant.speed * step;
-        moving = true;
-      });
+        if (Math.abs(plant.push - plant.drawn) > STIR) moving = true;
+      }
+      if (!changing && shown >= 1 && plants.some(({ late }) => late[1 - face])) void prepare();
       if (!moving) return;
       if (grown !== shown)
         chart.style.setProperty(
@@ -269,11 +372,14 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
       grown = shown;
       pen.clearRect(0, 0, canvas.width, canvas.height);
       const last = plants.length - 1;
-      plants.forEach(({ m, sprite, push }, id) => {
+      for (let id = 0; id <= last; id++) {
+        const plant = plants[id]!;
+        const { m, sprite, push } = plant;
+        plant.drawn = push;
         // Front ones come up first; each rises out of the line below.
         const wait = ((last - id) / last) * 0.45;
         const up = env.calm ? 1 : ease(clamp((shown - wait) / 0.55));
-        if (up <= 0) return;
+        if (up <= 0) continue;
         const sunk = Math.round((1 - up) * m.rows * ch);
         const x = left + m.col * cw;
         for (let row = 0; row < m.rows; row++) {
@@ -282,7 +388,7 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
           const bend = push * ((m.rows - row) / m.rows) ** 1.7;
           pen.drawImage(sprite, 0, row * ch, sprite.width, ch, x + bend, y, sprite.width, ch);
         }
-      });
+      }
     },
   };
 }

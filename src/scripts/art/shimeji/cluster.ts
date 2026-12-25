@@ -4,7 +4,8 @@
  * seen there once; the marbling of the caps is then inked from the digest of a word, as
  * often as the word changes. Lengths are samples of the field (see `../norn/engrave.ts`).
  */
-import { SX, SY, cellInk, pickGlyph, random } from "../norn/engrave";
+import { SX, SY, cellInk, finish, pickGlyph, random } from "../norn/engrave";
+import type { Work } from "../norn/engrave";
 
 interface Shape {
   /** Middle of the cap: sideways from the foot and up, in heights of the picture. */
@@ -88,9 +89,6 @@ export interface Mushroom {
   v: Float32Array;
   /** Stems melt into the ground near the foot. */
   fade: Float32Array;
-  field: Float32Array;
-  codes: Uint8Array;
-  tones: Uint8Array;
   /** Cells that hold part of a cap: the ones a new word changes. */
   capCells: Uint16Array;
   capped: Uint8Array;
@@ -99,6 +97,23 @@ export interface Mushroom {
   /** Width of the pale cracks between the patches, and how many patches there is room for. */
   crack: number;
   patches: number;
+}
+
+/** A mushroom inked for one theme: its samples, and the character and tone of every cell. */
+export interface Face {
+  dark: boolean;
+  field: Float32Array;
+  codes: Uint8Array;
+  tones: Uint8Array;
+}
+
+export function faceOf({ seen, solid }: Mushroom, dark: boolean): Face {
+  return {
+    dark,
+    field: new Float32Array(seen.length),
+    codes: new Uint8Array(solid.length).fill(32),
+    tones: new Uint8Array(solid.length),
+  };
 }
 
 /** A patch of the marbling: place on the disc, and how dark. */
@@ -142,7 +157,7 @@ const ramp = (a: number, b: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-function grow(m: Shape, id: number, w: number, h: number): Mushroom {
+function* grow(m: Shape, id: number, w: number, h: number): Work<Mushroom> {
   const rand = random(id * 977 + 5);
   const R = m.r * h;
   const cx = w / 2 + m.x * h;
@@ -204,7 +219,10 @@ function grow(m: Shape, id: number, w: number, h: number): Mushroom {
     v = new Float32Array(size),
     depth = new Float32Array(size).fill(-Infinity);
 
+  // Between these two the wobble decides whether a point is inside the edge.
+  const [least, most] = [R * 0.91, R * 1.09];
   for (let k = 0; k < size; k++) {
+    if (k % (W * 4) === 0) yield;
     const x = col * SX + (k % W) + 0.5 - cx;
     const y = row * SY + Math.floor(k / W) + 0.5 - cy;
     if (x * x + y * y > R * R * 1.5) continue;
@@ -213,8 +231,11 @@ function grow(m: Shape, id: number, w: number, h: number): Mushroom {
       const qx = x - along * ax,
         qy = y - along * ay,
         qz = z - along * az;
-      const a = Math.atan2(qx * fx + qy * fy + qz * fz, qx * ex + qy * ey);
-      const p = Math.hypot(qx, qy, qz) / edge(a);
+      const q = Math.sqrt(qx * qx + qy * qy + qz * qz);
+      if (q > most) return 1;
+      if (q < least && along > H) return 2;
+      if (q < least && along < -0.17 * R) return 3;
+      const p = q / edge(Math.atan2(qx * fx + qy * fy + qz * fz, qx * ex + qy * ey));
       if (p >= 1) return 1;
       return along > top(p) ? 2 : along < under(p) ? 3 : 0;
     };
@@ -286,6 +307,7 @@ function grow(m: Shape, id: number, w: number, h: number): Mushroom {
   const side = new Float32Array(size),
     where = new Float32Array(size);
   for (let n = 0; n < steps; n++) {
+    if (n % 16 === 0) yield;
     const x0 = stem[n * 3]!,
       y0 = stem[n * 3 + 1]!,
       r = stem[n * 3 + 2]!;
@@ -300,7 +322,7 @@ function grow(m: Shape, id: number, w: number, h: number): Mushroom {
       ) {
         const px = x + 0.5 - x0,
           py = y + 0.5 - y0;
-        const d = Math.hypot(px, py) / r;
+        const d = Math.sqrt(px * px + py * py) / r;
         const k = (y - row * SY) * W + (x - col * SX);
         if (d < far[k]!) {
           far[k] = d;
@@ -309,6 +331,7 @@ function grow(m: Shape, id: number, w: number, h: number): Mushroom {
         }
       }
   }
+  yield;
   for (let k = 0; k < size; k++) {
     if (far[k]! > 1) continue;
     const n = where[k]!;
@@ -327,6 +350,7 @@ function grow(m: Shape, id: number, w: number, h: number): Mushroom {
     ramp(0, 0.17 * h, h - row * SY - Math.floor(k / W)),
   );
 
+  yield;
   // Outline of the caps: samples whose neighbour is bare or another part.
   for (let k = W; k < size - W; k++) {
     if (seen[k] !== Seen.Cap && seen[k] !== Seen.Gills) continue;
@@ -335,6 +359,7 @@ function grow(m: Shape, id: number, w: number, h: number): Mushroom {
     if (open) mark[k] = Math.max(mark[k]!, seen[k] === Seen.Cap ? 0.8 : 0.5);
   }
 
+  yield;
   const caps: number[] = [];
   const capped = new Uint8Array(cols * rows),
     solid = new Uint8Array(cols * rows);
@@ -363,9 +388,6 @@ function grow(m: Shape, id: number, w: number, h: number): Mushroom {
     u,
     v,
     fade,
-    field: new Float32Array(size),
-    codes: new Uint8Array(cols * rows).fill(32),
-    tones: new Uint8Array(cols * rows),
     capCells: Uint16Array.from(caps),
     capped,
     solid,
@@ -374,8 +396,8 @@ function grow(m: Shape, id: number, w: number, h: number): Mushroom {
   };
 }
 
-/** One function per mushroom, back to front, that grows it: it takes a while. */
-export function planCluster(cols: number, rows: number, wide: boolean): (() => Mushroom)[] {
+/** The work of growing each mushroom, back to front. */
+export function planCluster(cols: number, rows: number, wide: boolean): Work<Mushroom>[] {
   const shapes = wide ? WIDE : TALL;
   const h = rows * SY;
   // The outermost caps, and the wind that moves them, stay inside the picture.
@@ -383,14 +405,20 @@ export function planCluster(cols: number, rows: number, wide: boolean): (() => M
     1.15,
     (cols * SX - 24) / 2 / h / Math.max(...shapes.map((m) => Math.abs(m.x) + m.r)),
   );
-  return shapes.map((m, k) => () => grow({ ...m, x: m.x * spread }, k, cols * SX, h));
+  return shapes.map((m, k) => grow({ ...m, x: m.x * spread }, k, cols * SX, h));
 }
 
-/** Inks the caps with `marbles`; `whole` inks the stems and gills too. */
-export function inkMushroom(m: Mushroom, marbles: Marbling, dark: boolean, whole: boolean): void {
+/** Inks the caps of `face` with `marbles`; `whole` inks the stems and gills too. */
+export function* inkMushroom(
+  m: Mushroom,
+  { dark, field, codes, tones }: Face,
+  marbles: Marbling,
+  whole: boolean,
+): Work<void> {
   const W = m.cols * SX;
-  const { seen, light, shine, mark, u, v, field } = m;
+  const { seen, light, shine, mark, u, v } = m;
   for (let k = 0; k < field.length; k++) {
+    if (k % (W * 8) === 0) yield;
     const kind = seen[k];
     if (kind === Seen.Nothing || (!whole && kind !== Seen.Cap)) continue;
     let shade: number;
@@ -426,27 +454,29 @@ export function inkMushroom(m: Mushroom, marbles: Marbling, dark: boolean, whole
       : (1 - shade) * (kind === Seen.Cap ? 1.22 : 1) + mark[k]! * (kind === Seen.Cap ? 0.5 : 0.75);
     field[k] = clamp01((ink - 0.06) * 1.05) * (kind === Seen.Stem ? m.fade[k]! : 1);
   }
-  const cell = (c: number): void => {
+  const count = whole ? codes.length : m.capCells.length;
+  for (let k = 0; k < count; k++) {
+    if (k % 256 === 0) yield;
+    const c = whole ? k : m.capCells[k]!;
     const col = c % m.cols,
       row = Math.floor(c / m.cols);
-    m.codes[c] = pickGlyph(field, W, col, row);
+    codes[c] = pickGlyph(field, W, col, row);
     const amount = cellInk(field, W, col, row);
     // Pale stems keep to the lighter tones, so the caps stand before them.
-    m.tones[c] = !m.capped[c] ? (amount > 0.3 ? 1 : 0) : amount > 0.46 ? 3 : amount > 0.18 ? 2 : 1;
-  };
-  if (whole) for (let c = 0; c < m.codes.length; c++) cell(c);
-  else for (const c of m.capCells) cell(c);
+    tones[c] = !m.capped[c] ? (amount > 0.3 ? 1 : 0) : amount > 0.46 ? 3 : amount > 0.18 ? 2 : 1;
+  }
 }
 
 /** The whole cluster as text, for the page as it stands without a script. */
 export function clusterText(cols: number, rows: number, wide: boolean, digest: Uint8Array): string {
   const codes = new Uint8Array(cols * rows).fill(32);
   planCluster(cols, rows, wide).forEach((seed, id) => {
-    const m = seed();
-    inkMushroom(m, marbling(digest, id), false, true);
-    for (let c = 0; c < m.codes.length; c++) {
+    const m = finish(seed);
+    const face = faceOf(m, false);
+    finish(inkMushroom(m, face, marbling(digest, id), true));
+    for (let c = 0; c < face.codes.length; c++) {
       const at = (m.row + Math.floor(c / m.cols)) * cols + m.col + (c % m.cols);
-      if (m.solid[c]) codes[at] = m.codes[c]!;
+      if (m.solid[c]) codes[at] = face.codes[c]!;
     }
   });
   return Array.from({ length: rows }, (_, row) =>

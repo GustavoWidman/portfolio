@@ -29,18 +29,10 @@
   left: 50%;
   margin: 0;
   color: var(--water);
+  font-size: min(calc(100cqw / 52.8), calc(100cqh / 26));
   line-height: 1;
   font-variant-ligatures: none;
   transform: translateX(-50%);
-}
-
-.shimeji__still--wide {
-  font-size: min(calc(100cqw / 72), calc(100cqh / 40));
-}
-
-.shimeji__still--tall {
-  display: none;
-  font-size: min(calc(100cqw / 52.8), calc(100cqh / 26));
 }
 
 .shimeji[data-live] .shimeji__still {
@@ -186,14 +178,9 @@
 }
 
 @container (max-width: 560px) {
-  .shimeji__still--wide,
   .shimeji__long,
   .shimeji__extra {
     display: none;
-  }
-
-  .shimeji__still--tall {
-    display: block;
   }
 
   .shimeji__short {
