@@ -510,10 +510,41 @@ html[data-walk]:not([data-travel]) {
   padding: 22px 26px;
   border-radius: var(--radius);
   background: var(--bg-inset);
+  transition: background-color var(--dur-2);
 }
 
 .ghost .adopt__prompt {
   background: none;
+}
+
+.adopt__prompt[data-press="ready"] {
+  cursor: pointer;
+}
+
+.adopt__prompt:has([data-done]) {
+  background: color-mix(in oklab, var(--salmon) 11%, var(--bg-inset));
+}
+
+/* Stays in sight beside the text, which may be taller than the window. */
+.adopt__prompt [role="status"] {
+  position: sticky;
+  z-index: 1;
+  top: calc(var(--bar) + 22px);
+  display: flex;
+  justify-content: flex-end;
+  height: 0;
+}
+
+.adopt__prompt [data-done] {
+  align-self: flex-start;
+  margin: -10px -14px 0 0;
+  padding: 4px 12px;
+  border-radius: 99px;
+  background: var(--salmon);
+  color: var(--bg);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  line-height: 20px;
 }
 
 .adopt pre {
