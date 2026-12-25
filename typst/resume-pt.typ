@@ -1,5 +1,6 @@
+#set document(title: "Gustavo Widman, currículo", author: "Gustavo Widman")
 #set page(margin: (left: 0.5in, right: 0.5in, top: 0.5in, bottom: 0.5in), paper: "a4")
-#set text(font: "Times New Roman", size: 10pt)
+#set text(font: "Times New Roman", size: 10pt, lang: "pt")
 #set par(leading: 0.5em, spacing: 0.5em)
 
 #let section(title) = {
@@ -10,6 +11,10 @@
   }
   line(length: 100%, stroke: 0.4pt)
 }
+
+#let gap = v(8pt, weak: true)
+
+#let repo(name, label: "GitHub") = link("https://github.com/GustavoWidman/" + name)[#label]
 
 #align(center)[
   #text(size: 24.88pt, weight: "bold")[Gustavo Widman]
@@ -23,66 +28,77 @@
 #section("Experiência Profissional")
 
 *Azion* #h(1fr) São Paulo, SP \
-_Software Engineer II (Rust)_ #h(1fr) Abr 2026 – Presente
-- Construindo sistemas em *Rust* para cargas de edge/CDN, com foco em throughput, latência e confiabilidade operacional.
-- Atuando em partes internas da CDN com os times de aplicação e segurança.
-- Contribuindo em componentes distribuídos de edge sob orçamento apertado de CPU e memória.
+_Engenheiro de Software II_ #h(1fr) Abr 2026 – Presente
+- Liderei o design dos *Durable Objects* do runtime JavaScript de edge, em *Rust*. Roda código de Durable Objects já existente.
+- Levei o projeto da primeira versão a um lançamento experimental em *todos os edges de produção em menos de 15 dias*.
+- Projetei o *hot restart* e a passagem de requisições desse mesmo runtime.
 
+#gap
 *CamelSec* #h(1fr) Remoto \
-_Technical Lead, Security Infrastructure_ #h(1fr) Abr 2025 – Dez 2025
-- Liderei a estratégia técnica de infraestrutura, tooling interno e operações de segurança em uma consultoria de cibersegurança.
-- Construí ambientes reprodutíveis em *NixOS* e fluxos operacionais endurecidos em *10+ máquinas*.
-- Projetei redes internas com *WireGuard* e ambientes redundantes para workloads isolados de clientes.
-- Executei pentests e operações de red team para clientes corporativos.
+_Líder Técnico, Infraestrutura de Segurança_ #h(1fr) Abr 2025 – Dez 2025
+- Cuidei da infraestrutura, das ferramentas internas e das operações de uma startup de consultoria em cibersegurança.
+- Construí ambientes *NixOS* reprodutíveis em *10+ máquinas*, e redes *WireGuard* com staging isolado para os clientes.
+- Executei testes de intrusão e operações de red team para clientes corporativos.
 
+#gap
 *MW APP IT Consulting* #h(1fr) São Paulo, SP \
-_Software Engineer_ #h(1fr) Jan 2021 – Abr 2025
-- Entreguei software para clientes corporativos em backend, frontend e banco de dados.
-- Otimizei performance de queries em *até 2,43x* em *MS SQL*, *MySQL* e *SQLite*.
-- Liderei times de engenharia em entregas para *CESP*, *Hunter Douglas* e *CETESB*.
-
-#v(6pt)
-
-#section("Habilidades Técnicas")
-- *Linguagens*: Rust, Go, C/C++, Python, TypeScript, C\#/.NET, Assembly (x86/x86-64), SQL.
-- *Sistemas & Infraestrutura*: Linux, Nix/NixOS, Docker, Kubernetes, WireGuard, GitHub Actions.
-- *Stack Rust*: Tokio, Actix, Axum, Rayon, `no_std`, I/O mapeado em memória, concorrência, serviços de baixa latência.
-- *Segurança*: Testes de Intrusão em Redes, Red Teaming, Conformidade ISO 27001, Engenharia Reversa.
+_Engenheiro de Software_ #h(1fr) Jan 2021 – Abr 2025
+- Liderei equipes que entregaram software para *CESP*, *Hunter Douglas* e *CETESB*, em backend, frontend e banco de dados.
+- Deixei consultas a bancos de dados *até 2,43x* mais rápidas em *MS SQL*, *MySQL* e *SQLite*.
 
 #v(6pt)
 
 #section("Projetos Selecionados")
 
-*upstreamer (reverse proxy em Rust)* #h(1fr) #link("https://github.com/GustavoWidman/upstreamer")[GitHub]
-- Construí um reverse proxy em Rust com service discovery via Kubernetes, reload de configuração sem downtime, health checks ativos/passivos e métricas Prometheus.
-- Medi *76.663 RPS* com *0,64ms p50* e *3,81ms p99.99*, à frente de HAProxy, nginx, Caddy e Apache no cenário publicado.
+*upstreamer*, um proxy reverso e servidor de arquivos estáticos em Rust #h(1fr) #repo("upstreamer")
+- Fala HTTP/1.1, HTTP/2 e HTTP/3, emite os próprios certificados, distribui carga com health checks e limites de requisições, descobre serviços no Kubernetes e se atualiza sem derrubar nenhuma conexão.
+- Primeiro em todos os nove testes de vazão e memória contra nginx, HAProxy, Envoy, Caddy e outros seis servidores. Em dois núcleos, responde *664.121 requisições HTTP/2 por segundo*, 71% a mais que o segundo colocado.
 
-*FerriSync (Rust)* #h(1fr) #link("https://guswid.com/blog/modernizing-rsync")[Artigo]
-- Sincronização de arquivos no estilo do rsync, em Rust. Pesquisa em andamento, ainda sem código público.
+#gap
+*epitaph*, um kernel em Rust que roda programas de Linux #h(1fr) #repo("epitaph-os")
+- Roda binários de Linux sem modificação, containers e NixOS em x86-64 e ARM64. Um dos meus servidores roda nele.
+- Inicia o NixOS até o nginx estar no ar em *156 ms, contra 483 ms do Linux* na mesma VM, e nele o nginx repassa 62% mais requisições por segundo. À frente do Linux em 351 de 667 medições, atrás em 211.
 
-*Infraestrutura NixOS* #h(1fr) #link("https://github.com/GustavoWidman/nix")[GitHub]
-- Gerenciei *6+ máquinas* com configurações declarativas em NixOS para infraestrutura endurecida, DNS, mail e VPN mesh.
+#gap
+*coeus, phoebe e norn*, as ferramentas que cuidam das minhas seis máquinas NixOS e macOS #h(1fr) #repo("coeus", label: "coeus") · #repo("phoebe", label: "phoebe") · #repo("norn", label: "norn")
+- *coeus* faz o deploy: cada máquina se atualiza sozinha, primeiro uma canária, e volta à versão anterior se perde a rede.
+- *phoebe* monitora sem servidor central: cada nó guarda todas as métricas, logs e alertas, então qualquer um pode cair.
+- *norn* mantém o DNS da Cloudflare ao lado dos serviços que precisam dele, sem arquivo de estado.
 
-*Kernel x86-64 em Rust* #h(1fr) #link("https://github.com/GustavoWidman/based-kernel")[GitHub]
-- Construí um kernel inicializável em Rust `no_std` com bootloader em assembly x86, configuração de paginação, transição para long mode, tratamento de interrupções, allocator e saída em VGA.
-
-*One Billion Row Challenge (Rust)* #h(1fr) #link("https://github.com/GustavoWidman/1brc")[GitHub]
-- Processei *1B de linhas em 1,8 segundos* usando paralelismo com `rayon` e I/O mapeado em memória.
+#gap
+*caissa*, um site de xadrez que roda inteiro no navegador #h(1fr) #link("https://caissa.r3dlust.com")[Jogar] · #repo("caissa")
+- Análise de partidas, um treinador, problemas e 49 bots, tudo offline.
 
 #v(6pt)
 
-#section("Liderança & voluntariado")
+#section("Pesquisa")
 
-*EchoSec (Liga de Cibersegurança)* #h(1fr) São Paulo, SP \
-_Presidente & Conselheiro_ #h(1fr) Mar 2023 – Presente
-- Organizei eventos de Capture The Flag (CTF) e workshops práticos de segurança.
-- Mentorei membros em fundamentos de Linux, exploração de binários e prática de segurança ofensiva.
+*Does the Language Matter to a Coding Agent?* #h(1fr) #link("https://doi.org/10.2139/ssrn.7695922")[SSRN], nov 2026
+- Nove modelos escreveram 5.888 programas em oito linguagens. *Rust foi o melhor em todos.* Com Laíza Ribeiro da Silva.
+
+#gap
+*Volund: An Empirical Study of Unattended Multiagent Program Optimization.* #h(1fr) #link("https://doi.org/10.2139/ssrn.7610439")[SSRN], out 2026
+- Agentes sozinhos deixaram um programa em C++ *2,24, 4,55 e 5,45 vezes mais rápido*. Com Laíza Ribeiro da Silva.
+
+#gap
+*Fast LSH-256 and LSH-512 in Pure Rust on Arm and x86.* #h(1fr) #link("https://github.com/GustavoWidman/shimeji/blob/main/fast_lsh_256_and_lsh_512_in_pure_rust_on_arm_and_x86.pdf")[Artigo] · #link("https://crates.io/crates/shimeji")[Crate], 2026
+- O hash padrão da Coreia a *3 GB/s* em um núcleo do Apple M6, quase o dobro do segundo. Com João Victor Wandermurem.
+
+#gap
+*FerriSync.* Sincronização de arquivos no estilo do rsync, em Rust. Pesquisa em andamento, ainda sem código público. #h(1fr) #link("https://guswid.com/blog/modernizing-rsync")[Post]
+
+#v(6pt)
+
+#section("Habilidades Técnicas")
+- *Linguagens*: Rust, Go, C/C++, Python, TypeScript, C\#/.NET, Assembly (x86-64, ARM64), SQL.
+- *Rust*: Tokio, Actix, Axum, Rayon, `no_std`, SIMD, I/O mapeado em memória, concorrência, serviços de baixa latência.
+- *Sistemas & Redes*: Linux, desenvolvimento de kernel, TCP/IP, HTTP/2, HTTP/3, TLS, WireGuard, profiling, benchmarking.
+- *Infraestrutura*: Nix/NixOS, Kubernetes, Docker, Prometheus, GitHub Actions.
+- *Segurança*: Testes de Intrusão em Redes, Red Teaming, Conformidade ISO 27001, Engenharia Reversa.
 
 #v(6pt)
 
 #section("Educação")
-*INTELI (Instituto de Tecnologia e Liderança)* #h(1fr) São Paulo, SP \
-_Bacharelado em Engenharia da Computação_ #h(1fr) Previsão Dez 2026
-- Curso baseado em projetos com entregas de software para parceiros da indústria.
-
-#v(6pt)
+*Inteli (Instituto de Tecnologia e Liderança)* #h(1fr) São Paulo, SP \
+_Bacharelado em Engenharia da Computação_ #h(1fr) Formado em 2026
+- Fui presidente da EchoSec, a liga de cibersegurança da faculdade. Organizei CTFs e workshops de segurança ofensiva.
