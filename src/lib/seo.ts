@@ -2,7 +2,7 @@ import { t } from "../i18n";
 import { PROFILE } from "../data/profile";
 import { pick } from "../data/types";
 import { OG_HEIGHT, OG_WIDTH } from "../og/template";
-import { AUTHOR, SITE_URL, htmlLang } from "./config";
+import { AUTHOR, DEFAULT_LANGUAGE, LANGUAGES, SITE_URL, htmlLang } from "./config";
 import { blogMarkdownHref, canonical, ogImageFile } from "./urls";
 import type { Language } from "./config";
 import type { Post } from "./posts";
@@ -20,6 +20,8 @@ export interface PageMeta {
   description: string;
   /** Absent on pages that must not be indexed (404). */
   canonical?: string;
+  /** The page in each of its languages, itself included; absent when it has only one. */
+  alternates?: { hreflang: string; href: string }[];
   ogType: "website" | "article";
   /** Open Graph image: absolute URL of `/og/<file>` and its alt text. */
   ogImage: { url: string; alt: string };
@@ -38,6 +40,18 @@ const PERSON_ID = `${SITE_URL}/#person`;
 const WEBSITE_ID = `${SITE_URL}/#website`;
 const BLOG_ID = `${canonical.blog()}#blog`;
 
+/** `x-default` is the plain URL, which answers in the language of whoever asks. */
+function alternates(
+  url: (lang: Language) => string,
+  languages: readonly Language[] = LANGUAGES,
+): PageMeta["alternates"] {
+  if (languages.length < 2) return undefined;
+  return [
+    ...languages.map((lang) => ({ hreflang: lang, href: url(lang) })),
+    { hreflang: "x-default", href: url(DEFAULT_LANGUAGE) },
+  ];
+}
+
 /** The author as referenced from other entities. */
 const personRef = (): JsonLd => ({
   "@type": "Person",
@@ -54,6 +68,8 @@ function person(lang: Language): JsonLd {
     description: t(lang).site.description,
     jobTitle: pick(PROFILE.jobTitle, lang),
     worksFor: { "@type": "Organization", name: PROFILE.employer },
+    alumniOf: { "@type": "CollegeOrUniversity", name: PROFILE.college },
+    knowsAbout: [...PROFILE.topics],
     sameAs: [AUTHOR.github, AUTHOR.linkedin],
   };
 }
@@ -79,7 +95,8 @@ export function homeMeta(lang: Language): PageMeta {
   return {
     title,
     description: dict.site.description,
-    canonical: canonical.home(),
+    canonical: canonical.home(lang),
+    alternates: alternates(canonical.home),
     ogType: "website",
     ogImage: ogImage("portfolio", lang, title),
     jsonLd: [
@@ -95,6 +112,14 @@ export function homeMeta(lang: Language): PageMeta {
         author: personRef(),
         publisher: personRef(),
       },
+      {
+        "@context": SCHEMA,
+        "@type": "ProfilePage",
+        name: title,
+        url: canonical.home(lang),
+        inLanguage: htmlLang(lang),
+        mainEntity: { "@id": PERSON_ID },
+      },
     ],
   };
 }
@@ -106,7 +131,8 @@ export function blogMeta(lang: Language, posts: Post[]): PageMeta {
   return {
     title,
     description: dict.blog.description,
-    canonical: canonical.blog(),
+    canonical: canonical.blog(lang),
+    alternates: alternates(canonical.blog),
     ogType: "website",
     ogImage: ogImage("blog-index", lang, title),
     markdownHref: blogMarkdownHref(),
@@ -117,33 +143,39 @@ export function blogMeta(lang: Language, posts: Post[]): PageMeta {
         "@id": BLOG_ID,
         name: title,
         description: dict.blog.description,
-        url: canonical.blog(),
+        url: canonical.blog(lang),
         inLanguage: htmlLang(lang),
         author: personRef(),
         publisher: personRef(),
         blogPost: posts.map((post) => ({
           "@type": "BlogPosting",
           headline: post.title,
-          url: canonical.post(post.slug),
+          url: canonical.post(post.slug, post.lang),
           datePublished: post.published.toISOString(),
         })),
       },
       breadcrumbs([
-        { name: dict.nav.home, url: canonical.home() },
-        { name: dict.blog.title, url: canonical.blog() },
+        { name: dict.nav.home, url: canonical.home(lang) },
+        { name: dict.blog.title, url: canonical.blog(lang) },
       ]),
     ],
   };
 }
 
-export function postMeta(post: Post, markdownHref: string): PageMeta {
+/** `languages` are those the post is released in. */
+export function postMeta(
+  post: Post,
+  markdownHref: string,
+  languages: readonly Language[],
+): PageMeta {
   const dict = t(post.lang);
-  const url = canonical.post(post.slug);
+  const url = canonical.post(post.slug, post.lang);
   const image = ogImage(post.slug, post.lang, post.title);
   return {
     title: `${post.title} · ${PROFILE.shownName}`,
     description: post.excerpt,
     canonical: url,
+    alternates: alternates((lang) => canonical.post(post.slug, lang), languages),
     ogType: "article",
     ogImage: image,
     markdownHref,
@@ -162,11 +194,11 @@ export function postMeta(post: Post, markdownHref: string): PageMeta {
         image: { "@type": "ImageObject", url: image.url, ...OG_IMAGE_SIZE },
         author: personRef(),
         publisher: personRef(),
-        isPartOf: { "@type": "Blog", "@id": BLOG_ID, url: canonical.blog() },
+        isPartOf: { "@type": "Blog", "@id": BLOG_ID, url: canonical.blog(post.lang) },
       },
       breadcrumbs([
-        { name: dict.nav.home, url: canonical.home() },
-        { name: dict.blog.title, url: canonical.blog() },
+        { name: dict.nav.home, url: canonical.home(post.lang) },
+        { name: dict.blog.title, url: canonical.blog(post.lang) },
         { name: post.title, url },
       ]),
     ],

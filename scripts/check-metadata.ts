@@ -5,9 +5,11 @@
  *   page language is the tree's, except on a post page shown in its other language
  *   because the tree's own version is not released yet (`src/lib/release.ts`);
  * - every JSON-LD block parses, uses schema.org, and has the types expected for the
- *   page (home: Person + WebSite; blog: Blog + BreadcrumbList; post: BlogPosting +
+ *   page (home: Person + WebSite + ProfilePage; blog: Blog + BreadcrumbList; post: BlogPosting +
  *   BreadcrumbList), with URLs that match the canonical URL and the page;
- * - the RSS and markdown alternates resolve to files of the same tree;
+ * - the RSS and markdown alternates resolve to files of the same tree, and those in other
+ *   languages are the canonical URLs of the page in the languages it is released in;
+ * - what a link preview needs comes in the first `PREVIEW_BYTES` of the page;
  * - `og:image` resolves to `dist/site/<epoch>/og/<file>`, a 1200x630 PNG, and each
  *   epoch has exactly the images of its released pages (no image of a scheduled post).
  *
@@ -21,6 +23,8 @@ import type { SiteManifest } from "../src/integrations/dist-layout";
 
 const SITE = "https://guswid.com";
 const SCHEMA = "https://schema.org";
+/** Slack reads about this much of a page for its preview. */
+const PREVIEW_BYTES = 32 * 1024;
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const dist = resolve(root, process.argv[2] ?? "dist");
@@ -120,10 +124,37 @@ function alternateFile(host: string, href: string): string | undefined {
   return post ? `_md/blog/${post[1]}.md` : undefined;
 }
 
+/**
+ * The Portuguese page is canonical at `?lang=pt` and the English one at the plain URL; a page
+ * in both languages names both and the plain URL as the default, a page in one names none.
+ */
+function checkLanguages(
+  where: string,
+  head: Head,
+  canonical: string,
+  pageLang: string,
+  links: Record<string, string>[],
+  tree: string,
+): void {
+  const plain = canonical.replace("?lang=pt", "");
+  if (canonical !== (pageLang === "pt" ? `${plain}?lang=pt` : plain))
+    fail(where, `canonical ${canonical} is not that of a page in ${pageLang}`);
+  const both =
+    head.page !== "post" ||
+    manifest.languages.every((lang) => {
+      const twin = join(tree, "..", lang, where.split("/").slice(4).join("/"));
+      return pageLanguage(twin) === lang;
+    });
+  const expected = both ? [`en ${plain}`, `pt ${plain}?lang=pt`, `x-default ${plain}`] : [];
+  const found = links.map(({ hreflang, href }) => `${hreflang} ${href}`);
+  if (found.join() !== expected.join())
+    fail(where, `language alternates [${found.join(", ")}], expected [${expected.join(", ")}]`);
+}
+
 function expectedTypes(page: string): string[] {
   switch (page) {
     case "home":
-      return ["Person", "WebSite"];
+      return ["Person", "WebSite", "ProfilePage"];
     case "blog":
       return ["Blog", "BreadcrumbList"];
     case "post":
@@ -172,7 +203,7 @@ function checkJsonLd(
     if (type === "Blog") {
       if (data.url !== canonical) fail(where, "Blog url differs from canonical");
       for (const item of (data.blogPost as { url: string }[] | undefined) ?? []) {
-        const slug = item.url.slice(`${SITE}/blog/`.length);
+        const slug = new URL(item.url).pathname.slice("/blog/".length);
         if (!item.url.startsWith(`${SITE}/blog/`) || !postExists(slug))
           fail(where, `Blog lists ${item.url}, which is not a page of this tree`);
       }
@@ -236,7 +267,10 @@ for (const { name: epoch } of manifest.epochs) {
       for (const file of htmlFiles(tree)) {
         pages++;
         const where = relative(dist, file);
-        const head = parseHead(readFileSync(file, "utf8"));
+        const html = readFileSync(file);
+        const head = parseHead(html.toString("utf8"));
+        if (!html.subarray(0, PREVIEW_BYTES).includes('name="twitter:image:alt"'))
+          fail(where, `preview tags end after the first ${PREVIEW_BYTES} bytes`);
         const canonical = head.links.find((link) => link.rel === "canonical")?.href;
         const notFound = head.page === "not-found";
 
@@ -275,12 +309,14 @@ for (const { name: epoch } of manifest.epochs) {
 
         const image = one(head, "og:image") ?? "";
         if (!image.startsWith(`${SITE}/og/`)) fail(where, `og:image ${image}`);
-        else if (!ogFiles.has(image.slice(`${SITE}/og/`.length)))
+        else if (!ogFiles.has(new URL(image).pathname.slice("/og/".length)))
           fail(where, `og:image ${image} is not in ${epoch}/og`);
-        if (head.page === "post" && !image.endsWith(`-${pageLang}.png`))
+        if (head.page === "post" && !new URL(image).pathname.endsWith(`-${pageLang}.png`))
           fail(where, "post og:image is not in the page language");
 
-        for (const link of head.links.filter((l) => l.rel === "alternate")) {
+        const other = head.links.filter((l) => l.rel === "alternate" && l.hreflang);
+        if (canonical) checkLanguages(where, head, canonical, pageLang, other, tree);
+        for (const link of head.links.filter((l) => l.rel === "alternate" && !l.hreflang)) {
           const target = alternateFile(host, link.href);
           if (
             target === undefined ||

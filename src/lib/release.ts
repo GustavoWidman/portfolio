@@ -27,6 +27,11 @@ const newestFirst = (a: Post, b: Post): number =>
 const soonestFirst = (a: Post, b: Post): number =>
   a.published.getTime() - b.published.getTime() || a.slug.localeCompare(b.slug);
 
+/** Every released version of every post, newest first. */
+export function releasedVersions(posts: readonly Post[], epoch: Epoch): Post[] {
+  return posts.filter((post) => isReleased(post, epoch)).sort(newestFirst);
+}
+
 /** The released version of every available slug as the `lang` tree serves it, newest first. */
 export function servedPosts(posts: readonly Post[], epoch: Epoch, lang: Language): Post[] {
   const rank = preference(lang);

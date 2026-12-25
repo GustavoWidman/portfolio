@@ -1,6 +1,6 @@
 import { HOSTS, LANGUAGES } from "../config";
 import { getEpochs, getPosts, rawSource } from "../posts";
-import { releasedBySlug, servedPost, servedPosts } from "../release";
+import { releasedBySlug, releasedVersions, servedPost, servedPosts } from "../release";
 import { treeFiles } from "../urls";
 import { curlCard } from "./curl";
 import { rssXml, sitemapXml } from "./feeds";
@@ -72,7 +72,7 @@ export async function renderMachineFile(
   const bySlug = releasedBySlug(posts, epoch);
   switch (file.kind) {
     case "sitemap":
-      return { body: sitemapXml(bySlug, epoch), contentType: TYPES.xml };
+      return { body: sitemapXml(releasedVersions(posts, epoch), epoch), contentType: TYPES.xml };
     case "feed":
       return {
         body: rssXml(servedPosts(posts, epoch, lang), epoch, lang),

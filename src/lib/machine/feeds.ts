@@ -1,4 +1,4 @@
-import { AUTHOR } from "../config";
+import { AUTHOR, DEFAULT_LANGUAGE, LANGUAGES } from "../config";
 import { canonical } from "../urls";
 import type { Language } from "../config";
 import type { Epoch } from "../epochs";
@@ -13,21 +13,49 @@ export function escapeXml(value: string): string {
     .replaceAll("'", "&apos;");
 }
 
+/** A page of the sitemap: its URL in a language, and when that version last changed. */
+interface SitemapPage {
+  url: (lang: Language) => string;
+  changed: Partial<Record<Language, Date>>;
+}
+
 /**
- * `sitemap.xml`: home, blog index and every released post (canonical main-host URLs).
- * `lastmod` is the newest release for the blog, the publication instant for posts, and
- * the epoch reference time for the home page.
+ * `sitemap.xml`: home, blog index and every released post, once per language, each with its
+ * other language beside it (canonical main-host URLs). `posts` are all released versions,
+ * newest first. `lastmod` is the newest release for the blog, the publication instant for
+ * posts, and the epoch reference time for the home page.
  */
 export function sitemapXml(posts: Post[], epoch: Epoch): string {
-  const newest = posts[0]?.published ?? new Date(epoch.now);
-  const url = (loc: string, lastmod: Date, changefreq: string, priority: string): string =>
-    `<url>\n<loc>${escapeXml(loc)}</loc>\n<lastmod>${lastmod.toISOString()}</lastmod>\n<changefreq>${changefreq}</changefreq>\n<priority>${priority}</priority>\n</url>`;
-  const entries = [
-    url(canonical.home(), new Date(epoch.now), "monthly", "1"),
-    url(canonical.blog(), newest, "weekly", "0.9"),
-    ...posts.map((post) => url(canonical.post(post.slug), post.published, "monthly", "0.7")),
+  const now = new Date(epoch.now);
+  const newest = posts[0]?.published ?? now;
+  const pages: SitemapPage[] = [
+    { url: canonical.home, changed: { en: now, pt: now } },
+    { url: canonical.blog, changed: { en: newest, pt: newest } },
   ];
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join("\n")}\n</urlset>\n`;
+  for (const slug of new Set(posts.map((post) => post.slug))) {
+    const versions = posts.filter((post) => post.slug === slug);
+    pages.push({
+      url: (lang) => canonical.post(slug, lang),
+      changed: Object.fromEntries(versions.map(({ lang, published }) => [lang, published])),
+    });
+  }
+  const entries = pages.flatMap(({ url, changed }) => {
+    const languages = LANGUAGES.filter((lang) => changed[lang]);
+    const links = [...languages, "x-default" as const].map((lang) => {
+      const href = escapeXml(url(lang === "x-default" ? DEFAULT_LANGUAGE : lang));
+      return `<xhtml:link rel="alternate" hreflang="${lang}" href="${href}"/>`;
+    });
+    return languages.map((lang) =>
+      [
+        "<url>",
+        `<loc>${escapeXml(url(lang))}</loc>`,
+        `<lastmod>${changed[lang]!.toISOString()}</lastmod>`,
+        ...(languages.length > 1 ? links : []),
+        "</url>",
+      ].join("\n"),
+    );
+  });
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${entries.join("\n")}\n</urlset>\n`;
 }
 
 const FEED_TEXT: Record<Language, { title: string; description: string; language: string }> = {
@@ -45,19 +73,13 @@ const FEED_TEXT: Record<Language, { title: string; description: string; language
   },
 };
 
-/** Item link for a language: the canonical URL, pinned to Portuguese for the PT feed. */
-function itemLink(post: Post): string {
-  const url = canonical.post(post.slug);
-  return post.lang === "en" ? url : `${url}?lang=${post.lang}`;
-}
-
 /** RSS 2.0 feed of the posts released in one language. */
 export function rssXml(posts: Post[], epoch: Epoch, lang: Language): string {
   const text = FEED_TEXT[lang];
   const lastBuild = (posts[0]?.published ?? new Date(epoch.now)).toUTCString();
   const items = posts
     .map((post) => {
-      const link = escapeXml(itemLink(post));
+      const link = escapeXml(canonical.post(post.slug, post.lang));
       const categories = post.tags
         .map((tag) => `      <category>${escapeXml(tag)}</category>`)
         .join("\n");
@@ -75,7 +97,7 @@ ${categories}
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
     <title>${escapeXml(text.title)}</title>
-    <link>${canonical.blog()}</link>
+    <link>${canonical.blog(lang)}</link>
     <description>${escapeXml(text.description)}</description>
     <language>${text.language}</language>
     <lastBuildDate>${lastBuild}</lastBuildDate>

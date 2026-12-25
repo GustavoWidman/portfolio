@@ -11,6 +11,18 @@ export const PROFILE = {
   /** Job title and employer for structured data. */
   jobTitle: both("Software Engineer II", "Engenheiro de Software II"),
   employer: "Azion",
+  college: "Inteli",
+  /** What the site is about, for search engines. */
+  topics: [
+    "Rust",
+    "systems programming",
+    "reverse proxies",
+    "edge computing",
+    "operating system kernels",
+    "computer networking",
+    "distributed systems",
+    "NixOS",
+  ],
   contact: {
     email: AUTHOR.email,
     github: AUTHOR.github,

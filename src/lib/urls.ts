@@ -1,10 +1,14 @@
-import { SITE_URL } from "./config";
+import { DEFAULT_LANGUAGE, SITE_URL } from "./config";
 import type { HostKind, Language } from "./config";
 
 /**
  * URL helpers for the two host trees. Links inside a tree are root-relative and correct
  * for that host; links that leave the blog host for the portfolio are absolute canonical
  * URLs. Canonical URLs always use the main host layout (`https://guswid.com/blog/<slug>`).
+ *
+ * Every page answers in both languages at one URL. A search engine and a shared link need one
+ * per language, so the canonical URL of a Portuguese page carries `?lang=pt`; the plain one is
+ * the canonical URL of the English page.
  */
 
 export function blogIndexHref(host: HostKind): string {
@@ -37,13 +41,23 @@ export function blogMarkdownHref(): string {
   return "/llms.mdx/blog";
 }
 
+const inLanguage = (url: string, lang: Language): string =>
+  lang === DEFAULT_LANGUAGE ? url : `${url}?lang=${lang}`;
+
+/**
+ * Raise it when the look of the Open Graph images changes. Chats and social networks keep a
+ * picture for as long as its address stays the same.
+ */
+const OG_VERSION = 2;
+
 export const canonical = {
-  home: (): string => SITE_URL,
-  blog: (): string => `${SITE_URL}/blog`,
-  post: (slug: string): string => `${SITE_URL}/blog/${slug}`,
+  home: (lang: Language = DEFAULT_LANGUAGE): string => inLanguage(`${SITE_URL}/`, lang),
+  blog: (lang: Language = DEFAULT_LANGUAGE): string => inLanguage(`${SITE_URL}/blog`, lang),
+  post: (slug: string, lang: Language = DEFAULT_LANGUAGE): string =>
+    inLanguage(`${SITE_URL}/blog/${slug}`, lang),
   postMarkdown: (slug: string): string => `${SITE_URL}/blog/${slug}.mdx`,
   feed: (): string => `${SITE_URL}/blog/rss.xml`,
-  ogImage: (file: string): string => `${SITE_URL}/og/${file}`,
+  ogImage: (file: string): string => `${SITE_URL}/og/${file}?v=${OG_VERSION}`,
 };
 
 /**

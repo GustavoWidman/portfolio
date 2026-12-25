@@ -30,7 +30,6 @@ const { post, host, epoch, newer, older } = Astro.props;
 const lang = post.lang;
 const dict = t(lang);
 const { html, readingMinutes, toc } = await preparePost(post);
-const meta = postMeta(post, postMarkdownHref(host, post.slug));
 const keyFigures = postFigures(post.slug)?.key;
 const note = POST_NOTES[post.slug];
 const sectionCount = toc.filter((entry) => entry.depth === 2).length;
@@ -38,13 +37,13 @@ const sectionCount = toc.filter((entry) => entry.depth === 2).length;
 const opening = toc.find((entry) => entry.depth === 1)?.text;
 const repeats = opening !== undefined && post.title.includes(opening);
 
-/** The other languages this post is released in for this epoch. */
-const released = new Set(
-  (await getPosts())
-    .filter((other) => other.slug === post.slug && isReleased(other, epoch))
-    .map((other) => other.lang),
+/** The languages this post is released in for this epoch. */
+const versions = (await getPosts()).filter(
+  (other) => other.slug === post.slug && isReleased(other, epoch),
 );
-const others = LANGUAGES.filter((code) => code !== lang && released.has(code));
+const released = LANGUAGES.filter((code) => versions.some((version) => version.lang === code));
+const others = released.filter((code) => code !== lang);
+const meta = postMeta(post, postMarkdownHref(host, post.slug), released);
 
 const neighbours = [
   { post: older, rel: "prev", label: dict.post.previous },
