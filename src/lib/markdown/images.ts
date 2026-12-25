@@ -1,6 +1,7 @@
 import { getImage } from "astro:assets";
 import postImages, { animatedWebp, darkImages } from "virtual:post-images";
 import { h } from "./hast";
+import { lookWidth, opensLarge, postWidths } from "./image-files";
 import type { Element, ElementContent, Root } from "hast";
 import type { ImageMetadata } from "astro";
 
@@ -10,15 +11,8 @@ import type { ImageMetadata } from "astro";
  */
 export const POST_IMAGE_SIZES =
   "(min-width: 736px) 688px, (min-width: 721px) calc(100vw - 48px), 100vw";
-const WIDTHS = [480, 800, 1200, 1600];
-const MAX_WIDTH = 1600;
-/**
- * An image wider than this has more in it than a phone shows, and opens at up to `LOOK_WIDTH`.
- * One that is not wider than `WIDE` has no more than a wide window shows.
- */
-const LOOK_FROM = 560;
+/** An image that is not wider than this has no more in it than a wide window shows. */
 const WIDE = 800;
-const LOOK_WIDTH = 2800;
 /**
  * Formats served as-is: SVGs (always `<img>`, never inlined) and GIFs, which also get a
  * lossless animated WebP `<source>` (`virtual:post-images`).
@@ -70,8 +64,8 @@ async function buildImage(path: string, alt: string): Promise<Element> {
       ],
     };
   }
-  const width = Math.min(meta.width, MAX_WIDTH);
-  const widths = [...WIDTHS.filter((w) => w < width), width];
+  const widths = postWidths(meta.width);
+  const width = widths.at(-1);
   const [avif, webp] = await Promise.all(
     (["avif", "webp"] as const).map((format) =>
       getImage({ src: meta, width, widths, sizes: POST_IMAGE_SIZES, format }),
@@ -106,10 +100,9 @@ async function buildImage(path: string, alt: string): Promise<Element> {
 /** Where the image is to be had as large as it reads well, if that is more than the post shows. */
 async function largeImage(path: string): Promise<string | undefined> {
   const meta = metadataFor(path);
-  if (meta.width <= LOOK_FROM) return undefined;
+  if (!opensLarge(meta.width)) return undefined;
   if (PASSTHROUGH.has(meta.format)) return animatedWebp[path] ?? meta.src;
-  const width = Math.min(meta.width, LOOK_WIDTH);
-  return (await getImage({ src: meta, width, format: "webp" })).src;
+  return (await getImage({ src: meta, width: lookWidth(meta.width), format: "webp" })).src;
 }
 
 function imageElement(path: string, alt: string): Promise<Element> {
