@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
@@ -10,6 +9,7 @@ import type { ViteUserConfig } from "astro";
 import type { Nodes } from "mdast";
 
 import { readPostSources } from "../../content/source";
+import { encodeAnimated, encodedAhead, encodedName } from "./image-files";
 
 /** A Vite plugin object, typed through Astro's config so `vite` needs no direct dependency. */
 type VitePlugin = Extract<NonNullable<ViteUserConfig["plugins"]>[number], { name: string }>;
@@ -37,18 +37,15 @@ const WEBP_PREFIX = "animated-webp:";
 const WEBP_SUFFIX = ".webp-url";
 
 /**
- * Lossless animated WebP of a GIF: the same frames, pixel for pixel, with the same delays
- * and loop count, about 30% smaller. Cached by content under Vite's cache directory, since
- * encoding the larger GIFs takes seconds.
+ * The animated WebP of a GIF. One that was not encoded ahead of the build is cached by content
+ * under Vite's cache directory, since encoding the larger GIFs takes seconds.
  */
 async function animatedWebp(gif: Buffer, cacheDir: string): Promise<Buffer> {
-  const options = { lossless: true, effort: 4 } as const;
-  const key = createHash("sha256").update(gif).update(JSON.stringify(options)).digest("hex");
-  const cached = join(cacheDir, "animated-webp", `${key.slice(0, 32)}.webp`);
+  const ahead = encodedAhead(gif, "animated");
+  if (ahead) return ahead;
+  const cached = join(cacheDir, "animated-webp", encodedName(gif, "animated"));
   if (existsSync(cached)) return readFileSync(cached);
-  const webp = await sharp(gif, { animated: true, limitInputPixels: false })
-    .webp(options)
-    .toBuffer();
+  const webp = await encodeAnimated(gif);
   mkdirSync(join(cacheDir, "animated-webp"), { recursive: true });
   writeFileSync(cached, webp);
   return webp;

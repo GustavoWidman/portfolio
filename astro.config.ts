@@ -48,6 +48,7 @@ export default defineConfig({
     inlineStylesheets: "never",
   },
   devToolbar: { enabled: false },
+  image: { service: { entrypoint: "./src/lib/markdown/image-service" } },
   // `openGraphImages` reads the manifest `distLayout` writes, so it must come after it;
   // `caddyConfig` hashes every file in dist/, so it comes after both.
   integrations: [fontSubsets(), distLayout(), openGraphImages(), caddyConfig(), devRoutes()],
