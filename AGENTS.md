@@ -112,7 +112,7 @@ Before starting any new feature or individual code change: 0. Check current repo
 
 After completing a feature:
 
-1. Bump version in `package.json` (the flake reads its version from there)
+1. Bump version in `package.json` (the flake and the footer of every page read it from there)
 2. Commit the changes: `jj commit -m "[COMMIT_MESSAGE]"`
 
 ### Viewing History
