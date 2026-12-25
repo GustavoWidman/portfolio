@@ -1,0 +1,434 @@
+/* The research section: two papers with a chart, two quiet ones. */
+.research {
+  padding-top: 120px;
+}
+
+.papers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 132px var(--gut);
+  /* The river leaves the stage as wide as the page and needs this much to reach its margin. */
+  margin-top: 150px;
+  padding: 0;
+  list-style: none;
+}
+
+.paper--chart {
+  grid-column: 1 / -1;
+}
+
+.paper__note {
+  margin-top: 6px;
+  color: var(--fg-2);
+  font-size: var(--fs-ui);
+}
+
+.paper__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  margin-top: 6px;
+}
+
+.paper__links a {
+  display: inline-block;
+  margin-block: 10px;
+  line-height: 24px;
+}
+
+.paper--chart h3 {
+  font-size: var(--fs-h2);
+  line-height: 1.2;
+}
+
+.paper--quiet h3 {
+  font-size: var(--fs-prose);
+  line-height: 1.4;
+  letter-spacing: -0.015em;
+}
+
+.paper--quiet .paper__about {
+  margin-top: 6px;
+}
+
+.research figure {
+  position: relative;
+  min-width: 0;
+}
+
+.research figcaption {
+  color: var(--fg-2);
+  font-size: var(--fs-meta);
+  text-wrap: balance;
+}
+
+.research canvas,
+.research figure svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.research figure svg {
+  overflow: visible;
+  fill: none;
+  stroke: var(--water-2);
+  stroke-dasharray: 5 4;
+  stroke-width: 1.5;
+}
+
+.research figure polyline {
+  vector-effect: non-scaling-stroke;
+}
+
+.research [data-live] svg {
+  display: none;
+}
+
+/* ------------------------------------------------------------ gungnir */
+.paper--gungnir .paper__text {
+  display: grid;
+  grid-template-columns: minmax(0, 0.66fr) minmax(0, 1fr);
+  column-gap: clamp(32px, 5vw, 88px);
+}
+
+.paper--gungnir h3 {
+  max-width: 13em;
+}
+
+.gungnir {
+  margin-top: 28px;
+}
+
+.gungnir__plot {
+  position: relative;
+  height: clamp(300px, 44svh, 420px);
+  touch-action: pan-y pinch-zoom;
+}
+
+.gungnir__tick {
+  position: absolute;
+  left: 0;
+  color: var(--fg-3);
+  font-size: var(--fs-label);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  transform: translateY(-50%);
+}
+
+/* The average language: a line of dots all the way across. */
+.gungnir__tick--mean::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 34px;
+  width: calc(min(100vw - 2 * var(--gx), var(--maxw)) - 34px);
+  border-top: 1.5px dotted var(--rule-2);
+}
+
+.gungnir__mark {
+  position: absolute;
+  width: 1em;
+  margin: -0.5em;
+  color: var(--water);
+  font: 700 15px / 1 var(--mono);
+  text-align: center;
+  transition:
+    opacity var(--dur-2),
+    transform var(--dur-3) var(--ease-out);
+}
+
+.gungnir__mark--first {
+  color: var(--salmon);
+}
+
+.gungnir[data-live] .gungnir__mark:not([data-in]) {
+  opacity: 0;
+  transform: scale(0.2);
+}
+
+[data-picked] .gungnir__mark {
+  opacity: 0.28;
+}
+
+[data-picked] .gungnir__mark[data-lit] {
+  opacity: 1;
+  transform: scale(1.35);
+}
+
+.gungnir__languages {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+
+.gungnir__number {
+  display: block;
+  font-size: var(--fs-h3);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+
+.gungnir__languages li:first-child {
+  color: var(--salmon);
+}
+
+.gungnir__name {
+  color: var(--fg-2);
+  font-size: var(--fs-ui);
+}
+
+.gungnir__languages li:first-child .gungnir__name {
+  color: inherit;
+}
+
+.gungnir__models {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  margin: 22px 0 0 -10px;
+}
+
+.gungnir__models button {
+  height: 44px;
+  padding-inline: 10px;
+  color: var(--fg-2);
+  font-size: var(--fs-ui);
+  transition: color var(--dur-1);
+}
+
+.gungnir__models button[data-lit] {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+/* The names need the script. Their room is kept while it is on its way. */
+.gungnir:not([data-live]) .gungnir__models {
+  visibility: hidden;
+}
+
+html:not(.js) .gungnir__models {
+  display: none;
+}
+
+.gungnir figcaption {
+  margin-top: 4px;
+}
+
+html:not(.js) .gungnir figcaption {
+  margin-top: 22px;
+}
+
+/* ------------------------------------------------------------ volund */
+.paper--volund {
+  display: grid;
+  grid-template-columns: minmax(0, 0.66fr) minmax(0, 1fr);
+  align-items: center;
+  column-gap: clamp(32px, 5vw, 88px);
+}
+
+.paper--volund .paper__about {
+  margin-top: 16px;
+}
+
+.volund__plot {
+  position: relative;
+  height: clamp(300px, 42svh, 400px);
+  margin-inline: 34px 104px;
+  cursor: crosshair;
+  touch-action: pan-y pinch-zoom;
+}
+
+.volund__tick {
+  position: absolute;
+  left: -34px;
+  color: var(--fg-3);
+  font-size: var(--fs-label);
+  line-height: 1;
+  transform: translateY(-50%);
+}
+
+.volund__start {
+  position: absolute;
+  left: 0;
+  padding-top: 10px;
+  color: var(--fg-3);
+  font-size: var(--fs-label);
+  line-height: 1.2;
+}
+
+.volund__final {
+  position: absolute;
+  left: calc(100% + 14px);
+  color: var(--water);
+  font-size: var(--fs-h2);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  transform: translateY(-50%);
+  transition: opacity var(--dur-3);
+}
+
+.volund__final--best {
+  color: var(--salmon);
+}
+
+.volund[data-live] .volund__final:not([data-in]) {
+  opacity: 0;
+}
+
+.volund__read {
+  position: absolute;
+  top: -10px;
+  left: 0;
+  margin-left: 9px;
+  padding-inline: 4px;
+  background: var(--bg);
+  color: var(--water);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-1);
+}
+
+.volund__read--best {
+  color: var(--salmon);
+}
+
+[data-flip] .volund__read {
+  margin-left: -56px;
+}
+
+.volund[data-reading] .volund__read {
+  opacity: 1;
+}
+
+.volund__time {
+  position: relative;
+  height: 20px;
+  margin: 8px 104px 0 34px;
+  color: var(--fg-3);
+  font-size: var(--fs-label);
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.volund__time span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+.volund__time span:first-child {
+  transform: none;
+}
+
+.volund__time .volund__clock {
+  left: 0;
+  width: 0;
+  opacity: 0;
+}
+
+.volund[data-reading] .volund__time span:not(.volund__clock) {
+  opacity: 0;
+}
+
+.volund[data-reading] .volund__clock {
+  color: var(--fg);
+  opacity: 1;
+}
+
+.volund figcaption {
+  max-width: 34em;
+  margin: 12px 0 0 34px;
+}
+
+.volund polyline {
+  stroke: var(--water);
+}
+
+.volund polyline.best {
+  stroke: var(--salmon);
+}
+
+@media (min-width: 721px) {
+  .research .narrow {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .research .wide {
+    display: none;
+  }
+
+  .papers {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 88px;
+    margin-top: 40px;
+  }
+
+  .paper--quiet + .paper--quiet {
+    margin-top: -40px;
+  }
+
+  .paper--gungnir .paper__text,
+  .paper--volund {
+    display: block;
+  }
+
+  .paper__about,
+  .paper--volund .paper__about {
+    margin-top: 12px;
+  }
+
+  .gungnir__plot {
+    height: 290px;
+  }
+
+  .gungnir__mark {
+    font-size: 11px;
+  }
+
+  .gungnir__number {
+    font-size: 20px;
+  }
+
+  .gungnir__name {
+    font-size: var(--fs-label);
+  }
+
+  .volund {
+    margin-top: 26px;
+  }
+
+  .volund__plot {
+    height: 270px;
+    margin-inline: 26px 74px;
+  }
+
+  .volund__tick {
+    left: -26px;
+  }
+
+  .volund__final {
+    left: calc(100% + 8px);
+    font-size: 23px;
+  }
+
+  .volund__time {
+    margin-inline: 26px 74px;
+  }
+
+  .volund figcaption {
+    margin-left: 0;
+  }
+}

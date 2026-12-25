@@ -1,0 +1,106 @@
+---
+import { GUNGNIR_WORDS, INDEX_SCALE, INDEX_TICKS, LANGUAGES, MODELS, OVERALL } from "../../data/gungnir";
+import { pick } from "../../data/types";
+import type { Language } from "../../lib/config";
+
+interface Props {
+  lang: Language;
+}
+
+const { lang } = Astro.props;
+/** Share of a column the nine marks take, side by side in the order of the models. */
+const SPREAD = 0.62;
+const across = (model: number, column: number): number =>
+  (column + 0.5 + ((model - (MODELS.length - 1) / 2) / MODELS.length) * SPREAD) / LANGUAGES.length;
+const down = (score: number): number => 1 - (score - INDEX_SCALE[0]) / (INDEX_SCALE[1] - INDEX_SCALE[0]);
+const percent = (share: number): string => `${(share * 100).toFixed(2)}%`;
+---
+
+<figure class="gungnir" data-art="gungnir">
+  <div class="visually-hidden">
+  <table>
+    <caption>{pick(GUNGNIR_WORDS.caption, lang)}</caption>
+    <thead>
+      <tr>
+        <th scope="col">{pick(GUNGNIR_WORDS.model, lang)}</th>
+        {LANGUAGES.map((language) => <th scope="col">{language.name}</th>)}
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row">{pick(GUNGNIR_WORDS.all, lang)}</th>
+        {OVERALL.map((score) => <td>{Math.round(score)}</td>)}
+      </tr>
+      {
+        MODELS.map((model) => (
+          <tr>
+            <th scope="row">{model.name}</th>
+            {model.scores.map((score) => (
+              <td>{Math.round(score)}</td>
+            ))}
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+  </div>
+  <div class="gungnir__plot" data-plot data-spread={SPREAD} aria-hidden="true">
+    {
+      INDEX_TICKS.map((tick) => (
+        <span class:list={["gungnir__tick", tick === 100 && "gungnir__tick--mean"]} style={`top:${percent(down(tick))}`}>
+          {tick}
+        </span>
+      ))
+    }
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+      {
+        MODELS.map((model, i) => (
+          <polyline
+            points={model.scores.map((score, j) => `${(across(i, j) * 100).toFixed(2)},${(down(score) * 100).toFixed(2)}`).join(" ")}
+          />
+        ))
+      }
+    </svg>
+    <canvas></canvas>
+    {
+      MODELS.flatMap((model, i) =>
+        model.scores.map((score, j) => (
+          <i
+            class:list={["gungnir__mark", j === 0 && "gungnir__mark--first"]}
+            style={`left:${percent(across(i, j))};top:${percent(down(score))}`}
+            data-mark={i}
+            data-x={across(i, j).toFixed(4)}
+          >
+            o
+          </i>
+        )),
+      )
+    }
+  </div>
+  <ol class="gungnir__languages" aria-hidden="true">
+    {
+      LANGUAGES.map((language, i) => (
+        <li>
+          <span class="gungnir__number" data-number>
+            {Math.round(OVERALL[i]!)}
+          </span>
+          <span class="gungnir__name">
+            <span class="wide">{language.name}</span>
+            <span class="narrow">{language.short}</span>
+          </span>
+        </li>
+      ))
+    }
+  </ol>
+  <div class="gungnir__models" role="group" aria-label={pick(GUNGNIR_WORDS.model, lang)}>
+    <button type="button" data-model aria-pressed="true" data-lit>{pick(GUNGNIR_WORDS.all, lang)}</button>
+    {
+      MODELS.map((model) => (
+        <button type="button" data-model aria-pressed="false" aria-label={model.name}>
+          {model.id}
+        </button>
+      ))
+    }
+  </div>
+  <figcaption aria-hidden="true">{pick(GUNGNIR_WORDS.caption, lang)}</figcaption>
+</figure>

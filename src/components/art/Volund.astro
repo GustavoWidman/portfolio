@@ -1,0 +1,93 @@
+---
+import { MINUTE_TICKS, RUNS, SPEED_SCALE, SPEED_TICKS, TIME_SCALE, VOLUND_WORDS } from "../../data/volund";
+import { pick } from "../../data/types";
+import type { Language } from "../../lib/config";
+
+interface Props {
+  lang: Language;
+}
+
+const { lang } = Astro.props;
+const number = new Intl.NumberFormat(lang === "pt" ? "pt-BR" : "en-US", { minimumFractionDigits: 2 });
+const across = (seconds: number): number => (seconds - TIME_SCALE[0]) / (TIME_SCALE[1] - TIME_SCALE[0]);
+const down = (speedup: number): number => 1 - (speedup - SPEED_SCALE[0]) / (SPEED_SCALE[1] - SPEED_SCALE[0]);
+const percent = (share: number): string => `${(share * 100).toFixed(2)}%`;
+const best = Math.max(...RUNS.map((run) => run.final));
+const minutes = (seconds: number): number => Math.round(seconds / 60);
+
+/** A run as a staircase, for the picture without a script. */
+const stairs = (run: (typeof RUNS)[number]): string => {
+  const points: [number, number][] = [[0, 1]];
+  for (const { seconds, speedup } of run.steps) points.push([seconds, points.at(-1)![1]], [seconds, speedup]);
+  points.push([run.end, points.at(-1)![1]]);
+  return points.map(([x, y]) => `${(across(x) * 100).toFixed(2)},${(down(y) * 100).toFixed(2)}`).join(" ");
+};
+---
+
+<figure class="volund" data-art="volund">
+  <ul class="visually-hidden">
+    {
+      RUNS.map((run, i) => (
+        <li>
+          {pick(VOLUND_WORDS.runs[i]!, lang)}, {minutes(run.end)} min: {number.format(run.final)}{" "}
+          {pick(VOLUND_WORDS.faster, lang)}
+        </li>
+      ))
+    }
+  </ul>
+  <div class="volund__plot" data-plot>
+    {
+      SPEED_TICKS.map((tick) => (
+        <span class="volund__tick" style={`top:${percent(down(tick))}`} aria-hidden="true">
+          {tick}×
+        </span>
+      ))
+    }
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      {RUNS.map((run) => <polyline class:list={[run.final === best && "best"]} points={stairs(run)} />)}
+    </svg>
+    <canvas aria-hidden="true"></canvas>
+    <span class="volund__start" style={`top:${percent(down(1))}`} aria-hidden="true">
+      {pick(VOLUND_WORDS.start, lang)}
+    </span>
+    {
+      RUNS.map((run) => (
+        <strong
+          class:list={["volund__final", run.final === best && "volund__final--best"]}
+          style={`top:${percent(down(run.final))}`}
+          data-final
+          aria-hidden="true"
+        >
+          {number.format(run.final)}×
+        </strong>
+      ))
+    }
+    {
+      RUNS.map((run) => (
+        <span class:list={["volund__read", run.final === best && "volund__read--best"]} data-read aria-hidden="true" />
+      ))
+    }
+    <input
+      class="visually-hidden"
+      type="range"
+      min="0"
+      max={minutes(TIME_SCALE[1])}
+      step="5"
+      value="0"
+      data-scrub
+      aria-label={pick(VOLUND_WORDS.scrub, lang)}
+    />
+  </div>
+  <div class="volund__time" aria-hidden="true">
+    {
+      MINUTE_TICKS.map((tick) => (
+        <span style={`left:${percent(across(tick * 60))}`}>
+          {tick}
+          {tick === 0 ? "" : " min"}
+        </span>
+      ))
+    }
+    <span class="volund__clock" data-clock></span>
+  </div>
+  <figcaption>{pick(VOLUND_WORDS.caption, lang)}</figcaption>
+</figure>
