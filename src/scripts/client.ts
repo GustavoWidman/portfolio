@@ -4,9 +4,7 @@
  * feature costs nothing on pages without its elements. Features own their elements and
  * talk to each other through exported functions, never through each other's DOM.
  */
-import { init as boot } from "./features/boot";
 import { init as code } from "./features/code";
-import { init as consoleTrigger } from "./features/console-trigger";
 import { init as countdown } from "./features/countdown";
 import { init as language } from "./features/language";
 import { init as led } from "./features/led";
@@ -19,10 +17,8 @@ const FEATURES: readonly (readonly [selector: string, init: () => void])[] = [
   ["a[data-lang-switch]", language],
   ["[data-led]", led],
   ["[data-reveal]", reveal],
-  ["[data-boot]", boot],
   ["[data-copy-code]", code],
   ["[data-countdown]", countdown],
-  ["[data-console-open]", consoleTrigger],
   ["figure[data-replay]", replay],
 ];
 

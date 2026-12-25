@@ -70,7 +70,6 @@ export const treeFiles = {
   llms: "llms.txt",
   llmsFull: "llms-full.txt",
   curl: "_curl.txt",
-  console: "console.json",
   blogMarkdown: "_md/blog.md",
   postMarkdown: (slug: string): string => `_md/blog/${slug}.md`,
   feed: (host: HostKind): string => (host === "main" ? "blog/rss.xml" : "rss.xml"),

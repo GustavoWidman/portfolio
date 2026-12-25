@@ -4,7 +4,7 @@ import { AUTHOR, SITE_TIMEZONE } from "../lib/config";
 import type { HostKind, Language } from "../lib/config";
 import { buildInfo } from "../lib/build-info";
 import type { Epoch } from "../lib/epochs";
-import { feedHref, portfolioFileHref, treeFiles } from "../lib/urls";
+import { feedHref, portfolioFileHref } from "../lib/urls";
 import { t } from "../i18n";
 
 interface Props {
@@ -53,14 +53,7 @@ const handle = (url: string): string => new URL(url).pathname.replace(/^\/|\/$/g
         <div>
           <dt>{f.terminal}</dt>
           <dd>
-            <button
-              class="curl"
-              type="button"
-              data-console-open={`/${treeFiles.console}?lang=${lang}`}
-              disabled
-            >
-              <span class="prompt" aria-hidden="true">$ </span>curl guswid.com
-            </button>{" "}
+            <span class="curl"><span class="prompt" aria-hidden="true">$ </span>curl guswid.com</span>{" "}
             <span class="unit">{f.curlNote}</span>
           </dd>
         </div>

@@ -22,12 +22,6 @@ export type HostKind = (typeof HOSTS)[number];
 export const LANG_STORAGE_KEY = "portfolio_lang";
 /** localStorage key holding an explicit theme choice (`light` | `dark`). */
 export const THEME_STORAGE_KEY = "theme";
-/**
- * Session cookie set once the boot screen has been shown. It lives on the registrable domain,
- * so every tab and both hosts of a browser session share it and a reboot from the blog host
- * can clear it.
- */
-export const BOOT_COOKIE = "boot";
 
 /** Words per minute used for the reading-time estimate. */
 export const READING_WPM = 230;

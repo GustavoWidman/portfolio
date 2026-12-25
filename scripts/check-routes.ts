@@ -667,20 +667,6 @@ function routeCases(t: Trees): Case[] {
         },
       );
     }
-    // The console's data, in the language the page asks for.
-    for (const lang of ["en", "pt"] as const) {
-      add(
-        "machine",
-        { host, path: `/console.json?lang=${lang}` },
-        {
-          status: 200,
-          file: join(t.tree(host, lang), "console.json"),
-          type: /^application\/json(;|$)/,
-          cache: NO_CACHE,
-          vary: LANG_VARY,
-        },
-      );
-    }
     const feed = host === "main" ? "blog/rss.xml" : "rss.xml";
     for (const lang of ["en", "pt"] as const) {
       add(

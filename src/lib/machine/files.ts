@@ -2,7 +2,6 @@ import { HOSTS, LANGUAGES } from "../config";
 import { getEpochs, getPosts, rawSource } from "../posts";
 import { releasedBySlug, servedPost, servedPosts } from "../release";
 import { treeFiles } from "../urls";
-import { consoleData } from "./console";
 import { curlCard } from "./curl";
 import { rssXml, sitemapXml } from "./feeds";
 import { blogIndexMarkdown, llmsFull, llmsTxt, postMarkdown } from "./llms";
@@ -11,12 +10,12 @@ import type { Epoch } from "../epochs";
 
 /**
  * Non-HTML files of every `site/<epoch>/<host>/<lang>/` tree (see `treeFiles` for names):
- * sitemap, RSS feed, llms.txt, llms-full.txt, the blog index and per-post markdown, the
- * curl card, and the serial console's data. Every file only lists posts released in its epoch, and per-post markdown
+ * sitemap, RSS feed, llms.txt, llms-full.txt, the blog index and per-post markdown,
+ * and the curl card. Every file only lists posts released in its epoch, and per-post markdown
  * is the version the tree's HTML page shows (`servedPost()`).
  */
 export type MachineFile =
-  | { kind: "sitemap" | "feed" | "llms" | "llms-full" | "blog-markdown" | "curl" | "console" }
+  | { kind: "sitemap" | "feed" | "llms" | "llms-full" | "blog-markdown" | "curl" }
   | { kind: "post-markdown"; slug: string };
 
 export interface MachineRoute {
@@ -38,7 +37,6 @@ export async function machineRoutes(): Promise<MachineRoute[]> {
           [treeFiles.llmsFull, { kind: "llms-full" }],
           [treeFiles.blogMarkdown, { kind: "blog-markdown" }],
           [treeFiles.curl, { kind: "curl" }],
-          [treeFiles.console, { kind: "console" }],
           ...slugs.map((slug): [string, MachineFile] => [
             treeFiles.postMarkdown(slug),
             { kind: "post-markdown", slug },
@@ -61,13 +59,12 @@ const TYPES = {
   rss: "application/rss+xml; charset=utf-8",
   markdown: "text/markdown; charset=utf-8",
   text: "text/plain; charset=utf-8",
-  json: "application/json; charset=utf-8",
 } as const;
 
 export async function renderMachineFile(
   props: MachineRoute["props"],
 ): Promise<{ body: string; contentType: string }> {
-  const { epoch, host, lang, file } = props;
+  const { epoch, lang, file } = props;
   const posts = await getPosts();
   const bySlug = releasedBySlug(posts, epoch);
   switch (file.kind) {
@@ -92,11 +89,6 @@ export async function renderMachineFile(
       return { body: blogIndexMarkdown(bySlug, epoch), contentType: TYPES.markdown };
     case "curl":
       return { body: curlCard(servedPosts(posts, epoch, lang), lang), contentType: TYPES.text };
-    case "console":
-      return {
-        body: JSON.stringify(consoleData(posts, epoch, host, lang)),
-        contentType: TYPES.json,
-      };
     case "post-markdown": {
       const post = servedPost(posts, epoch, lang, file.slug);
       if (!post) throw new Error(`No released version of ${file.slug} in ${epoch.name}`);

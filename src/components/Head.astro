@@ -14,13 +14,11 @@ interface Props {
   lang: Language;
   host: HostKind;
   meta: PageMeta;
-  /** Runs the boot screen gate in the head script (home page). */
-  boot: boolean;
   /** The page's CSS, in cascade order. */
   styles: string;
 }
 
-const { lang, host, meta, boot, styles } = Astro.props;
+const { lang, host, meta, styles } = Astro.props;
 const dict = t(lang);
 const ogLocale = lang === "pt" ? "pt_BR" : "en_US";
 const ogLocaleAlternate = lang === "pt" ? "en_US" : "pt_BR";
@@ -28,8 +26,8 @@ const ogLocaleAlternate = lang === "pt" ? "en_US" : "pt_BR";
 /**
  * Same-origin page links are prefetched when the pointer rests on one (or on touch start),
  * so the next page's HTML is already here when it is followed. Documents are only fetched,
- * never prerendered: a prerender would run the head script and the client module early (boot
- * cookie, LED blink, language reload, theme read). Links with an extension (feeds, résumés,
+ * never prerendered: a prerender would run the head script and the client module early (LED
+ * blink, language reload, theme read). Links with an extension (feeds, résumés,
  * markdown) and the language links are left alone.
  */
 const speculationRules = JSON.stringify({
@@ -56,7 +54,7 @@ const speculationRules = JSON.stringify({
 <meta name="color-scheme" content="light dark" />
 <meta name="theme-color" content="#f6f6f3" media="(prefers-color-scheme: light)" />
 <meta name="theme-color" content="#0c0d0f" media="(prefers-color-scheme: dark)" />
-<script is:inline set:html={headScript({ boot })} />
+<script is:inline set:html={headScript()} />
 {[geist, geistMono].map((font) => <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />)}
 <style is:inline set:html={styles} />
 <script is:inline type="speculationrules" set:html={speculationRules} />
