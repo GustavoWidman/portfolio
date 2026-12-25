@@ -1,0 +1,22 @@
+name: Save the inputs of the site
+description: >-
+  Saves to the GitHub Actions cache what .github/actions/nix restores. For a job that built both
+  inputs because no entry held exactly these.
+inputs:
+  key:
+    description: The key .github/actions/nix looked for
+    required: true
+# Saving only spares a later job some work: it never fails this one.
+runs:
+  using: composite
+  steps:
+    - id: export
+      continue-on-error: true
+      shell: bash
+      run: '"$GITHUB_ACTION_PATH/../inputs" export "$RUNNER_TEMP/nix-inputs"'
+    - if: steps.export.outcome == 'success'
+      continue-on-error: true
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ runner.temp }}/nix-inputs
+        key: ${{ inputs.key }}

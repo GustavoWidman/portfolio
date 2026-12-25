@@ -1,0 +1,45 @@
+name: Nix
+description: >-
+  Installs Nix and restores from the GitHub Actions cache the two inputs of the site that take
+  long to make and seldom change, node_modules and the encoded post images. Everything else
+  comes from cache.nixos.org; cache.r3dlust.com holds finished packages, for the machines that
+  run them.
+outputs:
+  key:
+    description: The cache key of these inputs
+    value: ${{ steps.inputs.outputs.key }}
+  hit:
+    description: Whether the cache held exactly these inputs
+    value: ${{ steps.restore.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - uses: nixbuild/nix-quick-install-action@v34
+      with:
+        nix_conf: |
+          substituters = https://cache.nixos.org/
+          trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
+          # nix builds one derivation at a time unless told otherwise
+          max-jobs = auto
+    - id: inputs
+      shell: bash
+      env:
+        PREFIX: nix-${{ runner.os }}-${{ runner.arch }}
+      run: '"$GITHUB_ACTION_PATH/inputs" key "$PREFIX" >> "$GITHUB_OUTPUT"'
+    # An older entry still holds every image but those of the posts that changed.
+    - id: restore
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ runner.temp }}/nix-inputs
+        key: ${{ steps.inputs.outputs.key }}
+        restore-keys: nix-${{ runner.os }}-${{ runner.arch }}-
+    # Unsigned, so trusted: only this repository's workflows write the cache, and what a pull
+    # request saves reaches no other branch.
+    - name: Substitute from the restored inputs
+      shell: bash
+      run: |
+        dir="$RUNNER_TEMP/nix-inputs"
+        if [[ -f $dir/nix-cache-info ]]; then
+          printf 'extra-substituters = file://%s?trusted=1&priority=10\n' "$dir" \
+            >> "${XDG_CONFIG_HOME:-$HOME/.config}/nix/nix.conf"
+        fi

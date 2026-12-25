@@ -1,0 +1,129 @@
+name: check
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  # a release reruns the commit check, and the others unless a pull request already ran them
+  # on the same tree
+  workflow_call:
+    inputs:
+      site:
+        description: Build and check the site
+        type: boolean
+        default: true
+
+concurrency:
+  group: check-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  commits:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Check the version and conventional commits
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          # A force push can drop the previous head from the advertised refs.
+          if [[ -n "$BASE_SHA" && ! "$BASE_SHA" =~ ^0+$ ]] && ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            git fetch --no-tags origin "$BASE_SHA" || BASE_SHA=
+          fi
+          python3 .github/scripts/version.py commits --base "$BASE_SHA" --head "$HEAD_SHA"
+
+  # The flake's checks, split so that no job waits for another's: types, lint and format in
+  # one, and on each system the package (which checks what it built) and what is evaluated
+  # from it.
+  nix:
+    name: ${{ matrix.name }}
+    if: github.event_name == 'pull_request' || inputs.site
+    runs-on: ${{ matrix.runner }}
+    # a hung check would otherwise hold the runner for GitHub's six-hour limit
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: source
+            runner: ubuntu-24.04
+            builds: .#checks.x86_64-linux.source
+          - name: nix x86_64-linux
+            runner: ubuntu-24.04
+            builds: .#default .#checks.x86_64-linux.caddy-config .#checks.x86_64-linux.module-eval
+            package: true
+          - name: nix aarch64-linux
+            runner: ubuntu-24.04-arm
+            builds: .#default .#checks.aarch64-linux.caddy-config .#checks.aarch64-linux.module-eval
+            package: true
+          - name: nix aarch64-darwin
+            runner: macos-15
+            builds: .#default .#checks.aarch64-darwin.caddy-config .#checks.aarch64-darwin.module-eval
+            package: true
+    steps:
+      - uses: actions/checkout@v5
+      - id: nix
+        uses: ./.github/actions/nix
+      - run: nix build --no-link --print-build-logs ${{ matrix.builds }}
+      - if: ${{ !cancelled() && matrix.package && steps.nix.outputs.hit != 'true' }}
+        uses: ./.github/actions/nix/save
+        with:
+          key: ${{ steps.nix.outputs.key }}
+      # the release looks this artifact up by tree to reuse the check
+      - name: Record the checked tree
+        id: tree
+        if: github.event_name == 'pull_request' && matrix.name == 'nix x86_64-linux'
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          printf '%s\n' "$tree" > "$RUNNER_TEMP/nix-check-tree"
+          printf 'tree=%s\n' "$tree" >> "$GITHUB_OUTPUT"
+      - if: github.event_name == 'pull_request' && matrix.name == 'nix x86_64-linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: nix-check-${{ steps.tree.outputs.tree }}
+          path: ${{ runner.temp }}/nix-check-tree
+          retention-days: 30
+
+  # Every route of the site asked of a running web server, and both sides of a scheduled
+  # release. upstreamer serves the site in production, on aarch64-linux; its `stable` branch is
+  # the release that cache.r3dlust.com holds built.
+  routes:
+    name: routes ${{ matrix.server }}
+    if: github.event_name == 'pull_request' || inputs.site
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - server: caddy
+            runner: ubuntu-24.04
+            system: x86_64-linux
+            package: --inputs-from . nixpkgs#caddy
+          - server: upstreamer
+            runner: ubuntu-24.04-arm
+            system: aarch64-linux
+            package: >-
+              github:GustavoWidman/upstreamer/stable
+              --extra-substituters https://cache.r3dlust.com?priority=60
+              --extra-trusted-public-keys cache.r3dlust.com-1:Wdkf9mes2ued0P7C7CL3Jax1b4KPuJwQpM3h4G/Z+yI=
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/nix
+      - run: nix build --out-link server ${{ matrix.package }}
+      - run: nix build --out-link site .#default --print-build-logs
+      - run: nix build --out-link scheduled .#checks.${{ matrix.system }}.scheduled-posts --print-build-logs
+      - name: Request every route
+        env:
+          CADDY: ${{ github.workspace }}/server/bin/caddy
+          UPSTREAMER: ${{ github.workspace }}/server/bin/upstreamer
+        run: |
+          # the check writes the configurations of its releases next to the site
+          cp -R --no-preserve=mode scheduled/. dist-routes
+          nix run .#bun -- scripts/check-routes.ts --dist "$(readlink site)" --no-epoch-build --server ${{ matrix.server }}
