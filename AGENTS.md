@@ -74,7 +74,7 @@ dist/
 
 ## Deployment
 
-- **Nix Configuration**: `/Users/r3dlust/GitHub/nix/hosts/oracle-2/portfolio.nix`
+- **Nix Configuration**: `/Users/r3dlust/GitHub/nix/hosts/oracle-1/portfolio/default.nix`
 - **Server**: Caddy (default) or upstreamer serves `dist/` directly.
 - **NixOS module** (`nixosModules.default`): `services.portfolio = { enable; proxy; package; domains; blogDomains; virtualHostConfig; }`. It only adds virtual hosts and enables their server by default. With `proxy = "caddy"` (the default) it adds `services.caddy.virtualHosts`, each importing the generated snippet with `import <package>/caddy/portfolio.caddy <package> main|blog`; per-host directives such as `tls` go in `services.caddy.virtualHosts.<host>.extraConfig`, which NixOS merges with the module. With `proxy = "upstreamer"` it adds `services.upstreamer.virtualHosts`, each with the single route step `{ include = "<package>/upstreamer/main.json"; }` (or `blog.json`); per-host settings such as `tls.acmeCert` go in the same virtual hosts. The host must import upstreamer's NixOS module (an assertion says so), which runs `upstreamer check` over the config when the system is built; the flake has no upstreamer input, and defines the upstreamer virtual hosts only when `services.upstreamer` is declared, since defining an undeclared option fails evaluation even under a false `mkIf`. `virtualHostConfig` is Caddy configuration and must stay empty with upstreamer. There is no service, port or runtime Bun; setting the removed `port`/`host` options fails evaluation with a migration message.
 - **Production URLs**:
