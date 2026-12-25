@@ -39,23 +39,19 @@ export function ogImageList(root: string): OgImage[] {
     images.push({
       file: ogImageFile("portfolio", lang),
       card: {
-        eyebrow: PROFILE.name,
-        title: pick(PROFILE.shortRole, lang),
+        eyebrow: pick(PROFILE.shortRole, lang),
+        title: PROFILE.shownName,
         subtitle: dict.home.hero.lead,
-        tags: [],
-        meta: [dict.languageName],
-        address: HOST,
+        meta: HOST,
       },
     });
     images.push({
       file: ogImageFile("blog-index", lang),
       card: {
-        eyebrow: PROFILE.name,
-        title: dict.blog.title,
-        subtitle: dict.blog.description,
-        tags: [],
-        meta: [dict.languageName],
-        address: `${HOST}/blog`,
+        eyebrow: PROFILE.shownName,
+        title: dict.blog.heading,
+        subtitle: dict.blog.lede,
+        meta: `${HOST}/blog`,
       },
     });
   }
@@ -67,12 +63,10 @@ export function ogImageList(root: string): OgImage[] {
       file: ogImageFile(source.slug, lang),
       date: data.date,
       card: {
-        eyebrow: PROFILE.name,
+        eyebrow: PROFILE.shownName,
         title: data.title,
         subtitle: data.excerpt,
-        tags: data.tags,
-        meta: [formatDate(getPublicationDate(data.date), lang), t(lang).languageName],
-        address: `${HOST}/blog`,
+        meta: formatDate(getPublicationDate(data.date), lang),
       },
     });
   }

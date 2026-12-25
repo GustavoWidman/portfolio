@@ -3,8 +3,8 @@
  * card looks lives in this module: size, fonts, colors and the element tree handed to
  * satori. `src/og/images.ts` decides which cards exist and fills `OgCard`.
  *
- * The card is a datasheet header on paper: the LED and name over an ink rule, the title,
- * and a row of cells (tags, then date and language) between hairlines.
+ * The card is the opening of the site: a large lowercase title on paper, and the river
+ * running along the bottom in characters.
  */
 
 /** Element tree in the React-element shape satori renders (no React involved). */
@@ -17,54 +17,42 @@ export type OgStyle = Record<string, string | number>;
 
 /** Content of one card. Every string is already localized. */
 export interface OgCard {
-  /** Small line above the title. */
+  /** Small text above the title, on the left. */
   eyebrow: string;
   title: string;
-  /** Muted text under the title, clamped to a few lines. */
-  subtitle?: string;
-  tags: string[];
-  /** Bottom-right details, joined with a separator (date, language). */
-  meta: string[];
-  /** Top-right address, e.g. `guswid.com/blog`. */
-  address: string;
+  /** Muted text under the title, clamped to two lines. */
+  subtitle: string;
+  /** Small text above the title, on the right (address or date). */
+  meta: string;
 }
 
 export const OG_WIDTH = 1200;
 export const OG_HEIGHT = 630;
 
-const GEIST = "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2";
-const GEIST_MONO = "@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2";
+const ONEST = "@fontsource-variable/onest/files/onest-latin-wght-normal.woff2";
+const COMMIT_MONO = "@fontsource/commit-mono/files/commit-mono-latin-400-normal.woff2";
 
 /**
- * Font files: the site's own variable Geist and Geist Mono (latin subsets), resolved from
+ * Font files: the site's own Onest (variable) and Commit Mono, latin subsets, resolved from
  * node_modules. Satori reads the `wght` axis of a variable font, and needs an entry for
  * every weight a style uses; text is converted to outlines in the SVG.
  */
 export const OG_FONTS = [
-  { name: "Geist", weight: 400, file: GEIST },
-  { name: "Geist", weight: 600, file: GEIST },
-  { name: "Geist Mono", weight: 400, file: GEIST_MONO },
-  { name: "Geist Mono", weight: 500, file: GEIST_MONO },
+  { name: "Onest", weight: 400, file: ONEST },
+  { name: "Onest", weight: 600, file: ONEST },
+  { name: "Commit Mono", weight: 400, file: COMMIT_MONO },
 ] as const;
 
-/** Color tokens of the light palette in `src/styles/global.css` (datasheet paper). */
+/** Color tokens of the light palette in `src/styles/global.css`. */
 const COLORS = {
-  paper: "#f6f6f3",
-  ink: "#121316",
-  fg2: "#3d4148",
-  fg3: "#5c6169",
-  rule: "#dcdcd6",
-  rule2: "#bdbeb8",
-  grid: "rgba(18, 19, 22, 0.04)",
-  signal: "#c97a00",
+  ground: "#f3f6f5",
+  ink: "#14211f",
+  soft: "#4b5b59",
+  water: "#78a3a6",
+  deep: "#12454f",
 };
 
-const PADDING_X = 72;
-const MAX_TAGS = 4;
-/** Advance of one Geist Mono character, in ems (every glyph has the same width). */
-const MONO_ADVANCE = 0.6;
-const TAG_SIZE = 17;
-const META_SIZE = 22;
+const PADDING = 72;
 
 function el(type: string, style: OgStyle, children?: OgChild | OgChild[]): OgElement {
   return { type, props: { style, children } };
@@ -72,150 +60,115 @@ function el(type: string, style: OgStyle, children?: OgChild | OgChild[]): OgEle
 
 /** Title size steps by length, so long titles wrap to at most three lines. */
 function titleSize(title: string): number {
-  if (title.length <= 28) return 84;
-  if (title.length <= 52) return 68;
-  return 56;
+  if (title.length <= 16) return 148;
+  if (title.length <= 28) return 96;
+  if (title.length <= 52) return 76;
+  return 60;
 }
 
-const mono = (size: number, color: string, extra: OgStyle = {}): OgStyle => ({
-  fontFamily: "Geist Mono",
-  fontSize: size,
-  color,
-  ...extra,
-});
+const COLUMNS = 125;
+const ROWS = 10;
+const CELL = { width: 9.6, height: 19 };
 
-/** Uppercase mono label, as `.label` on the site. */
-const label = (size: number, color: string): OgStyle =>
-  mono(size, color, { fontWeight: 500, letterSpacing: size * 0.08, textTransform: "uppercase" });
+/** One layer of the river: the characters whose depth falls in this layer, blanks elsewhere. */
+function river(layer: 0 | 1): string[] {
+  return Array.from({ length: ROWS }, (_, row) => {
+    let line = "";
+    for (let column = 0; column < COLUMNS; column++) {
+      const x = column / COLUMNS;
+      const bank = 1.9 + 1.2 * Math.sin(x * 5.2 + 0.6) + 0.5 * Math.sin(x * 13 + 2);
+      const depth = row - bank;
+      const current = Math.sin(x * 26 + row * 2.1 + 1.6 * Math.sin(x * 7 + row * 0.7));
+      const slope = Math.cos(x * 5.2 + 0.6);
+      const wet = depth > 0 && current > -0.2 - Math.min(depth, 3) * 0.2;
+      const deep = current > 0.45;
+      const glyph = Math.abs(slope) < 0.35 ? "-" : depth < 1 ? "~" : current > 0.85 ? "=" : "~";
+      line += wet && deep === (layer === 1) ? glyph : "\u00a0";
+    }
+    return line;
+  });
+}
 
-function tag(text: string): OgElement {
+const LAYERS = [river(0), river(1)] as const;
+
+function water(lines: readonly string[], color: string): OgElement {
   return el(
     "div",
-    {
-      display: "flex",
-      flexShrink: 0,
-      padding: "7px 12px 6px",
-      border: `1.5px solid ${COLORS.rule2}`,
-      whiteSpace: "nowrap",
-      ...label(TAG_SIZE, COLORS.fg2),
-    },
-    text,
-  );
-}
-
-/** The leading tags that fit on one line beside the meta cells; mono text makes widths exact. */
-function fittingTags(tags: string[], meta: string[]): string[] {
-  const metaWidth =
-    meta.reduce((sum, item) => sum + item.length, 0) * META_SIZE * MONO_ADVANCE +
-    (meta.length - 1) * 42;
-  let room = OG_WIDTH - 2 * PADDING_X - metaWidth - 24;
-  const fitting: string[] = [];
-  for (const text of tags.slice(0, MAX_TAGS)) {
-    const width = text.length * TAG_SIZE * (MONO_ADVANCE + 0.08) + 27 + 10;
-    if (width > room) break;
-    room -= width;
-    fitting.push(text);
-  }
-  return fitting;
-}
-
-export function ogTemplate(card: OgCard): OgElement {
-  const head = el(
-    "div",
-    {
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "space-between",
-      height: 104,
-      padding: `0 ${PADDING_X}px`,
-      borderBottom: `3px solid ${COLORS.ink}`,
-    },
-    [
-      el("div", { display: "flex", alignItems: "center", gap: 18 }, [
-        el("div", { width: 16, height: 16, backgroundColor: COLORS.signal }),
-        el(
-          "div",
-          { fontSize: 30, fontWeight: 600, letterSpacing: -0.4, color: COLORS.ink },
-          card.eyebrow,
-        ),
-      ]),
-      el("div", mono(24, COLORS.fg3), card.address),
-    ],
-  );
-
-  const body = el(
-    "div",
-    {
-      display: "flex",
-      flexDirection: "column",
-      justifyContent: "center",
-      flexGrow: 1,
-      gap: 22,
-      padding: `0 ${PADDING_X}px`,
-    },
-    [
+    { position: "absolute", left: 0, bottom: -6, display: "flex", flexDirection: "column", color },
+    lines.map((line) =>
       el(
         "div",
         {
-          fontSize: titleSize(card.title),
-          fontWeight: 600,
-          lineHeight: 1.04,
-          letterSpacing: -titleSize(card.title) * 0.035,
-          color: COLORS.ink,
-          lineClamp: 3,
+          height: CELL.height,
+          fontFamily: "Commit Mono",
+          fontSize: CELL.width / 0.6,
+          lineHeight: 1,
+          whiteSpace: "pre",
         },
-        card.title,
+        line,
       ),
-      ...(card.subtitle
-        ? [
-            el(
-              "div",
-              { fontSize: 28, lineHeight: 1.4, color: COLORS.fg2, lineClamp: 2, maxWidth: 980 },
-              card.subtitle,
-            ),
-          ]
-        : []),
-    ],
+    ),
   );
+}
 
-  const tags = fittingTags(card.tags, card.meta);
-  const foot = el(
-    "div",
-    {
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "space-between",
-      gap: 24,
-      height: 96,
-      padding: `0 ${PADDING_X}px`,
-      borderTop: `1.5px solid ${COLORS.rule}`,
-    },
-    [
-      el("div", { display: "flex", gap: 10, flexShrink: 1, overflow: "hidden" }, tags.map(tag)),
-      el(
-        "div",
-        { display: "flex", gap: 14, flexShrink: 0, ...mono(META_SIZE, COLORS.fg3) },
-        card.meta.flatMap((item, i) => [
-          ...(i > 0 ? [el("div", { color: COLORS.rule2 }, "·")] : []),
-          el("div", { display: "flex" }, item),
-        ]),
-      ),
-    ],
-  );
-
+export function ogTemplate(card: OgCard): OgElement {
+  const size = titleSize(card.title);
   return el(
     "div",
     {
+      position: "relative",
       display: "flex",
       flexDirection: "column",
       width: OG_WIDTH,
       height: OG_HEIGHT,
-      backgroundColor: COLORS.paper,
-      backgroundImage: `linear-gradient(${COLORS.grid} 1px, transparent 1px), linear-gradient(90deg, ${COLORS.grid} 1px, transparent 1px)`,
-      backgroundSize: "24px 24px",
-      fontFamily: "Geist",
+      padding: `${PADDING - 12}px ${PADDING}px 0`,
+      backgroundColor: COLORS.ground,
+      fontFamily: "Onest",
       color: COLORS.ink,
+      overflow: "hidden",
     },
-    [head, body, foot],
+    [
+      water(LAYERS[0], COLORS.water),
+      water(LAYERS[1], COLORS.deep),
+      el(
+        "div",
+        {
+          display: "flex",
+          justifyContent: "space-between",
+          width: OG_WIDTH - 2 * PADDING,
+          fontSize: 27,
+          letterSpacing: -0.3,
+          color: COLORS.soft,
+        },
+        [el("div", {}, card.eyebrow), el("div", {}, card.meta)],
+      ),
+      el(
+        "div",
+        {
+          marginTop: size > 100 ? 62 : 48,
+          marginLeft: -size * 0.04,
+          maxWidth: OG_WIDTH - 2 * PADDING,
+          fontSize: size,
+          fontWeight: 600,
+          lineHeight: 1.03,
+          letterSpacing: -size * 0.045,
+          lineClamp: 3,
+        },
+        card.title,
+      ),
+      el(
+        "div",
+        {
+          marginTop: 26,
+          maxWidth: 960,
+          fontSize: 30,
+          lineHeight: 1.38,
+          letterSpacing: -0.3,
+          color: COLORS.soft,
+          lineClamp: 2,
+        },
+        card.subtitle,
+      ),
+    ],
   );
 }
