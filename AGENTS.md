@@ -102,7 +102,7 @@ HSTS and TLS are left to the deployment. `bun run check:routes [--dist <dir>] [-
 ## Version Control
 
 - **VCS**: `jj` (Jujutsu) - NOT git. Use `jj` commands for all version control operations
-- **Default branch/bookmark**: `master`
+- **Default branch/bookmark**: `main`
 
 ### Commit Workflow
 
@@ -116,7 +116,7 @@ After completing a feature:
 1. Bump version in `package.json` (the flake and the footer of every page read it from there)
 2. Commit the changes: `jj commit -m "[COMMIT_MESSAGE]"`
 
-`master` only changes through a pull request (see "Checks and Releases").
+`main` only changes through a pull request (see "Checks and Releases").
 
 ### Viewing History
 
@@ -150,16 +150,16 @@ jj history -n 10           # Show last 10 commits
 
 ### Restrictions
 
-- **NEVER** move or set bookmarks
-- **NEVER** push to remote
-- These actions are the sole responsibility of the user
+- Push a branch of your own and open a pull request from it: `jj bookmark create <type>/<name> -r @-`, then `jj git push --bookmark <type>/<name>`
+- **NEVER** move or push `main`: it only changes by merging a pull request
+- **NEVER** move, push or delete a bookmark you did not create
 
 ## Checks and Releases
 
-- **`master`** is protected by a ruleset: a pull request, linear history and passing checks. Pull requests are merged by rebase and their branches deleted.
+- **`main`** is protected by a ruleset: a pull request, linear history and passing checks. Pull requests are merged by rebase and their branches deleted.
 - A pull request raises the SemVer version in `package.json`, or carries the `no-release` label and leaves it alone (`version-check.yml`).
 - **`check.yml`** runs side by side what a pull request must pass: `commits` (conventional commits), `source` (types, lint, format), `nix <system>` (the package and the checks evaluated from it, on each system) and `routes caddy` and `routes upstreamer` (`check:routes` through each server; upstreamer on aarch64-linux, as in production). A new check goes in the flake, and in the `builds` of one of these jobs. A new job is added to the required checks of the ruleset.
-- **`release.yml`** runs when `master` gets a version with no release. It reuses the pull request's check of the same tree (an artifact named after the tree), builds the site for each system, publishes it to `cache.r3dlust.com` as the pin `portfolio-<system>`, then tags `v<version>` and writes the release. The cache accepts only this workflow on `master`; the rule is in `hosts/oracle-1/niks3` of the nix configuration.
+- **`release.yml`** runs when `main` gets a version with no release. It reuses the pull request's check of the same tree (an artifact named after the tree), builds the site for each system, publishes it to `cache.r3dlust.com` as the pin `portfolio-<system>`, then tags `v<version>` and writes the release. The cache accepts only this workflow on `main`; the rule is in `hosts/oracle-1/niks3` of the nix configuration.
 - A host gets the published site from the cache when it builds the released commit with this flake's own `nixpkgs`: no `follows`.
 - `.github/actions/nix` restores the flake's `node-modules` and `images` from the cache of GitHub Actions and `.github/actions/nix/save` stores them when either changed. `cache.r3dlust.com` is small and slow, so it only holds finished sites.
 
