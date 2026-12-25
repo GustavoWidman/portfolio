@@ -1,0 +1,35 @@
+---
+/** The water behind the end of every page. Empty until its script draws on it. */
+---
+
+<div class="sea" data-sea aria-hidden="true">
+  <canvas data-blank></canvas>
+</div>
+
+<script>
+  import { spare } from "../scripts/spare";
+
+  /** The page has its own start to finish before the end of it is made ready. */
+  const SETTLED_MS = 2500;
+
+  const root = document.querySelector<HTMLElement>("[data-sea]");
+  if (root) {
+    let begun = false;
+    const begin = (): void => {
+      if (begun) return;
+      begun = true;
+      near.disconnect();
+      void import("../scripts/sea/index.ts").then(({ start }) => start(root));
+    };
+    const near = new IntersectionObserver(
+      (entries) => {
+        if (entries.at(-1)?.isIntersecting) begin();
+      },
+      { rootMargin: "120% 0px" },
+    );
+    near.observe(root);
+    const settle = (): unknown => setTimeout(() => void spare().then(begin), SETTLED_MS);
+    if (document.readyState === "complete") settle();
+    else addEventListener("load", settle, { once: true });
+  }
+</script>

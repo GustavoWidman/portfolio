@@ -1,5 +1,5 @@
 /*
- * The end of the home page: the river reaches the sea. The footer fills the last screen, its
+ * The end of a page: the river reaches the sea. The footer fills the last screen, its
  * text at the bottom, and the water starts `--mouth` above it, over the end of the river.
  */
 .sea {
@@ -10,8 +10,10 @@
   --mouth: 200px;
 }
 
+/* While the theme changes, the picture of before lies on top of this one. */
 .sea canvas {
-  display: block;
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   opacity: 0;

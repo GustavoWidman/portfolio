@@ -1,15 +1,22 @@
 /**
- * The sea at the end of the home page: tonight's moon, or the sun in the light theme, lying
+ * The sea at the end of a page: tonight's moon, or the sun in the light theme, lying
  * on the swell. The scroll gathers it: scattered over the water while the visitor arrives,
  * whole when the page rests at its end. A pointer leaves rings, and copying the address
  * sends one across the reflection with a salmon after it.
+ *
+ * It is made while the page is idle, on a canvas of a few pixels that takes its full size
+ * when the water is a screen away.
  */
 import { monoReady, rgb } from "../art/ink";
+import { link, webgl } from "../art/link";
+import { pace } from "../art/pace";
 import { clamp, damp, mix, onFrame, smoothstep } from "../clock";
 import { resolveTheme } from "../features/theme";
+import { fadeOver } from "../dusk";
 import { claimGround } from "../ground";
 import { calm, onCalm } from "../motion";
 import { cell as cellFor, inks, NARROW } from "../river/look";
+import { breather, idler } from "../spare";
 import { DISC, moonDisc, sunDisc } from "./moon";
 import {
   CLEAR,
@@ -23,6 +30,8 @@ import {
   RINGS,
   WATER_GLYPHS,
 } from "./water";
+import type { Program } from "../art/link";
+import type { Theme } from "../features/theme";
 
 type Color = readonly [number, number, number];
 
@@ -64,40 +73,13 @@ interface Ring {
   strength: number;
 }
 
-interface Program {
-  program: WebGLProgram;
-  at: Record<string, WebGLUniformLocation>;
-}
-
-function link(gl: WebGL2RenderingContext, vertex: string, fragment: string): Program {
-  const program = gl.createProgram();
-  for (const [type, source] of [
-    [gl.VERTEX_SHADER, vertex],
-    [gl.FRAGMENT_SHADER, fragment],
-  ] as const) {
-    const shader = gl.createShader(type)!;
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    gl.attachShader(program, shader);
-  }
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) {
-    const logs = gl.getAttachedShaders(program)?.map((shader) => gl.getShaderInfoLog(shader));
-    throw new Error(`sea: ${logs?.join("\n") || gl.getProgramInfoLog(program)}`);
-  }
-  const at: Program["at"] = {};
-  for (let i = 0; i < gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS); i++) {
-    const name = gl.getActiveUniform(program, i)!.name.replace("[0]", "");
-    at[name] = gl.getUniformLocation(program, name)!;
-  }
-  return { program, at };
-}
-
 export async function start(root: HTMLElement): Promise<void> {
   const foot = root.parentElement!;
   const canvas = root.querySelector("canvas")!;
   const family = await monoReady();
-  const context = canvas.getContext("webgl2", {
+  const [quick, slow] = [breather(), idler()];
+  const breathe = (): Promise<void> | undefined => (near ? quick() : slow());
+  const context = webgl(canvas, {
     alpha: true,
     antialias: false,
     powerPreference: "low-power",
@@ -109,7 +91,10 @@ export async function start(root: HTMLElement): Promise<void> {
   let glyphs: Program;
   let fish: Program;
   let atlas: WebGLTexture;
-  let sky: WebGLTexture;
+  /** Size of the characters on the atlas, in device pixels. */
+  let cut = 0;
+  /** What the water reflects in each theme. */
+  let skies: Record<Theme, WebGLTexture>;
 
   let width = 0;
   let height = 0;
@@ -120,22 +105,27 @@ export async function start(root: HTMLElement): Promise<void> {
   let line = 18;
   let columns = 0;
   let rows = 0;
-  /** Scroll position where the reflection is whole, and the distance it needs. */
-  let end = 0;
+  /** Where the page ends, and how long before that the light begins to gather. */
+  let bottom = 0;
   let travel = 1;
   let disc = { x: 0, y: 0, r: 100 };
   let gathered = 0;
   let leap = -1;
+  /** Within a screen of the window, or it has been: the canvas has its full size. */
+  let near = false;
   let visible = false;
+  let ready = false;
   let stop: (() => void) | undefined;
+  let scrolled = 0;
+  const due = pace();
   const rings: Ring[] = [];
   const ringData = new Float32Array(RINGS * 4);
   const clearData = new Float32Array(CLEAR * 4);
 
   const each = (run: (at: Program["at"]) => void): void => {
-    for (const { program, at } of [ground, glyphs, fish]) {
-      gl.useProgram(program);
-      run(at);
+    for (const program of [ground, glyphs, fish]) {
+      program.use();
+      run(program.at);
     }
   };
 
@@ -152,6 +142,8 @@ export async function start(root: HTMLElement): Promise<void> {
   const drawAtlas = (): void => {
     const all = [...WATER_GLYPHS, ...LIGHT_GLYPHS];
     const size = Math.round(font * 1.24 * dpr);
+    if (cut === font * dpr) return;
+    cut = font * dpr;
     const sheet = document.createElement("canvas");
     sheet.width = size * all.length;
     sheet.height = size;
@@ -173,27 +165,40 @@ export async function start(root: HTMLElement): Promise<void> {
     const theme = resolveTheme();
     const own = PALETTE[theme];
     const { deep, pale, salmon } = inks();
-    const set = (at: WebGLUniformLocation | undefined, color: Color): void => {
-      if (at) gl.uniform3f(at, ...color);
-    };
+    // A program ignores the colours it has no place for.
+    const set = (at: WebGLUniformLocation | null, color: Color): void => gl.uniform3f(at, ...color);
     each((at) => {
-      set(at.uGround, rgb(own.ground));
-      set(at.uDeep, rgb(own.deep));
-      set(at.uGlint, rgb(own.glint));
-      set(at.uEmber, rgb(own.ember));
-      set(at.uWashed, rgb(own.washed));
-      set(at.uLine, deep);
-      set(at.uFaint, pale);
-      set(at.uSalmon, salmon);
-      if (at.uWash) gl.uniform1f(at.uWash, own.wash);
+      set(at("uGround"), rgb(own.ground));
+      set(at("uDeep"), rgb(own.deep));
+      set(at("uGlint"), rgb(own.glint));
+      set(at("uEmber"), rgb(own.ember));
+      set(at("uWashed"), rgb(own.washed));
+      set(at("uLine"), deep);
+      set(at("uFaint"), pale);
+      set(at("uSalmon"), salmon);
+      gl.uniform1f(at("uWash"), own.wash);
+      gl.uniform4f(at("uDisc"), disc.x, disc.y, disc.r, own.stretch);
     });
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, skies[theme]);
+  };
+
+  const paintSky = (sky: WebGLTexture, data: Uint8Array): void => {
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, sky);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    const data = theme === "dark" ? moonDisc(Date.now()) : sunDisc();
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, DISC, DISC, 0, gl.RED, gl.UNSIGNED_BYTE, data);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  };
+
+  /** Gives the canvas its size, which empties it. */
+  const open = (): void => {
+    const [across, down] = near ? [Math.round(width * dpr), Math.round(height * dpr)] : [8, 8];
+    if (canvas.width === across && canvas.height === down) return;
+    canvas.width = across;
+    canvas.height = down;
+    gl.viewport(0, 0, across, down);
   };
 
   const measure = (): void => {
@@ -207,8 +212,7 @@ export async function start(root: HTMLElement): Promise<void> {
     cell = look.step;
     line = look.line * 1.7;
     dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(MAX_PIXELS / (width * height)));
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
+    open();
     columns = Math.ceil(width / cell) + 1;
     rows = Math.ceil((height / line) * 2) + 4;
 
@@ -223,7 +227,11 @@ export async function start(root: HTMLElement): Promise<void> {
       );
     });
     // The reflection takes the open water above the address, in the last screen of the page.
-    const screen = Math.min(innerHeight, foot.offsetHeight);
+    // Not `innerHeight`, which changes as a phone's browser folds its bars.
+    const screen = Math.min(
+      parseFloat(getComputedStyle(foot).minHeight) || innerHeight,
+      foot.offsetHeight,
+    );
     const top = height - screen + 64;
     const address = foot.querySelector("[data-copy-mail]")!.getBoundingClientRect().top - box.top;
     const room = address - top;
@@ -238,74 +246,91 @@ export async function start(root: HTMLElement): Promise<void> {
       const r = screen * 0.3;
       disc = { x: width - r * 1.5, y: height - screen * 0.5, r };
     }
-    end = scrollY + box.bottom - innerHeight;
+    bottom = scrollY + box.bottom;
     travel = screen * 0.92;
 
-    gl.viewport(0, 0, canvas.width, canvas.height);
     drawAtlas();
+    const mouth = parseFloat(getComputedStyle(root).getPropertyValue("--mouth")) || 200;
     each((at) => {
-      gl.uniform2f(at.uSize!, width, height);
-      if (at.uUnit) gl.uniform1f(at.uUnit, unit);
-      if (at.uFade)
-        gl.uniform1f(
-          at.uFade,
-          parseFloat(getComputedStyle(root).getPropertyValue("--mouth")) || 200,
-        );
-      if (at.uDpr) gl.uniform1f(at.uDpr, dpr);
-      if (at.uDisc) gl.uniform4f(at.uDisc, disc.x, disc.y, disc.r, PALETTE[resolveTheme()].stretch);
-      if (at.uClear) gl.uniform4fv(at.uClear, clearData);
-      if (at.uCell) gl.uniform2f(at.uCell, cell, line);
-      if (at.uCols) gl.uniform1i(at.uCols, columns);
-      if (at.uSky) gl.uniform1i(at.uSky, 1);
-      if (at.uAtlas) gl.uniform1i(at.uAtlas, 0);
-      if (at.uCount) gl.uniform1f(at.uCount, WATER_GLYPHS.length + LIGHT_GLYPHS.length);
+      gl.uniform2f(at("uSize"), width, height);
+      gl.uniform1f(at("uUnit"), unit);
+      gl.uniform1f(at("uFade"), mouth);
+      gl.uniform1f(at("uDpr"), dpr);
+      gl.uniform4fv(at("uClear"), clearData);
+      gl.uniform2f(at("uCell"), cell, line);
+      gl.uniform1i(at("uCols"), columns);
+      gl.uniform1i(at("uSky"), 1);
+      gl.uniform1i(at("uAtlas"), 0);
+      gl.uniform1f(at("uCount"), WATER_GLYPHS.length + LIGHT_GLYPHS.length);
     });
-    gl.useProgram(glyphs.program);
-    gl.uniform1f(glyphs.at.uBox!, font * 1.24);
-    gl.useProgram(fish.program);
+    glyphs.use();
+    gl.uniform1f(glyphs.at("uBox"), font * 1.24);
+    fish.use();
     const length = Math.max(110, disc.r * 0.82);
-    gl.uniform1f(fish.at.uBox!, Math.max(11, length * 0.075));
-    gl.uniform1f(fish.at.uLength!, length);
-    gl.uniform2f(fish.at.uFrom!, disc.x - disc.r * 1.5, disc.y + disc.r * 0.95);
-    gl.uniform2f(fish.at.uBend!, disc.x - disc.r * 0.1, disc.y + disc.r * 0.35);
-    gl.uniform2f(fish.at.uTo!, disc.x + disc.r * 1.02, disc.y - disc.r * 0.86);
+    gl.uniform1f(fish.at("uBox"), Math.max(11, length * 0.075));
+    gl.uniform1f(fish.at("uLength"), length);
+    gl.uniform2f(fish.at("uFrom"), disc.x - disc.r * 1.5, disc.y + disc.r * 0.95);
+    gl.uniform2f(fish.at("uBend"), disc.x - disc.r * 0.1, disc.y + disc.r * 0.35);
+    gl.uniform2f(fish.at("uTo"), disc.x + disc.r * 1.02, disc.y - disc.r * 0.86);
+    colours();
   };
 
-  const build = (): void => {
-    ground = link(gl, GROUND_VERTEX, GROUND_FRAGMENT);
-    glyphs = link(gl, GLYPH_VERTEX, GLYPH_FRAGMENT);
-    fish = link(gl, FISH_VERTEX, GLYPH_FRAGMENT);
+  const build = async (): Promise<void> => {
+    const [programs, dark, light] = await Promise.all([
+      link(gl, [
+        [GROUND_VERTEX, GROUND_FRAGMENT],
+        [GLYPH_VERTEX, GLYPH_FRAGMENT],
+        [FISH_VERTEX, GLYPH_FRAGMENT],
+      ]),
+      moonDisc(Date.now(), breathe),
+      sunDisc(breathe),
+    ]);
+    [ground, glyphs, fish] = programs as [Program, Program, Program];
     atlas = texture(0);
-    sky = texture(1);
+    cut = 0;
+    skies = { dark: texture(1), light: texture(1) };
+    paintSky(skies.dark, dark);
+    paintSky(skies.light, light);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.bindVertexArray(gl.createVertexArray());
     measure();
-    colours();
+    ready = true;
+    // The first draw makes the browser finish the shaders, better before the water is in sight.
+    leap = 0;
+    draw(STILL_TIME);
+    leap = -1;
+  };
+
+  const water = ({ use, at }: Program, time: number, scatter: number): void => {
+    use();
+    gl.uniform1f(at("uTime"), time);
+    gl.uniform1f(at("uScatter"), scatter);
+    gl.uniform4fv(at("uRing"), ringData);
   };
 
   const draw = (time: number): void => {
+    if (!ready) return;
     ringData.fill(0);
-    rings.forEach((ring, i) => {
+    for (let i = 0; i < rings.length; i++) {
+      const ring = rings[i]!;
       const t = ring.age / ring.life;
-      const strength = ring.strength * (1 - t) ** 1.6 * smoothstep(0, 0.12, ring.age);
-      ringData.set([ring.x, ring.y, 6 + ring.speed * ring.age, strength], i * 4);
-    });
+      ringData[i * 4] = ring.x;
+      ringData[i * 4 + 1] = ring.y;
+      ringData[i * 4 + 2] = 6 + ring.speed * ring.age;
+      ringData[i * 4 + 3] = ring.strength * (1 - t) ** 1.6 * smoothstep(0, 0.12, ring.age);
+    }
     const scatter = 1 - gathered;
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    for (const { program, at } of [ground, glyphs]) {
-      gl.useProgram(program);
-      gl.uniform1f(at.uTime!, time);
-      gl.uniform1f(at.uScatter!, scatter);
-      gl.uniform4fv(at.uRing!, ringData);
-      if (program === ground.program) gl.drawArrays(gl.TRIANGLES, 0, 3);
-      else gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, columns * rows);
-    }
+    water(ground, time, scatter);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    water(glyphs, time, scatter);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, columns * rows);
     if (leap >= 0) {
-      gl.useProgram(fish.program);
-      gl.uniform1f(fish.at.uTime!, time);
-      gl.uniform1f(fish.at.uLeap!, leap);
+      fish.use();
+      gl.uniform1f(fish.at("uTime"), time);
+      gl.uniform1f(fish.at("uLeap"), leap);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, FISH[0] * FISH[1]);
     }
   };
@@ -316,9 +341,9 @@ export async function start(root: HTMLElement): Promise<void> {
   };
 
   const frame = (time: number, step: number): void => {
-    const target = smoothstep(0, 1, 1 - (end - scrollY) / travel);
+    const target = smoothstep(0, 1, 1 - (bottom - innerHeight - scrollY) / travel);
     gathered = damp(gathered, target, 6, step);
-    const under = scrollY + BAR >= end + innerHeight - height + FADE;
+    const under = scrollY + BAR >= bottom - height + FADE;
     claimGround("sea", under ? PALETTE[resolveTheme()].ground : undefined);
     for (let i = rings.length - 1; i >= 0; i--) {
       const one = rings[i]!;
@@ -335,7 +360,10 @@ export async function start(root: HTMLElement): Promise<void> {
         ring(disc.x + disc.r * 0.6, disc.y - disc.r * 0.4, 0.8, 150, 2.2);
       if (leap >= 1) leap = -1;
     }
-    draw(time);
+    const busy =
+      scrollY !== scrolled || Math.abs(gathered - target) > 0.002 || rings.length > 0 || leap >= 0;
+    scrolled = scrollY;
+    if (due(time, step, busy)) draw(time);
   };
 
   const sync = (): void => {
@@ -354,23 +382,50 @@ export async function start(root: HTMLElement): Promise<void> {
     }
   };
 
-  build();
-  root.setAttribute("data-live", "");
+  const approach = new IntersectionObserver(
+    (entries) => {
+      if (!entries.at(-1)?.isIntersecting) return;
+      approach.disconnect();
+      near = true;
+      if (ready) reveal();
+    },
+    { rootMargin: "120% 0px" },
+  );
+  approach.observe(root);
+  const reveal = (): void => {
+    open();
+    draw(calm() ? STILL_TIME : performance.now() / 1000);
+    root.setAttribute("data-live", "");
+  };
+  await build();
+  if (near) reveal();
 
   const remeasure = (): void => {
-    if (gl.isContextLost()) return;
+    if (!ready) return;
     measure();
     if (stop) draw(performance.now() / 1000);
     else sync();
   };
-  // The words too: a late font or "copy" appearing moves them without changing the footer.
+  // The words too: a late font, another language or "copy" appearing moves them without
+  // changing the footer.
   const sizes = new ResizeObserver(remeasure);
-  for (const element of [foot, ...foot.querySelectorAll("[data-calm]")]) sizes.observe(element);
+  const watch = (): void => {
+    sizes.disconnect();
+    for (const element of [foot, ...foot.querySelectorAll("[data-calm]")]) sizes.observe(element);
+  };
+  watch();
+  document.addEventListener("languagechange", watch);
   // The footer keeps its size when something above it grows, but not its place.
   new ResizeObserver(() => {
-    end = scrollY + root.getBoundingClientRect().bottom - innerHeight;
+    bottom = scrollY + root.getBoundingClientRect().bottom;
   }).observe(document.body);
-  addEventListener("resize", remeasure);
+  // Every other change of size reaches the footer.
+  let ratio = devicePixelRatio;
+  addEventListener("resize", () => {
+    if (ratio === devicePixelRatio) return;
+    ratio = devicePixelRatio;
+    remeasure();
+  });
   void document.fonts.ready.then(remeasure);
   new IntersectionObserver((entries) => {
     visible = entries.at(-1)?.isIntersecting ?? false;
@@ -378,17 +433,22 @@ export async function start(root: HTMLElement): Promise<void> {
   }).observe(root);
   onCalm(sync);
   document.addEventListener("themechange", () => {
-    if (gl.isContextLost()) return;
-    measure();
-    colours();
-    if (stop) draw(performance.now() / 1000);
-    else sync();
+    if (!ready) return;
+    const now = (): void => draw(performance.now() / 1000);
+    if (!stop) {
+      colours();
+      sync();
+    } else
+      fadeOver([canvas], now, () => {
+        colours();
+        now();
+      });
   });
-  canvas.addEventListener("webglcontextlost", (event) => event.preventDefault());
-  canvas.addEventListener("webglcontextrestored", () => {
-    build();
-    sync();
+  canvas.addEventListener("webglcontextlost", (event) => {
+    event.preventDefault();
+    ready = false;
   });
+  canvas.addEventListener("webglcontextrestored", () => void build().then(sync));
 
   const place = (x: number, y: number): [number, number] => {
     const box = root.getBoundingClientRect();

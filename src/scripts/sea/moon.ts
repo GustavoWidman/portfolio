@@ -6,13 +6,14 @@
  * about a degree. Its seas and craters sit at their real latitudes and longitudes.
  */
 import { clamp, smoothstep } from "../clock";
+import type { Breathe } from "../spare";
 
 const RAD = Math.PI / 180;
 const LATITUDE = -23.55 * RAD;
 const ALTITUDE = 12 * RAD;
 export const DISC = 160;
 /** Part of the texture's half width that the disc fills; the rest is empty water. */
-export const DISC_FILL = 0.94;
+const DISC_FILL = 0.94;
 
 interface Moon {
   /** Angle from "up" to the moon's north, in radians. */
@@ -23,7 +24,7 @@ interface Moon {
   lit: number;
 }
 
-export function moonAt(date: number): Moon {
+function moonAt(date: number): Moon {
   const d = date / 864e5 - 10957.5;
   const s = (x: number): number => Math.sin(x * RAD);
   const g = 357.529 + 0.98560028 * d;
@@ -101,11 +102,11 @@ function ground(x: number, y: number, z: number): number {
 }
 
 type Shade = (x: number, y: number, z: number) => number;
-
-function disc(shade: Shade): Uint8Array {
+async function disc(shade: Shade, breathe: Breathe): Promise<Uint8Array> {
   const out = new Uint8Array(DISC * DISC);
   const edge = 2 / (DISC * DISC_FILL);
   for (let i = 0; i < out.length; i++) {
+    if (i % DISC === 0) await breathe();
     let x = (((i % DISC) + 0.5) / DISC - 0.5) * (2 / DISC_FILL);
     let y = ((Math.floor(i / DISC) + 0.5) / DISC - 0.5) * (2 / DISC_FILL);
     const r = Math.hypot(x, y);
@@ -120,7 +121,7 @@ function disc(shade: Shade): Uint8Array {
 }
 
 /** The moon as water shows it: a mirror image, its top at the bottom. Rows run down the page. */
-export function moonDisc(date: number): Uint8Array {
+export function moonDisc(date: number, breathe: Breathe): Promise<Uint8Array> {
   const { tilt, sun, lit } = moonAt(date);
   const c = Math.cos(tilt);
   const s = Math.sin(tilt);
@@ -131,9 +132,9 @@ export function moonDisc(date: number): Uint8Array {
     const y = c * up - s * right;
     const light = smoothstep(-0.04, 0.3, x * sun[0] + y * sun[1] + z * sun[2]);
     return ground(x, y, z) * (earth + (1 - earth) * light);
-  });
+  }, breathe);
 }
 
-export function sunDisc(): Uint8Array {
-  return disc((_x, _y, z) => 0.86 + 0.14 * z);
+export function sunDisc(breathe: Breathe): Promise<Uint8Array> {
+  return disc((_x, _y, z) => 0.86 + 0.14 * z, breathe);
 }
