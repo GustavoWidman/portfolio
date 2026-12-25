@@ -117,13 +117,13 @@ jobs:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/nix
       - run: nix build --out-link server ${{ matrix.package }}
-      - run: nix build --out-link site .#default --print-build-logs
-      - run: nix build --out-link scheduled .#checks.${{ matrix.system }}.scheduled-posts --print-build-logs
+      - name: Build the site, with and without scheduled posts
+        run: nix build --out-link site --print-build-logs .#default .#checks.${{ matrix.system }}.scheduled-posts
       - name: Request every route
         env:
           CADDY: ${{ github.workspace }}/server/bin/caddy
           UPSTREAMER: ${{ github.workspace }}/server/bin/upstreamer
         run: |
           # the check writes the configurations of its releases next to the site
-          cp -R --no-preserve=mode scheduled/. dist-routes
+          cp -R --no-preserve=mode site-1/. dist-routes
           nix run .#bun -- scripts/check-routes.ts --dist "$(readlink site)" --no-epoch-build --server ${{ matrix.server }}
