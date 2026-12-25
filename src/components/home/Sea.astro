@@ -1,0 +1,22 @@
+---
+/** The water behind the end of the home page. Empty until its script draws on it. */
+---
+
+<div class="sea" data-sea aria-hidden="true">
+  <canvas></canvas>
+</div>
+
+<script>
+  const root = document.querySelector<HTMLElement>("[data-sea]");
+  if (root) {
+    const near = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return;
+        near.disconnect();
+        void import("../../scripts/sea/index.ts").then(({ start }) => start(root));
+      },
+      { rootMargin: "120% 0px" },
+    );
+    near.observe(root);
+  }
+</script>

@@ -1,0 +1,39 @@
+/*
+ * The end of the home page: the river reaches the sea. The footer fills the last screen, its
+ * text at the bottom, and the water starts `--mouth` above it, over the end of the river.
+ */
+.sea {
+  position: absolute;
+  inset: calc(-1 * var(--mouth)) 0 0;
+  overflow: clip;
+  pointer-events: none;
+  --mouth: 200px;
+}
+
+.sea canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity var(--dur-3);
+}
+
+.sea[data-live] canvas {
+  opacity: 1;
+}
+
+.foot:has(.sea) {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 100svh;
+  touch-action: pan-y pinch-zoom;
+  --address: 92px;
+}
+
+/* A phone on its side: the text keeps to the left and the reflection lies beside it. */
+@media (max-height: 540px) {
+  .foot:has(.sea) {
+    --address: 32px;
+  }
+}
