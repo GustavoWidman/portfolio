@@ -57,9 +57,8 @@ _Software Engineer_ #h(1fr) Jan 2021 – Apr 2025
 - Built a reverse proxy in Rust with Kubernetes service discovery, hot config reload, active/passive health checks, and Prometheus metrics.
 - Benchmarked *76,663 RPS* with *0.64ms p50* and *3.81ms p99.99*, ahead of HAProxy, nginx, Caddy, and Apache in the published setup.
 
-*FerriSync (Rust file synchronization research)* #h(1fr) #link("https://guswid.com/blog/modernizing-rsync")[Write-up]
-- Researching and prototyping an rsync-style Rust synchronization engine around rolling-hash bottlenecks, cache-aware lookup design, and multi-core delta computation.
-- Framed around backup, storage, and data-center synchronization workloads rather than application-layer features.
+*FerriSync (Rust)* #h(1fr) #link("https://guswid.com/blog/modernizing-rsync")[Write-up]
+- Rsync-style file synchronization in Rust. Research in progress, no public code yet.
 
 *NixOS Infrastructure* #h(1fr) #link("https://github.com/GustavoWidman/nix")[GitHub]
 - Managed *6+ machines* with declarative NixOS configs for hardened infrastructure, DNS, mail, and mesh VPNs.
