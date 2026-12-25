@@ -29,7 +29,5 @@ export const PROFILE = {
     linkedin: AUTHOR.linkedin,
     resume: { en: "/resume-en.pdf", pt: "/resume-pt.pdf" } satisfies Localized,
   },
-  /** Hosts advertised by the curl card. */
-  sites: ["https://guswid.com", "https://r3dlust.com"],
   source: AUTHOR.source,
 } as const;
