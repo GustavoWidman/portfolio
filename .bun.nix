@@ -225,6 +225,14 @@
     url = "https://registry.npmjs.org/@fontsource-variable/geist/-/geist-5.3.0.tgz";
     hash = "sha512-j0m+vLQuG5XAYoHtGCVu0spvlGreR3EzpECUVzkFmI1mTVnAO38l/NEPDCFgZ177JxzYJCLSmTQibIiYPilGrA==";
   };
+  "@fontsource-variable/onest@5.3.2" = fetchurl {
+    url = "https://registry.npmjs.org/@fontsource-variable/onest/-/onest-5.3.2.tgz";
+    hash = "sha512-rxvxSvCVTwzIX8tg6GCrvhlumgTmLF1ehIVlUXrw+uiX4neFgS5g8eT3zalksoXjlUzY3igg9Rr72h3hKbwc4w==";
+  };
+  "@fontsource/commit-mono@5.3.1" = fetchurl {
+    url = "https://registry.npmjs.org/@fontsource/commit-mono/-/commit-mono-5.3.1.tgz";
+    hash = "sha512-NKZnGWGsKk3mm53dTQLOCbIPMc2jzSWSvViMzW1YzzAFTBRWUNcS0WaFKU3oq6vq0WnSO86U4SSxNof2ZW7zCQ==";
+  };
   "@img/colour@1.1.0" = fetchurl {
     url = "https://registry.npmjs.org/@img/colour/-/colour-1.1.0.tgz";
     hash = "sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==";
@@ -1120,6 +1128,10 @@
   "kleur@4.1.5" = fetchurl {
     url = "https://registry.npmjs.org/kleur/-/kleur-4.1.5.tgz";
     hash = "sha512-o+NO+8WrRiQEE4/7nwRJhN1HWpVmJm511pBHUxPLtp0BUISzlBplORYSmTclCnJvQq2tKu/sgl3xVpkc7ZWuQQ==";
+  };
+  "lenis@1.3.32" = fetchurl {
+    url = "https://registry.npmjs.org/lenis/-/lenis-1.3.32.tgz";
+    hash = "sha512-tDXuM5pj4RvZ3XIqp112ysB0k81Kzbv6I99vfk8QuDTTp2PEZ/3nZRRmYPPHCdvsTo4sgeU9O2gk2xazlTjDig==";
   };
   "lightningcss-android-arm64@1.33.0" = fetchurl {
     url = "https://registry.npmjs.org/lightningcss-android-arm64/-/lightningcss-android-arm64-1.33.0.tgz";
