@@ -1,0 +1,24 @@
+---
+/**
+ * A paragraph with links and highlights: `[words](name)` leads where `links` says, or stays plain
+ * text when it does not know the name (a post before its release), `[words](#id)` links to a
+ * place on the page, and `*words*` are the ones that carry the text.
+ */
+interface Props {
+  text: string;
+  class?: string;
+  links?: ReadonlyMap<string, string>;
+}
+
+const { text, links, class: name } = Astro.props;
+const parts = [...text.matchAll(/\[([^\]]+)\]\(([^)]+)\)|\*([^*]+)\*|[^[*]+/g)].map(
+  ([plain, words, to, marked]) => {
+    if (marked) return { marked };
+    if (!words) return { plain };
+    const href = to!.startsWith("#") ? to : links?.get(to!);
+    return href ? { words, href } : { plain: words };
+  },
+);
+---
+
+<p class={name}>{parts.map(({ plain, words, href, marked }) => (marked ? <em class="hl">{marked}</em> : href ? <a href={href}>{words}</a> : plain))}</p>

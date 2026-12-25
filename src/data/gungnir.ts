@@ -6,16 +6,7 @@
 import { both } from "./types";
 
 /** In the order of their overall score; the scores below follow it. */
-export const LANGUAGES = [
-  { name: "rust", short: "rust" },
-  { name: "go", short: "go" },
-  { name: "c++", short: "c++" },
-  { name: "c", short: "c" },
-  { name: "javascript", short: "js" },
-  { name: "typescript", short: "ts" },
-  { name: "zig", short: "zig" },
-  { name: "python", short: "python" },
-];
+export const LANGUAGES = ["rust", "go", "c++", "c", "javascript", "typescript", "zig", "python"];
 
 export interface Model {
   id: string;
@@ -73,15 +64,15 @@ export const MODELS: Model[] = [
   },
 ];
 
-/** The scale of the chart: the index at its bottom and top. */
+/** The scale of the chart: the index at its two ends. */
 export const INDEX_SCALE: [number, number] = [40, 170];
 export const INDEX_TICKS = [50, 100, 150];
 
 export const GUNGNIR_WORDS = {
   caption: both(
-    "the gungnir index of each language, one line per model. 100 is the average language, higher is better.",
-    "o índice gungnir de cada linguagem, uma linha por modelo. 100 é a linguagem média, e mais alto é melhor.",
+    "the gungnir index of each language, for each model. 100 is the average language, higher is better.",
+    "o índice gungnir de cada linguagem, para cada modelo. 100 é a linguagem média, e mais alto é melhor.",
   ),
-  all: both("all nine", "todos os nove"),
+  all: both("all nine", "os nove"),
   model: both("model", "modelo"),
 };

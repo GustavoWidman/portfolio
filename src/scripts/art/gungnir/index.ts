@@ -1,8 +1,10 @@
 /**
  * Nine currents, one per model, falling through the eight languages from rust to the last.
- * The marks and numbers are in the page; this draws the lines between them, once, from left
- * to right. Pointing at a line or pressing a model's name lights its profile and shows its
- * numbers instead of the average.
+ * The marks and numbers are in the page; this draws the lines between them. Where the
+ * languages are columns all nine are drawn, once, from left to right. Where they are rows
+ * the lines would be a knot, so only the chosen model has one, running down the chart.
+ * Pointing at a model or pressing its name lights its profile and shows its numbers instead
+ * of the average.
  */
 import { INDEX_SCALE, MODELS, OVERALL } from "../../../data/gungnir";
 import { clamp, damp, mix, smoothstep } from "../../clock";
@@ -13,6 +15,17 @@ import type { MountArt } from "../art";
 const LAST = OVERALL.length - 1;
 const DASH = 0;
 const WAVE = 1;
+/** Where the languages are rows; the style sheet turns the chart at the same width. */
+const ROWS = "(max-width: 720px)";
+
+/** A character of a line: where it is, how far along, its turn and its glyph. */
+interface Stroke {
+  way: number;
+  x: number;
+  y: number;
+  angle: number;
+  glyph: number;
+}
 
 export const mount: MountArt = async (root, env) => {
   const plot = root.querySelector<HTMLElement>("[data-plot]")!;
@@ -25,6 +38,8 @@ export const mount: MountArt = async (root, env) => {
   ]);
   const spread = Number(plot.dataset.spread);
   const light = MODELS.map(() => 0);
+  const arrived = marks.map(() => false);
+  let rows = false;
   let dim = 0;
   let drawn = 0;
   let started = env.calm;
@@ -32,27 +47,57 @@ export const mount: MountArt = async (root, env) => {
   let pointed = -1;
   let dirty = true;
 
-  new IntersectionObserver(
-    (entries, observer) => {
+  const sight = new IntersectionObserver(
+    (entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
-      observer.disconnect();
+      sight.disconnect();
       started = true;
     },
     { threshold: 0.4 },
-  ).observe(plot);
+  );
+  sight.observe(plot);
+  env.signal.addEventListener("abort", () => sight.disconnect(), { once: true });
 
-  const across = (model: number, column: number): number =>
-    ((column + 0.5 + ((model - (MODELS.length - 1) / 2) / MODELS.length) * spread) / (LAST + 1)) *
-    pen.width;
-  const up = (score: number): number =>
-    (1 - (score - INDEX_SCALE[0]) / (INDEX_SCALE[1] - INDEX_SCALE[0])) * pen.height;
-  /** Height of a model's line at a distance across: level at every mark, a slope between two. */
-  const heightAt = (model: number, x: number): number => {
+  /** Where a model's mark for a language is, along the languages: 0 to 1. */
+  const along = (model: number, language: number): number =>
+    (language + 0.5 + ((model - (MODELS.length - 1) / 2) / MODELS.length) * spread) / (LAST + 1);
+  const share = (score: number): number =>
+    (score - INDEX_SCALE[0]) / (INDEX_SCALE[1] - INDEX_SCALE[0]);
+  /** A model's score, 0 to 1, along the languages: level at every mark, a slope between two. */
+  const scoreAt = (model: number, at: number): number => {
     const { scores } = MODELS[model]!;
-    const first = across(model, 0);
-    const at = clamp(((x - first) / pen.width) * (LAST + 1), 0, LAST);
-    const i = Math.min(Math.floor(at), LAST - 1);
-    return up(mix(scores[i]!, scores[i + 1]!, smoothstep(0.08, 0.92, at - i)));
+    const place = clamp((at - along(model, 0)) * (LAST + 1), 0, LAST);
+    const i = Math.min(Math.floor(place), LAST - 1);
+    return share(mix(scores[i]!, scores[i + 1]!, smoothstep(0.08, 0.92, place - i)));
+  };
+  const x = (at: number, score: number): number => (rows ? score : at) * pen.width;
+  const y = (at: number, score: number): number => (rows ? at : 1 - score) * pen.height;
+
+  let lines: Stroke[][] = [];
+  /** Sets the characters of every line, as far apart on a slope as on the level. */
+  const lay = (): void => {
+    const length = rows ? pen.height : pen.width;
+    const pace = pen.width > 700 ? 8.4 : 6.2;
+    lines = MODELS.map((_, model) => {
+      const strokes: Stroke[] = [];
+      let way = along(model, 0) * length;
+      while (way < along(model, LAST) * length) {
+        const [at, next, before] = [way / length, (way + 1) / length, (way - 1) / length];
+        const [score, ahead, behind] = [at, next, before].map((place) => scoreAt(model, place));
+        const dx = (x(next, ahead!) - x(before, behind!)) / 2;
+        const dy = (y(next, ahead!) - y(before, behind!)) / 2;
+        const aside = Math.abs(rows ? dx : dy); // away from the way the river runs
+        strokes.push({
+          way,
+          x: x(at, score!),
+          y: y(at, score!),
+          angle: Math.atan2(dy, dx),
+          glyph: aside < 0.45 ? WAVE : DASH,
+        });
+        way += pace / Math.hypot(dx, dy);
+      }
+      return strokes;
+    });
   };
 
   const active = (): number => (pointed >= 0 ? pointed : picked);
@@ -88,13 +133,22 @@ export const mount: MountArt = async (root, env) => {
     });
   });
 
+  /** The model whose line, or whose mark where the lines are hidden, is under the pointer. */
   const nearest = (event: PointerEvent): number => {
     const box = plot.getBoundingClientRect();
-    const [x, y] = [event.clientX - box.left, event.clientY - box.top];
+    const [left, top] = [event.clientX - box.left, event.clientY - box.top];
     let best = -1;
     let distance = 26;
     for (let model = 0; model < MODELS.length; model++) {
-      const away = Math.abs(heightAt(model, x) - y);
+      const { scores } = MODELS[model]!;
+      const away = rows
+        ? Math.min(
+            ...scores.map((score, i) => {
+              const at = along(model, i);
+              return Math.hypot(x(at, share(score)) - left, y(at, share(score)) - top);
+            }),
+          )
+        : Math.abs(y(0, scoreAt(model, left / pen.width)) - top);
       if (away < distance) [best, distance] = [model, away];
     }
     return best;
@@ -120,7 +174,9 @@ export const mount: MountArt = async (root, env) => {
 
   return {
     resize(width, _height, dpr) {
+      rows = matchMedia(ROWS).matches;
       pen.resize(plot.clientWidth, plot.clientHeight, dpr, width > 700 ? 12 : 9.5);
+      lay();
       dirty = true;
     },
     theme() {
@@ -128,9 +184,8 @@ export const mount: MountArt = async (root, env) => {
       dirty = true;
     },
     frame(_time, dt) {
-      if (env.calm) drawn = 1;
-      else if (started && drawn < 1) {
-        drawn = Math.min(1, drawn + dt / 1.9);
+      if (drawn < 1 && (started || env.calm)) {
+        drawn = env.calm ? 1 : Math.min(1, drawn + dt / 1.9);
         dirty = true;
       }
       const model = active();
@@ -146,30 +201,27 @@ export const mount: MountArt = async (root, env) => {
       if (!dirty && !moving) return;
       dirty = false;
 
-      const front = smoothstep(0, 1, drawn) * (pen.width + 160);
-      marks.forEach((mark) =>
-        mark.toggleAttribute("data-in", Number(mark.dataset.x) * pen.width < front - 40),
-      );
+      const length = rows ? pen.height : pen.width; // of the way through the languages
+      const front = smoothstep(0, 1, drawn) * (length + 160);
+      marks.forEach((mark, i) => {
+        const language = i % (LAST + 1);
+        const there = along((i - language) / (LAST + 1), language) * length < front - 40;
+        if (arrived[i] === there) return;
+        arrived[i] = there;
+        mark.toggleAttribute("data-in", there);
+      });
       pen.clear();
-      const pace = pen.width > 700 ? 8.4 : 6.2;
-      for (let i = 0; i < MODELS.length; i++) {
+      lines.forEach((strokes, i) => {
         const lit = light[i]!;
-        const end = across(i, LAST);
-        let x = across(i, 0);
-        let count = i * 3;
-        while (x < end && x < front) {
-          const y = heightAt(i, x);
-          const slope = (heightAt(i, x + 1) - heightAt(i, x - 1)) / 2;
-          const angle = Math.atan(slope);
-          const wave = Math.abs(angle) < 0.42 ? WAVE : DASH;
-          const near = clamp((front - x) / 140);
-          const alpha = near * mix(0.95, 0.4, dim);
-          pen.put(wave, x, y, angle, 0, alpha * (1 - lit));
-          pen.put(wave, x, y, angle, 1, near * lit);
-          x += pace * Math.cos(angle);
-          count++;
+        const faint = rows ? 0 : mix(0.95, 0.4, dim) * (1 - lit);
+        if (lit + faint < 0.02) return;
+        for (const { way, x, y, angle, glyph } of strokes) {
+          if (way > front) break;
+          const near = clamp((front - way) / 140);
+          pen.put(glyph, x, y, angle, 0, near * faint);
+          pen.put(glyph, x, y, angle, 1, near * lit);
         }
-      }
+      });
     },
   };
 };

@@ -1,0 +1,52 @@
+---
+import { formatNumber } from "../../data/format";
+import { CPUS, LSH_WORDS, manner, ranked, STREAMS } from "../../data/lsh";
+import { pick } from "../../data/types";
+import type { Language } from "../../lib/config";
+
+interface Props {
+  lang: Language;
+}
+
+const { lang } = Astro.props;
+const order = ranked(0);
+const rest = STREAMS.map((_, i) => i).filter((i) => !order.includes(i));
+---
+
+<figure class="lsh" data-art="lsh">
+  <div class="lsh__cpus" role="group" aria-label={pick(LSH_WORDS.cpu, lang)}>
+      {
+        CPUS.map((name, i) => (
+          <button type="button" data-cpu aria-pressed={i === 0 ? "true" : "false"}>
+            {name}
+          </button>
+        ))
+      }
+  </div>
+  <div class="lsh__water">
+    <canvas data-blank aria-hidden="true"></canvas>
+    <ol>
+      {
+        [...order, ...rest].map((i) => {
+          const stream = STREAMS[i]!;
+          const [flow] = stream.flow[0]!;
+          const how = manner(stream, 0);
+          return (
+            <li class:list={[stream.own && "own", stream.own === "many" && "own--many"]} data-stream={i} hidden={!flow}>
+              <i style={`--flow:${flow}`} />
+              <strong>
+                <span data-flow>{formatNumber(flow, lang, 2)}</span>
+                {stream.own === "many" && <small>gb/s</small>}
+              </strong>
+              <span class="lsh__name">
+                {stream.name}
+                <small data-manner>{how && pick(how, lang)}</small>
+              </span>
+            </li>
+          );
+        })
+      }
+    </ol>
+  </div>
+  <figcaption>{pick(LSH_WORDS.caption, lang)}</figcaption>
+</figure>

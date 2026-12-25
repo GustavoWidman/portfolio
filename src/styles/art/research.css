@@ -1,4 +1,4 @@
-/* The research section: two papers with a chart, two quiet ones. */
+/* The research section: three papers with a chart, one quiet. */
 .research {
   padding-top: 120px;
 }
@@ -102,6 +102,10 @@
   margin-top: 28px;
 }
 
+.gungnir__chart {
+  position: relative;
+}
+
 .gungnir__plot {
   position: relative;
   height: clamp(300px, 44svh, 420px);
@@ -110,6 +114,7 @@
 
 .gungnir__tick {
   position: absolute;
+  top: calc((1 - var(--score)) * 100%);
   left: 0;
   color: var(--fg-3);
   font-size: var(--fs-label);
@@ -130,6 +135,8 @@
 
 .gungnir__mark {
   position: absolute;
+  top: calc((1 - var(--score)) * 100%);
+  left: calc(var(--along) * 100%);
   width: 1em;
   margin: -0.5em;
   color: var(--water);
@@ -359,28 +366,172 @@ html:not(.js) .gungnir figcaption {
   stroke: var(--salmon);
 }
 
-@media (min-width: 721px) {
-  .research .narrow {
-    display: none;
-  }
+/* ------------------------------------------------------------ lsh */
+.paper--shimeji .paper__text {
+  display: grid;
+  grid-template-columns: minmax(0, 0.66fr) minmax(0, 1fr);
+  column-gap: clamp(32px, 5vw, 88px);
+}
+
+.paper--shimeji h3 {
+  max-width: 14em;
+}
+
+.lsh {
+  /* Width of an arm per gigabyte a second, and the room for a name above it. */
+  --gb: 30px;
+  --above: 0px;
+  --labels: 336px;
+  margin-top: 34px;
+}
+
+.lsh__cpus {
+  margin-left: -10px;
+}
+
+.lsh__cpus button {
+  height: 44px;
+  padding-inline: 10px;
+  color: var(--fg-2);
+  font-size: var(--fs-ui);
+  white-space: nowrap;
+  transition: color var(--dur-1);
+}
+
+.lsh__cpus button[aria-pressed="true"] {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.lsh:not([data-live]) .lsh__cpus {
+  visibility: hidden;
+}
+
+html:not(.js) .lsh__cpus {
+  display: none;
+}
+
+.lsh__water {
+  position: relative;
+  height: 640px;
+}
+
+/* The river comes in from the edge of the window. */
+.research .lsh canvas {
+  --in: calc((100vw - min(100vw - 2 * var(--gx), var(--maxw))) / 2);
+  left: calc(-1 * var(--in));
+  width: calc(100% + var(--in) - var(--labels));
+}
+
+.lsh ol {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lsh li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 146px 190px;
+  align-items: center;
+}
+
+.lsh li[hidden] {
+  display: none;
+}
+
+.lsh__name {
+  font-size: var(--fs-ui);
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.lsh__name small {
+  margin-left: 4px;
+  color: var(--fg-3);
+  font-size: inherit;
+}
+
+.lsh strong {
+  padding-left: 14px;
+  color: var(--water);
+  font-size: var(--fs-prose);
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lsh .own :is(.lsh__name, strong) {
+  color: var(--salmon);
+}
+
+.lsh .own .lsh__name {
+  font-weight: 600;
+}
+
+.lsh .own small {
+  color: inherit;
+  font-weight: 400;
+}
+
+.lsh .own--many strong {
+  font-size: var(--fs-h2);
+  letter-spacing: -0.035em;
+}
+
+.lsh .own--many strong small {
+  margin-left: 4px;
+  font-size: var(--fs-ui);
+  letter-spacing: 0;
+}
+
+/* The picture without a script: an arm is a ground of dashes. */
+.lsh i {
+  height: calc(var(--flow) * var(--gb));
+  background: repeating-linear-gradient(var(--water-2) 0 1.5px, transparent 1.5px 6px);
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 10px);
+  mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 10px);
+}
+
+.lsh .own i {
+  background: repeating-linear-gradient(var(--salmon) 0 1.5px, transparent 1.5px 6px);
+}
+
+/* With it the names and the numbers go along with their arms. */
+.lsh[data-live] ol {
+  display: block;
+}
+
+.lsh[data-live] li:not([hidden]) {
+  position: absolute;
+  inset: 0 0 auto;
+  align-content: center;
+  height: 0;
+}
+
+.lsh[data-live] i {
+  visibility: hidden;
+}
+
+.lsh figcaption {
+  max-width: 50em;
+  margin: 14px 0 0;
 }
 
 @media (max-width: 720px) {
-  .research .wide {
-    display: none;
-  }
-
   .papers {
     grid-template-columns: minmax(0, 1fr);
     gap: 88px;
     margin-top: 40px;
   }
 
-  .paper--quiet + .paper--quiet {
-    margin-top: -40px;
-  }
-
   .paper--gungnir .paper__text,
+  .paper--shimeji .paper__text,
   .paper--volund {
     display: block;
   }
@@ -390,20 +541,135 @@ html:not(.js) .gungnir figcaption {
     margin-top: 12px;
   }
 
+  /* The languages are rows, between their names and their numbers. */
+  .gungnir {
+    --row: 42px;
+  }
+
+  .gungnir__chart {
+    padding-top: 30px;
+  }
+
   .gungnir__plot {
-    height: 290px;
+    height: calc(var(--row) * 8);
+    margin-inline: 88px 48px;
+  }
+
+  .gungnir__plot svg {
+    display: none;
+  }
+
+  .gungnir__tick {
+    top: -22px;
+    left: calc(var(--score) * 100%);
+    transform: translate(-50%, -50%);
+  }
+
+  .gungnir__tick--mean::after {
+    top: 22px;
+    left: 50%;
+    width: 0;
+    height: calc(var(--row) * 8);
+    border-top: 0;
+    border-left: 1.5px dotted var(--rule-2);
   }
 
   .gungnir__mark {
-    font-size: 11px;
+    top: calc(var(--along) * 100%);
+    left: calc(var(--score) * 100%);
+    font-size: 13px;
+  }
+
+  .gungnir__languages {
+    position: absolute;
+    inset: 30px 0 0;
+    grid-template-rows: repeat(8, var(--row));
+    grid-template-columns: none;
+    margin: 0;
+    line-height: var(--row);
+    pointer-events: none;
+  }
+
+  .gungnir__languages li {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: space-between;
   }
 
   .gungnir__number {
-    font-size: 20px;
+    font-size: var(--fs-lead);
   }
 
-  .gungnir__name {
-    font-size: var(--fs-label);
+  .gungnir__models {
+    display: grid;
+    grid-template-columns: repeat(5, auto);
+    gap: 0;
+    margin: 14px 0 0;
+  }
+
+  .gungnir__models button {
+    padding: 0;
+    text-align: left;
+  }
+
+  /* The name and the number are above their arm. */
+  .lsh {
+    --gb: 22px;
+    --above: 22px;
+    --labels: 0px;
+    margin-top: 18px;
+  }
+
+  .lsh__water {
+    height: 580px;
+  }
+
+  .lsh li {
+    grid-template-columns: 43% minmax(0, 1fr) auto;
+  }
+
+  .lsh li > * {
+    grid-row: 1;
+    line-height: 22px;
+  }
+
+  .lsh__name {
+    grid-column: 2;
+  }
+
+  .lsh strong {
+    grid-column: 3;
+  }
+
+  .lsh li i {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .lsh[data-live] li:not([hidden]) {
+    align-content: end;
+    padding-bottom: 2px;
+  }
+
+  .lsh[data-live] li i {
+    display: none;
+  }
+
+  /* The large number has a line of its own. */
+  .lsh .own--many strong {
+    grid-row: 1;
+    grid-column: 2 / -1;
+    padding: 0;
+    line-height: 32px;
+  }
+
+  .lsh .own--many .lsh__name {
+    grid-row: 2;
+  }
+
+  .lsh .own--many i {
+    grid-row: 3;
   }
 
   .volund {
@@ -411,7 +677,7 @@ html:not(.js) .gungnir figcaption {
   }
 
   .volund__plot {
-    height: 270px;
+    height: 290px;
     margin-inline: 26px 74px;
   }
 
@@ -425,10 +691,37 @@ html:not(.js) .gungnir figcaption {
   }
 
   .volund__time {
-    margin-inline: 26px 74px;
+    margin: 20px 74px 0 26px;
   }
 
   .volund figcaption {
     margin-left: 0;
+  }
+}
+
+@media (max-width: 360px) {
+  .gungnir__models button {
+    font-size: var(--fs-label);
+  }
+}
+
+/* The longest name still ends before its number. */
+@media (max-width: 340px) {
+  .lsh__name,
+  .lsh li:not(.own--many) strong {
+    font-size: 14px;
+  }
+}
+
+/* The dashes of an arm are too fine for the picture a print makes of a mask. */
+@media print {
+  .lsh li i {
+    background: var(--water-2);
+    -webkit-mask: none;
+    mask: none;
+  }
+
+  .lsh li.own i {
+    background: var(--salmon);
   }
 }

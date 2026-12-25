@@ -5,7 +5,9 @@ import type { Paper } from "../../data/research";
 import type { Language } from "../../lib/config";
 import { t } from "../../i18n";
 import Gungnir from "../art/Gungnir.astro";
+import Lsh from "../art/Lsh.astro";
 import Volund from "../art/Volund.astro";
+import Rich from "./Rich.astro";
 
 interface Props {
   lang: Language;
@@ -16,14 +18,16 @@ interface Props {
 const { lang, posts } = Astro.props;
 const words = t(lang).home.research;
 /** The papers with a chart; the others are a title, a line and their links. */
-const CHARTS: Record<string, typeof Gungnir | undefined> = { gungnir: Gungnir, volund: Volund };
+const CHARTS: Record<string, typeof Gungnir | undefined> = { gungnir: Gungnir, volund: Volund, shimeji: Lsh };
 
 const links = (paper: Paper): { href: string; label: string }[] => {
   const post = paper.post && posts.get(paper.post);
   return [
     ...(paper.doi ? [{ href: `https://doi.org/${paper.doi}`, label: words.paper }] : []),
+    ...(paper.pdf ? [{ href: paper.pdf, label: words.paper }] : []),
     ...(post ? [{ href: post, label: words.post }] : []),
     ...(paper.code ? [{ href: paper.code, label: words.code }] : []),
+    ...(paper.crate ? [{ href: paper.crate, label: "crate" }] : []),
   ];
 };
 ---
@@ -36,12 +40,12 @@ const links = (paper: Paper): { href: string; label: string }[] => {
         PAPERS.map((paper) => {
           const Chart = CHARTS[paper.id];
           return (
-            <li class:list={["paper", `paper--${paper.id}`, Chart ? "paper--chart" : "paper--quiet"]}>
+            <li id={`paper-${paper.id}`} class:list={["paper", `paper--${paper.id}`, Chart ? "paper--chart" : "paper--quiet"]}>
               <div class="bank" data-bank="left">
               <div class="paper__text">
                 <h3>{text(paper.title, lang)}</h3>
                 <div class="paper__about">
-                  <p>{pick(paper.body, lang)}</p>
+                  <Rich text={pick(paper.body, lang)} links={posts} />
                   <p class="paper__note">{pick(paper.note, lang)}</p>
                   <p class="paper__links">
                     {links(paper).map((link) => (
