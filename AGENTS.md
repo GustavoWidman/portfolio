@@ -4,7 +4,7 @@ Guidelines for AI coding agents working in this repository.
 
 ## Project Overview
 
-Personal portfolio and blog of Gustavo Widman, built as a fully static site with Astro 7 and TypeScript and served directly by Caddy or upstreamer (no application process). The home page is one river from its source to the sea: opening, about, career, work, research, writing and contact; the blog renders the posts in `blog/`. Everything a visitor reads is lowercase. Every page exists in English and Portuguese at the same URL (the web server picks the variant), with light/dark themes and no framework JavaScript.
+Personal portfolio and blog of Gustavo Widman, built as a fully static site with Astro 7 and TypeScript and served directly by Caddy or upstreamer (no application process). The home page is one river from its source to the sea: opening, about, career, work, research, writing and contact; the blog has an opening and a search of its own and renders the posts in `blog/`. The river, the salmon that follows the reader and the sea run through every page. Everything a visitor reads is lowercase. Every page exists in English and Portuguese at the same URL (the web server picks the variant), with light/dark themes and no framework JavaScript.
 
 ## Toolchain
 
@@ -24,6 +24,7 @@ bun run check:headings  # built heading ids vs scripts/fixtures/heading-ids.json
 bun run check:dates   # publication-date assertions, default TZ and TZ=UTC
 bun run check:meta    # head tags, JSON-LD and Open Graph images of every built page (run after build)
 bun run check:routes  # Caddy route matrix on dist/ + epoch gate on dist-routes/ (run after build; needs caddy)
+bun run check:search  # what the search of the posts finds, in both languages (run after build)
 bun run check:replays # replay model assertions, plus every built replay figure against its data (after build)
 bun run check:routes --server upstreamer  # the same matrix through upstreamer ($UPSTREAMER or upstreamer on PATH)
 bun run og:preview    # render every Open Graph card into dist-og/ (template review, no build)
@@ -54,7 +55,7 @@ dist/
   site/<epoch>/<host>/<lang>/
       index.html, blog/index.html, blog/<slug>/index.html   (host "main")
       index.html, <slug>/index.html                         (host "blog")
-      404.html, sitemap.xml, llms.txt, llms-full.txt, _curl.txt,
+      404.html, sitemap.xml, llms.txt, llms-full.txt, _curl.txt, search.json,
       _md/blog.md, _md/blog/<slug>.md, blog/rss.xml (main) | rss.xml (blog)
   caddy/portfolio.caddy   generated Caddy snippet (see "Web Server")
   caddy/Caddyfile.local   local preview config importing the snippet
@@ -188,7 +189,8 @@ import type { Language } from "./config";
 
 - Pages are generated from `src/pages/site/[epoch]/[host]/[lang]/[...path].astro` (HTML) and `[...file].ts` (machine files); page bodies live in `src/components/pages/`, the sections of the home page in `src/components/home/`, the pictures of the projects and papers in `src/components/art/`, the parts of the blog in `src/components/blog/`.
 - Define a `Props` interface in the frontmatter of each component.
-- All user-facing strings come from `src/i18n/` via `t(lang)`; content data lives in `src/data/*.ts` with both languages side by side: `profile`, `experience` (the career path), `projects` (the work section, in order), `research` (papers), `post-figures` (a post's list figure and key figures), one file per chart with the numbers and their source, and `types` (`Localized`, `Text`, `pick`, `text`).
+- All user-facing strings come from `src/i18n/` via `t(lang)`; content data lives in `src/data/*.ts` with both languages side by side: `profile`, `experience` (the career path), `projects` (the work section, in order), `research` (papers), `post-figures` (a post's list figure and key figures), `post-notes` (what to know before a post, shown above it), `highlights` (the words lit in a post's excerpt), `start-here` (the posts the blog puts forward), one file per chart with the numbers and their source, and `types` (`Localized`, `Text`, `pick`, `text`).
+- Paragraphs of the home page and post notes are rich text (`home/Rich.astro`): `[words](name)` links to what the component names, `[words](#id)` to a place on the page, `*words*` are lit in salmon. A paragraph has one or two lit phrases at most.
 - Everything written on the site is lowercase, in both languages: headings, sentences, names, dates, titles in `<title>`. The body of a post keeps the case it was written in; its title and excerpt are shown lowercase. Machine-readable data (JSON-LD, `AUTHOR`) keeps proper case.
 - Dates are formatted at build time with `formatDate`/`formatDateTime` (`src/i18n/index.ts`), always in `SITE_TIMEZONE`.
 - Markup must work without JavaScript, and with JavaScript on but the client module blocked: a picture's markup is a complete static version of it, and whatever a module would finish also reaches its final state through CSS alone. Behaviour goes in feature modules under `src/scripts/features/` (see "Client Script"); the inline head script (`src/scripts/head.ts`) stays under 1 KB.
@@ -198,46 +200,59 @@ import type { Language } from "./config";
 ### Styling
 
 - Plain CSS in `src/styles/`, one file per area:
-  - `global.css`: every page. Tokens, fonts, base elements, shared pieces (`.frame`, `.sep`, `.num`, `.ul`), the bar at the top, the end of the page, motion, print.
+  - `global.css`: every page. Tokens, fonts, base elements, shared pieces (`.frame`, `.sep`, `.hl`, `.ul`), the bar at the top, the end of the page, motion, print.
   - `home.css`: the sections of the home page and the work stage. `river.css`, `sea.css`: the two waters. `art/<name>.css`: one per picture, found by a glob.
-  - `blog.css`: blog index and posts (with the post's print rules). `post-list.css`: post rows, on the home page and the blog index. `quirks.css`: the 404 page.
-- `Base.astro` inlines the stylesheets of a page kind into one `<style>` in the head (`?inline` imports, `PAGE_STYLES`), so the first paint needs no request after the page itself. Every page is rendered by one route module, so a stylesheet imported from a component would be merged into one file served to all pages. A new stylesheet is added to `PAGE_STYLES`, never imported from a component.
+  - `blog-home.css`: the first page of the blog. `blog.css`: posts (with their print rules). `post-list.css`: post rows, on the home page and the blog index. `quirks.css`: the 404 page.
+  - `search.css`, `look.css`: the search and the image viewer, imported by their scripts and fetched with them.
+- `Base.astro` inlines the stylesheets into two `<style>` elements in the head (`?inline` imports): `SHELL_STYLES`, the same on every page, and `PAGE_STYLES`, those of the page kind, which following a link replaces. The first paint needs no request after the page itself. Every page is rendered by one route module, so a stylesheet imported from a component would be merged into one file served to all pages. A new stylesheet is added to `PAGE_STYLES`, never imported from a component.
 - Colors are tokens on `:root`, redefined for `[data-theme="dark"]` and for `prefers-color-scheme: dark` without an explicit `data-theme="light"`, on screens only: a page prints dark on white in either theme. `--water` and `--water-2` draw, `--salmon` is the one accent: the subject of a picture, one key value and focus. A project's ground is `--tint`, made from `--tint-l` and `--tint-c` (per theme) and the panel's `--hue`. The `--screen-*` tokens (the screen of a session replay) are dark in both themes and become paper in print.
 - Every font size of running text is a `--fs-*` token. Layout uses `--maxw`, `--gx` (page gutter), `--gut` and `--bar` (height of the bar).
 - Fonts are Onest (variable) for text and Commit Mono for code and for everything drawn in characters, self-hosted `woff2` files from `@fontsource*`, declared in `global.css` and preloaded in `Head.astro`. No page requests another origin. The Open Graph renderer reads the package files (`OG_FONTS` in `src/og/template.ts`).
-- `fontSubsets()` (`src/integrations/font-subsets.ts`) subsets the files before Vite runs (harfbuzz and woff2 in WebAssembly, every layout feature kept) to printable ASCII, every character of the text files in `src/` and `blog/`, and what Intl writes for dates in both languages; an alias makes the stylesheet and the preloads use the subsets. After the build it fails if any page, stylesheet or script uses a character the full fonts have and the subsets lack.
-- Code listings are coloured from tokens too (`--t-kw`, `--t-ty`, `--t-fn`, `--t-str`, `--t-num`, `--t-com`, `--t-attr`, light and dark values in `global.css`): `CODE_THEME` in `src/lib/markdown/code.ts` maps TextMate scopes to `var(--t-*)`, so one Shiki theme serves both color schemes.
+- `fontSubsets()` (`src/integrations/font-subsets.ts`) subsets the files before Vite runs (harfbuzz and woff2 in WebAssembly; the text font keeps its layout features, the monospaced one does not, they are more than half of its size) to printable ASCII, every character of the text files in `src/` and `blog/`, and what Intl writes for dates in both languages; an alias makes the stylesheet and the preloads use the subsets. After the build it fails if any page, stylesheet or script uses a character the full fonts have and the subsets lack.
+- Code listings are coloured from tokens too (`--t-kw`, `--t-ty`, `--t-str`, `--t-num`, `--t-com`, `--t-attr`, light and dark values in `global.css`): `CODE_THEME` in `src/lib/markdown/code.ts` maps TextMate scopes to `var(--t-*)`, so one Shiki theme serves both color schemes.
 - Touch layouts (up to 720px wide) give every control outside running text a hit area of at least 40px each way, without overlapping a neighbour's; `.ul` links get theirs from a `::before`.
 - iOS Safari draws its bars over the page: a scene that must fill the window is `100lvh` high, its text stays within `100svh`. The strips behind its bars take the background of the bar at the top and of `<body>`, but only from the element itself, and not from one with a `backdrop-filter`. Whoever covers the window with another colour says so with `claimGround()` (`src/scripts/ground.ts`).
+- `[data-asleep]` leaves a part of the page out of the style and paint work while the theme changes (`sleep()` in `src/scripts/dusk.ts`).
 - Print: the projects are one below the other; the bar, the end of the page, canvases, tables of contents, copy buttons and prev/next are hidden and code wraps instead of scrolling.
 
 ### Motion
 
-- `src/scripts/clock.ts` is the one animation frame loop of a page. Modules subscribe with `onFrame(run, order)` (scrolling 0, stage 1, pictures and sea 2, river 3) and unsubscribe while off screen; the loop sleeps when nobody is subscribed.
+- `src/scripts/clock.ts` is the one animation frame loop of a page. Modules subscribe with `onFrame(run, order, signal?)` (scrolling 0, stage 1, pictures and sea 2, river 3) and unsubscribe while off screen; the loop sleeps when nobody is subscribed. A frame has 8 ms on a 120 Hz screen: a frame reads layout before it writes, allocates nothing it can keep, and a picture that only drifts draws every other frame of such a screen (`pace()` in `art/pace.ts`).
+- Long preparation is cut into slices with `breather()`, `brisk()` or `idler()` (`src/scripts/spare.ts`). Calls on a 2D canvas cost Safari more than they seem to, since another process carries them out and the page gets no frame while that is behind: note them with `owe(calls)`.
 - `src/scripts/motion.ts` says whether things move: `calm()` is true under `prefers-reduced-motion` and after "still the water" in the footer (`data-still` on `<html>`, kept for the browser session). Everything that animates asks it and listens with `onCalm`; a picture then draws one composed still.
 - One block in the motion section of `global.css` turns every CSS animation and transition off under `prefers-reduced-motion: reduce`. Start states of entrance animations go inside `@media screen and (prefers-reduced-motion: no-preference)`, so printing shows final states.
-- Scrolling (`features/scroll.ts`): Lenis glides the wheel, driven by the page's clock; a finger keeps the system's scrolling. `scrollToTarget()` is the one way to travel on the page.
-- Theme switch: `setTheme()` (`features/theme.ts`) reveals the new theme in a circle with the View Transition API; `data-vt="theme"` is on `<html>` meanwhile, and `themechange` on `document` tells canvases to read their colours again.
-- Page navigation: `@view-transition { navigation: auto }`; the bar keeps its place, the rest cross-fades.
+- Scrolling (`features/scroll.ts`): Lenis glides the wheel, driven by the page's clock; a finger keeps the system's scrolling. It exports `glide()` and `jump()`; places are reached through `travel()`.
+- Theme change (`features/theme.ts`, `dusk.ts`): the color tokens are registered custom properties and go from their old to their new values on `:root` in `DUSK_MS`. `themechange` on `document` tells canvases to read their colors again; `fadeOver()` leaves the last picture of a canvas above it while the new one comes up. Parts of the page out of sight sleep meanwhile.
+- The page paints its text over the river, so an effect on text (`washOut`, `writeIn`, `rewrite` in `travel/lines.ts`) is a mask on the element that holds the lines and never a copy of the text.
+
+### Pages and Travel
+
+- Following a link inside the site replaces `<main id="content">` and the page's own `<style>`; the bar, the river with the salmon, the sea and the footer stay (`src/scripts/travel/`). A module is therefore loaded once and serves many pages: it registers with `feature(selector, start)` (`src/scripts/page.ts`), and what it starts outside the page's own elements takes `page.signal`, which is aborted when the visitor leaves. What stays from page to page listens with `onPage`.
+- `travel/index.ts` answers links, the history and the hash. A place up to a window and a half away is glided to. For one further away, and for another page, the text is washed out, the river runs in rapids (`river/surge.ts`) and the new place comes up out of them. With motion off both change at once. Every link works without the script. A trip that is given up before the new page is there gives the old one back (`stay()` in `visit()`).
+- The site puts the window back itself (`scrollRestoration` is `manual`): the entry of the history holds the place, an inline script at the end of `Base.astro` goes there after a reload, and the stage corrects it with the project the visitor was at.
+- `travel/pages.ts` fetches a page when a pointer rests on its link or a finger touches it. `travel/letters.ts` carries a title (`data-title="<slug>"`) that is on both pages from one place to the other; a title pressed outside the page gets a stand-in (`src/scripts/stand-in.ts`).
+- Changing the language fetches the same page in the other one. On the home page, and in the bar and the footer of every page, `retell()` (`travel/retell.ts`) makes the tree say what the other says, element by element, so listeners, state and pictures stay, and a piece of art starts over from its new markup at the `retell` event; elsewhere `<main>` is replaced. What was being read keeps its place in the window, and `languagechange` on `document` follows.
 
 ### Home Page
 
-- **River** (`src/scripts/river/`, `River.astro`): one river runs behind the whole page. `[data-bank]` elements are its banks and `[data-reach]` spacers are where it has room to cross. It is solved once per layout in a worker (`solve.ts`) and drawn with WebGL (`water.ts`). The salmon (`swim.ts`, drawn by `fish.ts`) follows the visitor down it, dives under the stage and comes out below.
+- **River** (`src/scripts/river/`, `River.astro`), on every page but the 404: `survey.ts` reads the page and a course per page kind (`courses/`) lays the river through it. `[data-bank]` elements are its banks and `[data-reach]` spacers are where it has room to cross. Each reach is solved once per layout in one of two workers (`solve.ts`) and drawn with WebGL (`water.ts`) on a canvas that lies on the page and scrolls with it. On the blog's first page a few of its lines carry the titles of the posts (`words.ts`).
+- **Salmon**: `swim.ts` moves it, `chain.ts` is its body, `fish.ts` its characters, and `body.ts` draws it on a canvas that stays with the window. Its state is a place along the river's evened line and a small distance aside of it, so it is in the water wherever it is. `Route` holds, for every position of the scroll, the place on the line the fish makes for; it swims there with limits on speed and acceleration. A page that goes faster than it can swim takes it out of sight with the water around it, and it swims back in along the river. The work section covers it.
 - **Stage** (`src/scripts/stage/`, `Work.astro`, `Panel.astro`): the work section shows one project at a time. The track is as long as its projects, the stage stays put, and the scroll position decides everything, so it runs backwards too. Between two projects `Shore` draws the edge of the rising water and `Crossing` the salmon that swims across it. With a finger one swipe turns one project (`data-walk` on `<html>` turns scroll snapping on only inside the stage: on the root it shortens every other swipe on iOS); a stop before the first project and one after the last let a swipe leave. The stage is longer than the projects one below the other, so whenever it changes size, starts or stops it takes the reader back to their place (`note()` and `keep()`), and it leaves that place in the history entry for a reload or a way back. A stop between two projects settles by itself after a wheel or key. Without the script, with motion off or in a window under 540px high, the projects are ordinary screens one below the other.
-- Links to the work and to a project (`#norn`) are answered by the stage: `features/scroll.ts` dispatches a cancelable `whereis` event on the target, and the stage puts the resting position in `detail.top`.
-- **Pictures** (`src/scripts/art/`): a piece is a folder with an `index.ts` exporting `mount(root, env)`, a component with `data-art="<name>"` and a stylesheet, all found by globs. The host (`art.ts`) loads a piece when it comes within a screen of the window; those on the stage are made ready one after another, in idle moments, once the stage is that near. It runs a piece only while visible and passes `shown` (0 to 1) as it arrives and leaves. A piece whose preparation takes long splits it with `spare()`. One that loses its WebGL context goes back to its markup and starts over from it, so a piece need not handle that; on paper the markup takes its place too. Canvases read their colours through `ink.ts`.
-- **Sea** (`src/scripts/sea/`, `Sea.astro`): the end of the home page, the river's mouth with the reflection of the moon (dark) or the sun (light).
+- Links to the work and to a project (`#norn`) are answered by the stage: `travel/index.ts` dispatches a cancelable `whereis` event on the target, and the stage puts the resting position in `detail.top`.
+- **Pictures** (`src/scripts/art/`): a piece is a folder with an `index.ts` exporting `mount(root, env)`, a component with `data-art="<name>"` and a stylesheet, all found by globs. The host (`art.ts`) loads a piece when it comes within a screen of the window; those on the stage are made ready one after another, in idle moments, once the stage is that near. It runs a piece only while visible and passes `shown` (0 to 1) as it arrives and leaves. One that loses its WebGL context goes back to its markup and starts over from it, so a piece need not handle that; on paper the markup takes its place too. Canvases read their colors through `ink.ts`. Shader programs are linked with `link()` (`art/link.ts`), which never stops the page to wait for the compiler; water drawn in characters shares its sprite and its ink with the river (`art/letters.ts`).
+- **Stills**: the markup of a piece is a complete picture. Large SVG stills have the class `drawn` and are hidden while the script is expected to replace them; `keep()` (`data-kept`) shows them when a piece cannot start, and CSS does so when the client module never arrives.
+- **WebGL**: get a context with `webgl(canvas, options)` (`art/link.ts`) and mark the canvas `data-blank` in the markup, which hides it until then. Safari gives no WebGL context to a canvas it has painted, even an empty one, and reports no error.
+- **Sea** (`src/scripts/sea/`, `Sea.astro`): the end of every page, the river's mouth with the reflection of the moon (dark) or the sun (light).
 
 ### Client Script
 
-- `src/scripts/client.ts` is the module of every page: a registry of `[selector, init]` pairs. A feature's `init` runs only when the page has an element matching its selector.
-- Each feature is a module in `src/scripts/features/` exporting `init`. Features own their elements and reach each other only through exported functions and document events (`themechange`, `mailcopied`). Shared helpers are in `src/scripts/util.ts`.
-- Features and selectors: `theme` (`[data-theme-toggle]`), `language` (`a[data-lang-switch]`), `scroll` (`body`), `bar` (`[data-bar]`), `reveal` (`[data-reveal]`), `mail` (`[data-copy-mail]`), `still` (`[data-still]`), `code` (`[data-copy-code]`), `countdown` (`[data-countdown]`), `replay` (`figure[data-replay]`).
+- `src/scripts/client.ts` is the module of every page. What stays from page to page starts here once (`theme`, `language`, `scroll`, `travel`, `bar`, `mail`, `menu`, `still`, the keys of the search); what belongs to a page is registered with `feature` (`code`, `countdown`, `look`, `replay`).
+- Each feature is a module in `src/scripts/features/` exporting `init`. Features own their elements and reach each other only through exported functions and document events (`themechange`, `languagechange`, `mailcopied`). Shared helpers are in `src/scripts/util.ts`.
 - Theme state is one value, `light | dark | system`: `data-theme` on `<html>` holds an explicit choice (mirrored in localStorage `theme`), its absence means `system`. The button follows an OS change under `system`.
 - A page restored from the back/forward cache (`pageshow` with `persisted`) re-applies the stored theme and reloads when the language cookie no longer matches it.
 - With cookies refused, the language switch navigates to `?lang=` so the choice still holds for that page.
-- Same-origin page links are prefetched by Speculation Rules with `moderate` eagerness (`Head.astro`; pointer rest or touch start). Documents are only fetched, never prerendered: a prerender would run the head script and the client module early (language reload, theme). Links with an extension and the language links are excluded.
-- River, sea, stage and pictures are separate chunks that only the home page loads; the replay player loads when a replay figure comes within a screen of the viewport. `astro.config.ts` replaces Vite's dynamic-import preload helper with a plain call, because no chunk has CSS to preload.
+- River and sea are chunks of every page; the stage and the pictures belong to the home page. The search loads when its field, its button or its key is near, the image viewer when a pointer or the focus is on a post image, the replay player when a replay figure comes within a screen of the viewport. `astro.config.ts` puts what two or more chunks share into one `shared` chunk, and replaces Vite's dynamic-import preload helper with a plain call. `distLayout()` names the files a page's scripts import in `<link rel="modulepreload">`, so the browser asks for all of them at once.
+- **Bar** (`features/bar.ts`): on the home page and the first page of the blog it stays away while the page is at its top, and comes with the first scroll, a pointer near the top edge or the keyboard. Without a script it scrolls away with the page.
 - 404 page (`NotFoundPage.astro`): a dry river bed; an inline script shows the requested path and the nearest post (edit distance over the slugs in the page's `#nf-posts` list).
 
 ### Naming Conventions
@@ -269,39 +284,50 @@ import type { Language } from "./config";
 │   ├── content.config.ts    # `blog` collection (custom loader + zod schema)
 │   ├── content/             # loader.ts, schema.ts, source.ts (file reading, frontmatter)
 │   ├── data/                # site content and measured figures, EN and PT side by side
-│   ├── i18n/                # en/ and pt/ (chrome, home, blog, quirks), index.ts: t(), date formatting
-│   ├── integrations/        # font-subsets, dist-layout (dist/static, 404.html, manifest), og-images, caddy, dev-routes
+│   ├── i18n/                # en/ and pt/ (chrome, home, blog, search, quirks), index.ts: t(), date formatting
+│   ├── integrations/        # font-subsets, dist-layout (dist/static, 404.html, modulepreload, manifest), og-images, caddy, dev-routes
 │   ├── caddy/               # snippet.ts (Caddy config generator), write.ts (dist/caddy/*, precompressed and ETag sidecars)
 │   ├── upstreamer/          # fragment.ts (upstreamer route fragments, local config), write.ts (dist/upstreamer/*)
 │   ├── og/                  # Open Graph images: template.ts (the look), render.ts (satori + resvg), images.ts
 │   ├── lib/
 │   │   ├── config.ts        # site constants (SITE_URL, SITE_TIMEZONE, languages, hosts)
 │   │   ├── publication-date.ts, epochs.ts, posts.ts, release.ts, routes.ts, urls.ts, seo.ts
-│   │   ├── markdown/        # render.ts (unified + GFM), code.ts (Shiki), images.ts, image-refs.ts
-│   │   ├── machine/         # llms, feeds (sitemap, RSS), curl card, files.ts (endpoint wiring)
+│   │   ├── markdown/        # render.ts (unified + GFM), code.ts (Shiki), tables.ts, breaks.ts (breaks in listings), hold.ts (breaks in
+│   │   │                    # running text), images.ts, replays.ts
+│   │   ├── machine/         # llms, feeds (sitemap, RSS), curl card, search.json, files.ts (endpoint wiring)
 │   │   ├── agents.ts        # AI User-Agent list and markdown negotiation rules
 │   │   └── serving.ts       # web-server rule data shared by the Caddy and upstreamer generators
 │   ├── layouts/Base.astro
-│   ├── components/          # Head, SiteHeader, SiteFooter, PostCard, ScheduledCard, Toc,
-│   │                        # pages/, home/, art/, blog/
+│   ├── components/          # Head, SiteHeader, SiteFooter, River, Sea, ResumeMenu, SearchField,
+│   │                        # PostCard, PostRow, ScheduledCard, Toc, pages/, home/, art/, blog/
 │   ├── pages/site/[epoch]/[host]/[lang]/
-│   ├── scripts/             # head.ts (inline), client.ts (every page), clock.ts, motion.ts, util.ts, features/,
-│   │                        # river/, sea/, stage/, art/ (home page), replay.ts (chunk), replay-model.ts
-│   └── styles/              # global.css, home.css, river.css, sea.css, art/, blog.css, post-list.css, quirks.css
+│   ├── scripts/             # head.ts (inline), client.ts and page.ts (every page), clock.ts, motion.ts, dusk.ts, spare.ts,
+│   │                        # ground.ts, util.ts, features/, travel/, river/, sea/, search/, stage/ and art/ (home
+│   │                        # page), replay.ts and look.ts (chunks), replay-model.ts
+│   └── styles/              # global.css, river.css, sea.css, home.css, art/, blog-home.css, blog.css, post-list.css,
+│                            # search.css, look.css, quirks.css
 ├── typst/                   # résumé sources
 └── nix/bun.nix              # patched Bun for Nix builds
 ```
 
+## Blog Home
+
+- `BlogIndexPage.astro`: an opening with the river, where the titles of the posts drift, the search on it, three posts to start with (`src/data/start-here.ts`) and all posts by year.
+- The search (`src/scripts/search/`): cmd+k (ctrl+k) and `/` anywhere, the button in the bar, and the field on the blog's first page. `keys.ts` is part of the client module and loads the rest when one of them is near, together with `search.json` of the page's language (`src/lib/machine/search.ts`: titles, tags, headings, excerpts and texts of the released posts, without listings). `find.ts` ranks words in any order, begun or misspelled, with or without accents. `box.ts` is the combobox, `palette.ts` the search over any page, `surface.ts` its line of water. `bun run check:search` asserts what queries find on the built files.
+
 ## Blog Rendering
 
-- The index lists posts by year. A post is one 640px column that code, images and replays reach 24px past, with the contents at its side from 1161px up (`blog/toc.ts` marks the section being read) and folded above the text below that. A line of water (`blog/Waterline.astro`) separates it from the next posts.
+- A post is one 640px column that code, images and replays reach 24px past, with the contents at its side from 1161px up (`blog/toc.ts` marks the section being read) and folded above the text below that. In a wide window the river runs beside the text; in a narrow one it crosses above the title and before every section.
+- Listings (`src/lib/markdown/code.ts`): text and output wrap, a drawing (a tree, a table of characters) scrolls, code wraps under its own indentation on a phone and scrolls elsewhere. `features/code.ts` shows a wrap button where a line is wider than its listing and remembers the choice for every listing. A wrapped line breaks at the places `breaks.ts` gives it and never inside an operator or a short name. Any box that scrolls sideways has `data-more` while something is left to its right, and fades there over `--more`. The text of a listing is exactly the post's, line breaks included.
+- Tables (`src/lib/markdown/tables.ts`): a column of numbers is aligned on the decimal, a column of ranges on the word between its ends, a column of colors shows them, and the column that is the measure of the table is drawn as lines of water. A paragraph before a table that ends with a colon names it. In the browser a table that fits its place (`data-fits`) keeps its head under the bar while its rows go by, and a wider one scrolls under its first column.
+- Inline code breaks between words; a longer name breaks only at its joints, and a short compound (`12-byte`) stays on one line (`hold.ts`).
 - Posts are CommonMark + GFM with YAML frontmatter (`title`, `date`, `excerpt`, `tags`); they are not compiled as MDX and math is not enabled.
 - Heading ids come from github-slugger over the heading text (inline code included), deduplicated per document; `scripts/check-heading-ids.ts` guards all of them.
-- h2 and h3 are numbered in document order. The number is an empty `<a class="heading-number" href="#id" data-number="2.1" aria-label="2.1">` before the heading text, drawn by CSS, so the heading's text stays the post's own; the tables of contents show the same numbers. h4 to h6 wrap their text in `a.heading-anchor`.
+- h2 and h3 are numbered in document order. The number is an empty `<a class="heading-number" href="#id" data-number="2.1" aria-label="2.1">` before the heading text, drawn by CSS, so the heading's text stays the post's own. h4 to h6 wrap their text in `a.heading-anchor`.
 - Images carry `width`, `height` and an inline `aspect-ratio`, so their box is reserved even when the file fails to load.
 - Local images (`./imgs/<file>`) are resolved through `virtual:post-images` (only referenced files are imported) and optimized to AVIF/WebP `srcset`s; SVG files are served as-is via `<img>`. A GIF stays the `<img>` inside a `<picture>` whose `<source type="image/webp">` is its lossless animated WebP (same frames, delays and loop; made with sharp by `postImagesPlugin` and cached under Vite's cache directory), unless the WebP would not be smaller.
 - Every post image is `loading="lazy"`: a post opens with its title, excerpt and text, so the first image is below the first viewport and no image is the largest paint.
-- An image on a line of its own becomes `<figure>` with its title, else alt text, as caption.
+- An image on a line of its own becomes `<figure>` with its title, else alt text, as caption. One with more in it than the column shows is a link to its largest version (`data-look`; `data-small` when a wide window shows all of it), which the viewer (`src/scripts/look.ts`) opens over the page at a size it can be read at, held at the point that was pressed. Images that are dark themselves (`data-dark`, measured in the build) are not dimmed by the dark theme.
 - A fenced block with the language `replay` is a session replay, not a listing (see "Session Replays").
 
 ## Session Replays
@@ -320,15 +346,15 @@ Caption of the figure, any number of lines.
 - The block stays readable in the markdown served to agents: the info string names the file, `<n>: <text>` lines are notes, every other line is the caption. Notes are per language; the data is shared.
 - Data lives in `blog/<slug>/replays/<name>.json`, format version 1 (`src/scripts/replay-model.ts`): `meta` (strings shown in the head), `minutes`, `result` (`passed`/`total` hidden tests), `events` (`c` command on one line, `e` first compiler error, `f: 1` for a failed build) and `quotes` (`at`, verbatim `text`, optional `mark`). `bun scripts/replay-from-gungnir.ts` writes one from a trial of the released gungnir records, counting failed builds as the paper does.
 - `virtual:post-replays` (`src/lib/markdown/replay-refs.ts`) validates every referenced file and emits it minified as `_astro/<name>.<hash>.json`; `src/lib/markdown/replays.ts` builds the figure at rest (the end of the session, the result, every note), which is all a page without the player shows.
-- The player (`src/scripts/replay.ts`, loaded by `features/replay.ts`) starts by itself when the screen is mostly in view, never under reduced motion; it pauses out of view and resumes on return. Play/pause, the barcode (a range input over it, arrows step a command) and the notes (each seeks to its command) take over. Controls appear only with `data-ready`, a session in progress has `data-active`.
+- The player (`src/scripts/replay.ts`, loaded by `features/replay.ts`) starts by itself when six tenths of the screen are in view, never under reduced motion; it pauses when less than a quarter is and resumes on return, or goes back to its rest if it had hardly begun. Play/pause, the barcode (a range input over it, arrows step a command) and the notes (each seeks to its command) take over. Controls appear only with `data-ready`, a session in progress has `data-active`.
 - A session plays in about half a minute whatever its length (`schedule()`), slow for the first commands and holding on every command with a note or a quote.
 
 ## Internationalization
 
 - Supported languages: English (`en`), Portuguese (`pt`); UI strings in `src/i18n/`, content in `src/data/`.
-- Strings are split by area: `src/i18n/en/{chrome,home,blog,quirks}.ts` and the same files under `pt/`. Each file exports one object of top-level dictionary keys; `index.ts` spreads them into one dictionary per language, so a top-level key belongs to exactly one area. The English object is the shape: each `pt` file is typed as `Widen<typeof en>` (`src/i18n/types.ts`), so a key missing from or only present in one language fails `bun run check`.
+- Strings are split by area: `src/i18n/en/{chrome,home,blog,search,quirks}.ts` and the same files under `pt/`. Each file exports one object of top-level dictionary keys; `index.ts` spreads them into one dictionary per language, so a top-level key belongs to exactly one area. The English object is the shape: each `pt` file is typed as `Widen<typeof en>` (`src/i18n/types.ts`), so a key missing from or only present in one language fails `bun run check`.
 - The same URL serves both languages; the web server selects the tree. `<html lang>` matches the served tree, except on a post page that shows the other language version (see Scheduled Blog Posts).
-- The EN/PT toggle is a `?lang=` link; with JavaScript it also stores the choice (localStorage and the `portfolio_lang` cookie, shared across the apex and `blog.` hosts) and reloads without `?lang`. On the site's domains the cookie carries `Domain=`; a host-only `portfolio_lang` cookie next to it would be sent first and win on the server, so the toggle and the head script remove it.
+- The EN/PT toggle is a `?lang=` link; with JavaScript it also stores the choice (localStorage and the `portfolio_lang` cookie, shared across the apex and `blog.` hosts) and changes the words of the page in place (see "Pages and Travel"). On the site's domains the cookie carries `Domain=`; a host-only `portfolio_lang` cookie next to it would be sent first and win on the server, so the toggle and the head script remove it.
 
 ## Page Metadata
 
@@ -349,7 +375,7 @@ Caption of the figure, any number of lines.
 ## Build Notes
 
 - Nix builds use the patched Bun runtime from `nix/bun.nix` (1.4.4 or newer). The flake exports `packages.<system>.bun` and `overlays.default` for consumers, for `aarch64-darwin`, `aarch64-linux` and `x86_64-linux`.
-- `packages.default` is the static `dist/` (no executables): bun2nix installs the dependencies, `bun --bun run build` runs with `PORTFOLIO_BUILD_TIME = self.lastModified` and `PORTFOLIO_SERVE_ROOT=$out`, then `check:headings`, `check:meta`, `check:dates` and `check:replays` run before install. On Linux the build sets `LD_LIBRARY_PATH` to libstdc++/libgcc_s for the prebuilt sharp and resvg modules. `checks.<system>.caddy-config` validates the generated Caddy snippet with `caddy validate`. `checks.<system>.module-eval` evaluates a NixOS host with each `proxy` (upstreamer's options from a stub) and checks the virtual hosts, the assertions, and that every included fragment exists in the package.
+- `packages.default` is the static `dist/` (no executables): bun2nix installs the dependencies, `bun --bun run build` runs with `PORTFOLIO_BUILD_TIME = self.lastModified` and `PORTFOLIO_SERVE_ROOT=$out`, then `check:headings`, `check:meta`, `check:dates`, `check:replays` and `check:search` run before install. On Linux the build sets `LD_LIBRARY_PATH` to libstdc++/libgcc_s for the prebuilt sharp and resvg modules. `checks.<system>.caddy-config` validates the generated Caddy snippet with `caddy validate`. `checks.<system>.module-eval` evaluates a NixOS host with each `proxy` (upstreamer's options from a stub) and checks the virtual hosts, the assertions, and that every included fragment exists in the package.
 - The flake source is filtered to `package.json`, `bun.lock`, `astro.config.ts`, `tsconfig.json`, `src/`, `blog/`, `public/` and `scripts/`; files needed by the build must be in one of them (and tracked, for `nix build .`).
 - `astro build` runs under Node or Bun (`bun --bun x astro build`) with the same output, except that Node's ICU puts thin spaces around the en dash of a date range where Bun puts plain spaces, and the gzip sidecars differ byte for byte (different zlib builds). Sharp is needed at build time only. Font subsetting uses `harfbuzzjs` and `wawoff2` (WebAssembly, no native code); precompression uses `node:zlib` (Brotli and zstd are built into Node and Bun).
 - `bun.lock` must stay at `lockfileVersion: 1`: `bun2nix` (postinstall) does not read version 2. Do not delete the lockfile; `bun install` keeps the existing version.
