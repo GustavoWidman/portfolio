@@ -1,0 +1,150 @@
+.phoebe {
+  position: absolute;
+  inset: 0;
+  --moon: 100px;
+}
+
+.phoebe canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.phoebe__nodes button {
+  position: absolute;
+  top: calc(var(--moon) / -2);
+  left: calc(var(--moon) / -2);
+  width: var(--moon);
+  height: var(--moon);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  touch-action: pan-y pinch-zoom;
+}
+
+.phoebe:not([data-live]) .phoebe__nodes button {
+  visibility: hidden;
+}
+
+.phoebe__nodes i {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  right: 0;
+  color: var(--fg-3);
+  font: 400 var(--fs-label) / 1 var(--mono);
+  font-style: normal;
+  text-align: center;
+  transform-origin: 50% 0;
+  pointer-events: none;
+}
+
+.phoebe__note {
+  position: absolute;
+  top: var(--middle, 50%);
+  left: 50%;
+  width: min(15em, 42%);
+  margin: 0;
+  color: var(--fg-2);
+  font-size: var(--fs-body);
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
+  translate: -50% -50%;
+  transition: opacity var(--dur-2);
+  pointer-events: none;
+}
+
+/* A page is on its way: the words make room for it. */
+.phoebe__note[data-hush] {
+  opacity: 0;
+}
+
+.phoebe__note span {
+  display: block;
+}
+
+.phoebe__note span:first-child {
+  color: var(--fg);
+  font-weight: 500;
+}
+
+.phoebe__note[data-alert] span:first-child {
+  color: var(--salmon);
+}
+
+.phoebe[data-row] .phoebe__note {
+  top: auto;
+  bottom: 0;
+  width: 100%;
+  translate: -50% 0;
+}
+
+.phoebe__spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .phoebe__note {
+    font-size: var(--fs-ui);
+    line-height: 1.32;
+  }
+}
+
+/* ---- the still picture, for a page without the script */
+.phoebe__still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-family: var(--mono);
+  font-weight: 700;
+}
+
+.phoebe[data-live] .phoebe__still {
+  display: none;
+}
+
+.phoebe__body {
+  fill: light-dark(
+    color-mix(in oklab, var(--bg-sheet), var(--water-2) 16%),
+    color-mix(in oklab, var(--tint), var(--water-2) 60%)
+  );
+}
+
+.phoebe__sea {
+  fill: light-dark(var(--water-2), var(--bg));
+  opacity: 0.34;
+}
+
+.phoebe__land {
+  fill: color-mix(in oklab, var(--water), var(--bg-sheet) 24%);
+}
+
+.phoebe__chart {
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 7;
+  stroke-linejoin: bevel;
+}
+
+.phoebe__dark {
+  fill: var(--water-2);
+  opacity: 0.16;
+}
+
+.phoebe__name,
+.phoebe__wire {
+  fill: var(--fg-3);
+  font-size: 12px;
+  font-weight: 400;
+  text-anchor: middle;
+}
