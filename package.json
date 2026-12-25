@@ -19,8 +19,6 @@
     "compile-resumes": "bash scripts/compile-resumes.sh"
   },
   "dependencies": {
-    "@fontsource-variable/geist": "5.3.0",
-    "@fontsource-variable/geist-mono": "5.3.0",
     "@fontsource-variable/onest": "^5.3.2",
     "@fontsource/commit-mono": "^5.3.1",
     "@resvg/resvg-js": "2.6.2",
