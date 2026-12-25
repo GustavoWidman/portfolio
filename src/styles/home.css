@@ -406,6 +406,11 @@ html[data-walk]:not([data-travel]) {
   scroll-snap-type: y mandatory;
 }
 
+/* The copy of the page that a change of language washes away must not hold the window. */
+.ghost .stop {
+  display: none;
+}
+
 /* On paper the projects are one below the other and the river leaves no room. */
 @media print {
   .hero {

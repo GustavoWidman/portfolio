@@ -275,8 +275,14 @@ function start(stage: HTMLElement, { signal }: Page): void {
     { once: true },
   );
   document.addEventListener("themechange", colours, { signal });
-  // The names of the other language do not say which project is on stage.
-  document.addEventListener("languagechange", () => (current = -1), { signal });
+  // The names of the other language do not say which project is on stage, and the text above it
+  // is longer or shorter. The reader was held in place already.
+  const translated = (): void => {
+    current = -1;
+    if (stop) measure();
+    note();
+  };
+  document.addEventListener("languagechange", translated, { signal });
   for (const type of ["wheel", "keydown"])
     addEventListener(type, () => (glides = true), { passive: true, signal });
   addEventListener("pointerdown", () => (glides = false), { signal });

@@ -46,16 +46,25 @@ function address(lang: string): string {
 
 const main = (): HTMLElement => document.querySelector<HTMLElement>("#content")!;
 
-/** The first thing being read, how far it is from the top of the window, and which one of its kind it is. */
-function anchor(): { top: number; element: Element; kind: string; index: number } | undefined {
-  const kind = "h1, h2, h3, p, li, figure, table";
-  const all = [...main().querySelectorAll(kind)];
+const KINDS = "h1, h2, h3, p, li, figure, table";
+
+/** What there is to read, down to the end of the page. The contents beside a post stay with the window. */
+const readable = (): Element[] =>
+  [main(), document.querySelector("#contact")!]
+    .flatMap((part) => [...part.querySelectorAll(KINDS)])
+    .filter((one) => !one.closest(".toc--side"));
+
+/** The first thing being read, how far it is from the top of the window, and which one it is. */
+function anchor(): { top: number; element: Element; index: number } | undefined {
+  const all = readable();
   const index = all.findIndex((one) => {
     const { top, height } = one.getBoundingClientRect();
     return height > 0 && top > 40;
   });
-  const element = all[index];
-  return element && { element, kind, index, top: element.getBoundingClientRect().top };
+  // The stage stays with the window while the page moves under it: the project on it is held
+  // by the track that the stage runs along.
+  const element = all[index]?.closest("[data-stage][data-on]")?.parentElement ?? all[index];
+  return element && { element, index, top: element.getBoundingClientRect().top };
 }
 
 /** Text that is the same in both languages, in the same place, is left alone. */
@@ -122,7 +131,7 @@ async function switchLanguage(lang: string, from = 0): Promise<void> {
   history.replaceState(history.state, "", address(lang));
 
   // What was being read stays where it was.
-  const now = home ? held?.element : held && main().querySelectorAll(held.kind)[held.index];
+  const now = home ? held?.element : held && readable()[held.index];
   if (held && now) jump(scrollY + now.getBoundingClientRect().top - held.top);
   if (!home) openPage();
   document.dispatchEvent(new Event("languagechange"));
