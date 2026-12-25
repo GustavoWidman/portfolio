@@ -22,70 +22,45 @@ const posts = servedPosts(await getPosts(), epoch, lang).map((post) => [
   post.title,
   postHref(host, post.slug),
 ]);
-
-/** Graticule of the scope: 10 by 8 divisions on an 800 by 280 screen. */
-const W = 800;
-const H = 280;
-const COLS = 10;
-const ROWS = 8;
-const verticals = Array.from({ length: COLS - 1 }, (_, i) => ((i + 1) * W) / COLS);
-const horizontals = Array.from({ length: ROWS - 1 }, (_, i) => ((i + 1) * H) / ROWS);
-const ticks = Array.from({ length: COLS * 5 - 1 }, (_, i) => ((i + 1) * W) / (COLS * 5));
-const mid = H / 2;
-/** One small blip where the request came in, then nothing. */
-const trace = `M0 ${mid}H88l5-22 6 40 6-30 5 12h4H${W}`;
+/**
+ * A dry river bed: grit on the surface, larger stones the deeper the row, and no water. The
+ * same bed on every page, from a hash of the position.
+ */
+const STRATA = [".,", ".,.o", ".o,c.", "o.co0", "oO0co", "O0oO@", "0O@OQ"];
+const chance = (x: number, y: number): number => {
+  const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return n - Math.floor(n);
+};
+const bed = STRATA.map((stones, y) =>
+  Array.from({ length: 300 }, (_, x) => {
+    // The surface rises and falls: a stone shows once its row is under it.
+    const depth = y + 0.4 - 2.6 * (0.5 + 0.32 * Math.sin(x * 0.047 + 1) + 0.18 * Math.sin(x * 0.13));
+    const fill = Math.min(0.82, 0.16 + depth * 0.15);
+    return depth > 0 && chance(x, y) < fill ? stones[Math.floor(chance(y + 9, x) * stones.length)] : " ";
+  }).join(""),
+).join("\n");
 ---
 
 <Base lang={lang} host={host} meta={notFoundMeta(lang)} page="not-found">
   <section class="nf frame" aria-labelledby="nf-title">
-    <div class="nf__text">
-      <p class="label">{nf.eyebrow}</p>
-      <h1 class="nf__title" id="nf-title">{nf.heading}</h1>
-      <p class="nf__lede">{nf.message}</p>
-      <p class="nf__actions">
-        <a class="btn btn--solid" href={homeHref(host)}>{nf.home}<span class="arr" aria-hidden="true">→</span></a>{" "}
-        <a class="btn" href={blogIndexHref(host)}>{nf.blog}<span class="arr" aria-hidden="true">→</span></a>
-      </p>
-    </div>
-    <div class="nf__fig">
-
-    <figure class="nf-scope">
-      <div class="nf-scope__screen">
-        <svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true" focusable="false">
-          <g class="nf-scope__grid">
-            {verticals.map((x) => <line x1={x} x2={x} y1="0" y2={H} />)}
-            {horizontals.map((y) => <line x1="0" x2={W} y1={y} y2={y} />)}
-          </g>
-          <g class="nf-scope__axis">
-            <line x1="0" x2={W} y1={mid} y2={mid} />
-            <line x1={W / 2} x2={W / 2} y1="0" y2={H} />
-            {ticks.map((x) => <line x1={x} x2={x} y1={mid - 4} y2={mid + 4} />)}
-          </g>
-          <path class="nf-scope__trace" d={trace} pathLength="1" />
-        </svg>
-        <span class="nf-scope__ch label" aria-hidden="true">CH1</span>
-        <span class="nf-scope__code label" aria-hidden="true">404</span>
-        <p class="nf-scope__msg">{nf.scope}</p>
-      </div>
-      <figcaption><span class="label">{nf.figure}</span> {nf.caption}</figcaption>
-    </figure>
-
-    <dl class="kv nf__kv">
-      <div>
-        <dt>{nf.status}</dt>
-        <dd>{nf.statusValue}</dd>
-      </div>
+    <h1 id="nf-title">{nf.heading}</h1>
+    <p class="nf__lead">{nf.message}</p>
+    <dl>
       <div data-nf-path hidden>
         <dt>{nf.path}</dt>
         <dd></dd>
       </div>
       <div data-nf-near hidden>
         <dt>{nf.nearest}</dt>
-        <dd><a class="nf__near"></a></dd>
+        <dd><a class="ul"></a></dd>
       </div>
     </dl>
-    </div>
+    <p class="nf__links">
+      <a class="ul" href={homeHref(host)}>{nf.home}</a>{" "}
+      <a class="ul" href={blogIndexHref(host)}>{nf.blog}</a>
+    </p>
   </section>
+  <pre class="nf__bed" aria-hidden="true">{bed}</pre>
   {
     /* The page is served for every missing path, so the path and the nearest post are read in
        the browser. */
