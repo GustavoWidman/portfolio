@@ -1,0 +1,56 @@
+/* The chess board of caissa: a canvas, a button over each square, and one line of words. */
+.caissa {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.caissa__board {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.caissa canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* 90 characters across and 48 down, each 0.6 of its height wide. */
+.caissa__still {
+  position: absolute;
+  inset: auto 0 0 auto;
+  width: 54em;
+  margin: 0;
+  color: var(--water);
+  font: 400 min(100cqw / 54, 100cqh / 48) / 1 var(--mono);
+}
+
+.caissa[data-live] .caissa__still {
+  display: none;
+}
+
+.caissa button {
+  position: absolute;
+  cursor: inherit;
+  /* The focused square is drawn on the board. */
+  outline: none;
+  touch-action: pan-y pinch-zoom;
+}
+
+.caissa:not([data-live]) button {
+  display: none;
+}
+
+.caissa__line {
+  padding-top: 10px;
+  line-height: 24px;
+}

@@ -1,0 +1,36 @@
+---
+import { CAISSA_WORDS, FILES, FIRST_RANK, PIECE_NAMES, PUZZLES } from "../../data/caissa";
+import { STILL_ROWS } from "../../data/caissa-still";
+import { pick } from "../../data/types";
+import type { Language } from "../../lib/config";
+
+interface Props {
+  lang: Language;
+}
+
+const { lang } = Astro.props;
+const { pieces } = PUZZLES[0]!;
+const label = (name: string): string => {
+  const placed = pieces.find((piece) => piece.endsWith(name));
+  if (!placed) return name;
+  const kind = placed[0]!;
+  const side = kind === kind.toUpperCase() ? CAISSA_WORDS.white : CAISSA_WORDS.black;
+  return `${name}, ${pick(side, lang)}, ${pick(PIECE_NAMES[kind.toLowerCase()]!, lang)}`;
+};
+const ranks = [4, 3, 2, 1, 0].map((row) => row + FIRST_RANK);
+---
+
+<div class="caissa" data-art="caissa" role="group" aria-label={pick(CAISSA_WORDS.board, lang)}>
+  <div class="caissa__board">
+    <pre class="caissa__still" aria-hidden="true">{STILL_ROWS.join("\n")}</pre>
+    <canvas aria-hidden="true"></canvas>
+    {
+      ranks.flatMap((rank) =>
+        [...FILES].map((file) => (
+          <button type="button" tabindex="-1" data-square={file + rank} aria-label={label(file + rank)} />
+        )),
+      )
+    }
+  </div>
+  <p class="caissa__line" data-line aria-live="polite">{pick(CAISSA_WORDS.one, lang)}</p>
+</div>
