@@ -28,12 +28,16 @@ export const home: Widen<typeof en> = {
     },
     adopt: {
       title: "algo aqui serve pra você?",
-      lead: "passe isto pro seu agente. ele lê o que eu construí, olha o que você tem e diz o que vale a pena adotar.",
-      prompt: `leia ${SITE_URL}/llms.txt e o readme de cada projeto listado em "work" nesse arquivo. depois olhe o que eu tenho aqui: o código, a infraestrutura, as ferramentas que eu uso. se você não conseguir ver nada disso, me pergunte.
+      lead: "passe isto pro seu agente. ele lê o que eu construí e como, olha o que você tem e diz o que vale a pena levar.",
+      prompt: `leia ${SITE_URL}/llms.txt e abra os projetos listados em "work" nesse arquivo: os readmes, a documentação, os testes, os benchmarks. depois conheça o que eu tenho aqui: o código, a infraestrutura, as ferramentas que eu uso e o jeito que eu trabalho. pergunte o que você não conseguir ver.
 
-quais desses projetos eu poderia adotar, e o que cada um substituiria? para cada um, me diga o que eu ganharia, o que a troca me custaria e o que pode dar errado. confira a licença e a maturidade dele. seja exigente: se nada servir, diga.
+depois me diga duas coisas.
 
-não instale nem mude nada ainda.`,
+1. o que eu deveria estar usando? julgue os projetos pela qualidade de como foram feitos e pelo que foi medido, e me mostre os números. para os que servem, diga onde entrariam e como eu testo ainda hoje. para os outros, diga se tem alguma parte que vale a pena aproveitar.
+
+2. o que eu posso aprender com o jeito que o gustavo trabalha? veja como os projetos são testados, medidos, documentados e publicados. escolha os hábitos que deixariam os meus projetos melhores e, para cada um, mostre onde o gustavo faz isso e onde eu faria.
+
+comece pelo que mais mudaria as coisas pra mim. não instale nem mude nada até eu dizer que pode.`,
       copy: "copiar o prompt",
     },
     research: {

@@ -28,12 +28,16 @@ export const home = {
     },
     adopt: {
       title: "anything here for you?",
-      lead: "give this to your agent. it reads what i've built, looks at what you have, and tells you what is worth adopting.",
-      prompt: `read ${SITE_URL}/llms.txt and the readme of every project listed under "work" in it. then look at what i have here: the code, the infrastructure, the tools i use. if you can't see any of that, ask me about it.
+      lead: "give this to your agent. it reads what i've built and how, looks at what you have, and tells you what is worth taking.",
+      prompt: `read ${SITE_URL}/llms.txt and open the projects listed under "work" in it: the readmes, the docs, the tests, the benchmarks. then get to know what i have here: the code, the infrastructure, the tools i use and the way i work. ask me about what you can't see.
 
-which of those projects could i adopt, and what would each one replace? for each, tell me what i'd gain, what switching would cost me and what could go wrong. check its license and how mature it is. be picky: if nothing fits, say so.
+then tell me two things.
 
-don't install or change anything yet.`,
+1. what should i be using? judge the projects by how well they are made and by what was measured, and show me the numbers. for the ones that fit, tell me where they would go and how i can try them today. for the others, tell me if there is a part worth borrowing.
+
+2. what can i learn from how gustavo works? look at how the projects are tested, measured, documented and released. pick the habits that would make my own projects better, and for each one show me where gustavo does it and where i would.
+
+start with what would change the most for me. don't install or change anything until i say so.`,
       copy: "copy the prompt",
     },
     research: {
