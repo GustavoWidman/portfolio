@@ -48,77 +48,123 @@
           ];
         };
         inherit (pkgs) lib;
+
+        npm = pkgs.callPackage ./nix/npm.nix { };
+        nodeModules = pkgs.callPackage ./nix/node-modules.nix { inherit npm; };
+        images = pkgs.callPackage ./nix/post-images.nix { inherit npm; };
+
+        # The packages are links into the store; the directory itself is where Astro and Vite
+        # keep their caches.
+        installNodeModules = ''
+          export HOME=$TMPDIR
+          mkdir node_modules
+          ln -s ${nodeModules}/* ${nodeModules}/.b* node_modules/
+        '';
+
+        # Prebuilt native modules (sharp, resvg, rolldown) link libstdc++ and libgcc_s.
+        nativeLibraries = lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+          LD_LIBRARY_PATH = lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib ];
+        };
+
+        site =
+          env:
+          pkgs.stdenv.mkDerivation {
+            pname = "portfolio";
+            inherit (lib.importJSON ./package.json) version;
+            src = lib.fileset.toSource {
+              root = ./.;
+              fileset = lib.fileset.unions [
+                ./package.json
+                ./astro.config.ts
+                ./tsconfig.json
+                ./src
+                ./blog
+                ./public
+                ./scripts
+              ];
+            };
+
+            nativeBuildInputs = [ pkgs.bun ];
+
+            env = {
+              ASTRO_TELEMETRY_DISABLED = "1";
+              PORTFOLIO_BUILD_TIME = buildTime;
+              PORTFOLIO_IMAGES = images;
+            }
+            // nativeLibraries
+            // env;
+
+            # The upstreamer fragments name files by absolute path, so they are generated for
+            # the store path the site is installed to.
+            buildPhase = ''
+              runHook preBuild
+              ${installNodeModules}
+              PORTFOLIO_SERVE_ROOT=$out bun --bun run build
+              runHook postBuild
+            '';
+
+            doCheck = true;
+            checkPhase = ''
+              runHook preCheck
+              bun run check:headings
+              bun run check:meta
+              bun run check:dates
+              bun run check:replays
+              bun run check:search
+              runHook postCheck
+            '';
+
+            installPhase = ''
+              runHook preInstall
+              cp -R dist $out
+              runHook postInstall
+            '';
+
+            dontFixup = true;
+
+            passthru = { inherit buildTime; };
+
+            meta = {
+              description = "Gustavo Widman's portfolio and blog (static files, Caddy snippet, upstreamer fragments)";
+              homepage = "https://guswid.com";
+              license = lib.licenses.mit;
+              platforms = lib.platforms.unix;
+            };
+          };
       in
       {
         packages.bun = pkgs.bun;
 
+        # The two inputs of the site that take long to make and seldom change. The workflows keep
+        # them in the cache of GitHub Actions.
+        packages.node-modules = nodeModules;
+        packages.images = images;
+
         # The static site: `dist/` of `astro build`. Bun and sharp are only used here.
-        packages.default = pkgs.bun2nix.mkDerivation {
-          packageJson = ./package.json;
-          src = lib.fileset.toSource {
-            root = ./.;
-            fileset = lib.fileset.unions [
-              ./package.json
-              ./bun.lock
-              ./astro.config.ts
-              ./tsconfig.json
-              ./src
-              ./blog
-              ./public
-              ./scripts
-            ];
-          };
+        packages.default = site { };
 
-          bunDeps = pkgs.bun2nix.fetchBunDeps { bunNix = ./.bun.nix; };
-          # Dependencies ship prebuilt binaries; the only lifecycle script is the root
-          # postinstall, which regenerates `.bun.nix`.
-          dontRunLifecycleScripts = true;
+        # The site with the scheduled posts of `scripts/fixtures/`, which `scripts/check-routes.ts`
+        # needs to see both sides of a release.
+        checks.scheduled-posts = site {
+          PORTFOLIO_EXTRA_POSTS_DIR = "scripts/fixtures/scheduled-posts";
+        };
 
-          env = {
-            ASTRO_TELEMETRY_DISABLED = "1";
-            PORTFOLIO_BUILD_TIME = buildTime;
-          }
-          // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
-            # Prebuilt native modules (sharp, resvg) link libstdc++ and libgcc_s.
-            LD_LIBRARY_PATH = lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib ];
-          };
-
-          # The upstreamer fragments name files by absolute path, so they are generated for
-          # the store path the site is installed to.
+        # What the build does not look at: types, lint and format.
+        checks.source = pkgs.stdenvNoCC.mkDerivation {
+          name = "portfolio-source";
+          src = self;
+          nativeBuildInputs = [ pkgs.bun ];
+          env = nativeLibraries;
           buildPhase = ''
             runHook preBuild
-            PORTFOLIO_SERVE_ROOT=$out bun --bun run build
+            ${installNodeModules}
+            bun --bun run lint
+            bun --bun run format --check
+            bun --bun run check
             runHook postBuild
           '';
-
-          doCheck = true;
-          checkPhase = ''
-            runHook preCheck
-            bun run check:headings
-            bun run check:meta
-            bun run check:dates
-            bun run check:replays
-            bun run check:search
-            runHook postCheck
-          '';
-
-          installPhase = ''
-            runHook preInstall
-            mkdir -p $out
-            cp -r dist/. $out/
-            runHook postInstall
-          '';
-
+          installPhase = "touch $out";
           dontFixup = true;
-
-          passthru = { inherit buildTime; };
-
-          meta = {
-            description = "Gustavo Widman's portfolio and blog (static files, Caddy snippet, upstreamer fragments)";
-            homepage = "https://guswid.com";
-            license = lib.licenses.mit;
-            platforms = lib.platforms.unix;
-          };
         };
 
         # Parses and provisions the generated Caddy snippet the way the NixOS module
