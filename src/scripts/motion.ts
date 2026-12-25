@@ -11,8 +11,10 @@ export function calm(): boolean {
   return query.matches || document.documentElement.hasAttribute("data-still");
 }
 
-export function onCalm(listener: (calm: boolean) => void): void {
+/** Calls `listener` on every change, until `signal` is aborted. */
+export function onCalm(listener: (calm: boolean) => void, signal?: AbortSignal): void {
   listeners.add(listener);
+  signal?.addEventListener("abort", () => listeners.delete(listener), { once: true });
 }
 
 function tell(): void {
