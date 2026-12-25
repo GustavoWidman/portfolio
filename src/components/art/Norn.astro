@@ -1,0 +1,65 @@
+---
+import { NORN_LINES, SERVICES } from "../../data/norn";
+import { both, pick } from "../../data/types";
+import type { Language } from "../../lib/config";
+import { labelsFor } from "../../scripts/art/norn/labels";
+import { ALL, layoutOf, paint, plant, print } from "../../scripts/art/norn/tree";
+
+interface Props {
+  lang: Language;
+}
+
+const { lang } = Astro.props;
+const figure = both(
+  "a tree whose roots are services, with dns records at their tips",
+  "uma árvore cujas raízes são serviços, com registros dns nas pontas",
+);
+const run = both("run this service", "rodar este serviço");
+
+/** The tree in characters, for the page as it stands without a script. */
+function still(cols: number, rows: number, wide: boolean, cw: number): string {
+  const { codes } = print(paint(plant(cols, rows, wide, labelsFor(cw, wide)), ALL, false), cols, rows);
+  return Array.from({ length: rows }, (_, row) =>
+    String.fromCharCode(...codes.subarray(row * cols, (row + 1) * cols)).trimEnd(),
+  ).join("\n");
+}
+
+const [wide, tall] = [layoutOf(true), layoutOf(false)];
+const place = (a: readonly [number, number], b: readonly [number, number]): string =>
+  `--x:${a[0] * 100}%;--y:${a[1] * 100}%;--tx:${b[0] * 100}%;--ty:${b[1] * 100}%`;
+---
+
+<div class="norn" data-art="norn">
+  <div class="norn__picture" role="group" aria-label={pick(figure, lang)}>
+    <pre class="norn__still norn__still--wide" aria-hidden="true" set:text={still(120, 56, true, 6)} />
+    <pre class="norn__still norn__still--tall" aria-hidden="true" set:text={still(84, 44, false, 4.3)} />
+    <canvas aria-hidden="true"></canvas>
+    <ul>
+      {
+        SERVICES.map((service, k) => (
+          <li data-service={service.id}>
+            <button
+              type="button"
+              aria-pressed="true"
+              aria-label={`${service.id}: ${pick(run, lang)}`}
+              style={place(wide.buttons[k]!, tall.buttons[k]!)}
+            >
+              <span>{service.id}</span>
+            </button>
+            {service.records.map((record, i) => (
+              <span class="norn__record" style={place(wide.records[k]![i]!, tall.records[k]![i]!)}>
+                <span class="visually-hidden">{record}</span>
+                <span aria-hidden="true">
+                  {[...record].map((letter, n) => (
+                    <i style={`--i:${n};--d:${((n * 37) % 23) - 11};--a:${((n * 53) % 61) - 30}deg`}>{letter}</i>
+                  ))}
+                </span>
+              </span>
+            ))}
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+  <p class="norn__line" role="status">{pick(NORN_LINES.rest, lang)}</p>
+</div>
