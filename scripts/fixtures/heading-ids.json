@@ -2278,5 +2278,81 @@
     "text": "em retrospecto"
    }
   ]
+ },
+ "upstreamer-intro": {
+  "en": [
+   {
+    "depth": 1,
+    "id": "the-reverse-proxy-that-served-you-this-page",
+    "text": "the reverse proxy that served you this page"
+   },
+   {
+    "depth": 2,
+    "id": "how-fast-it-is",
+    "text": "how fast it is"
+   },
+   {
+    "depth": 2,
+    "id": "a-whole-config",
+    "text": "a whole config"
+   },
+   {
+    "depth": 2,
+    "id": "try-it",
+    "text": "try it"
+   },
+   {
+    "depth": 2,
+    "id": "replacing-it-while-it-runs",
+    "text": "replacing it while it runs"
+   },
+   {
+    "depth": 2,
+    "id": "the-test-nobody-won",
+    "text": "the test nobody won"
+   },
+   {
+    "depth": 2,
+    "id": "links",
+    "text": "links"
+   }
+  ],
+  "pt": [
+   {
+    "depth": 1,
+    "id": "o-proxy-reverso-que-te-serviu-esta-página",
+    "text": "o proxy reverso que te serviu esta página"
+   },
+   {
+    "depth": 2,
+    "id": "o-quão-rápido-ele-é",
+    "text": "o quão rápido ele é"
+   },
+   {
+    "depth": 2,
+    "id": "uma-config-inteira",
+    "text": "uma config inteira"
+   },
+   {
+    "depth": 2,
+    "id": "experimente",
+    "text": "experimente"
+   },
+   {
+    "depth": 2,
+    "id": "trocar-o-programa-enquanto-ele-roda",
+    "text": "trocar o programa enquanto ele roda"
+   },
+   {
+    "depth": 2,
+    "id": "o-teste-que-ninguém-ganhou",
+    "text": "o teste que ninguém ganhou"
+   },
+   {
+    "depth": 2,
+    "id": "links",
+    "text": "links"
+   }
+  ]
  }
 }

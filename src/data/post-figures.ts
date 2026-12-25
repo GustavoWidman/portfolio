@@ -63,6 +63,45 @@ export const POST_FIGURES: Readonly<Record<string, PostFigures>> = {
       },
     },
   },
+  "upstreamer-intro": {
+    list: {
+      value: { en: "664,121", pt: "664.121" },
+      unit: "req/s",
+      label: { en: "http/2, two cores", pt: "http/2, dois núcleos" },
+    },
+    key: {
+      rows: [
+        {
+          value: { en: "664,121", pt: "664.121" },
+          unit: "req/s",
+          label: {
+            en: "over http/2, the next fastest answers 388,624",
+            pt: "em http/2, o segundo mais rápido responde 388.624",
+          },
+          signal: true,
+        },
+        {
+          value: { en: "19.7", pt: "19,7" },
+          unit: "MiB",
+          label: {
+            en: "for 10,000 idle https connections",
+            pt: "para 10.000 conexões https paradas",
+          },
+        },
+        {
+          value: { en: "5 of 6", pt: "5 de 6" },
+          label: {
+            en: "page-load tests with the highest load held",
+            pt: "testes de páginas com a maior carga sustentada",
+          },
+        },
+      ],
+      conditions: {
+        en: "i9-13900K, two cores per server · TLS 1.3 · median of three runs · eleven servers · december 16, 2026",
+        pt: "i9-13900K, dois núcleos por servidor · TLS 1.3 · mediana de três rodadas · onze servidores · 16 de dezembro de 2026",
+      },
+    },
+  },
   upstreamer: {
     list: {
       value: { en: "41 → 4.15", pt: "41 → 4,15" },
