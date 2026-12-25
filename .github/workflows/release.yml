@@ -1,16 +1,16 @@
 name: release
 
-# A push to master that brings a version with no release yet is checked, built for each system,
+# A push to main that brings a version with no release yet is checked, built for each system,
 # and pushed to the cache, where portfolio-<system> pins the newest site, then tagged and
 # released at that commit. A push that releases nothing, such as a pull request labeled
 # no-release, builds nothing.
 
 on:
   push:
-    branches: [master]
+    branches: [main]
 
 concurrency:
-  group: release-master
+  group: release-main
   cancel-in-progress: false
 
 permissions:
@@ -123,7 +123,7 @@ jobs:
           done
           exit 1
       - run: nix build .#default --print-build-logs
-      # Pull requests start from what master saved.
+      # Pull requests start from what main saved.
       - if: steps.nix.outputs.hit != 'true'
         uses: ./.github/actions/nix/save
         with:
