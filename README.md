@@ -113,7 +113,7 @@ services.upstreamer.virtualHosts = {
 
 ## releases
 
-every pull request raises the version in `package.json` or carries the `no-release` label. when one with a new version reaches `master`, `release.yml` builds the site for each system, pushes it to `cache.r3dlust.com`, and tags it.
+every pull request raises the version in `package.json` or carries the `no-release` label. when one with a new version reaches `main`, `release.yml` builds the site for each system, pushes it to `cache.r3dlust.com`, and tags it.
 
 to get the site from there instead of building it, use the flake's own nixpkgs (no `follows`) and add the cache:
 
