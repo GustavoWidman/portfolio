@@ -1,0 +1,126 @@
+---
+import { FIRST_VERSION, fleet, frame, MAST, MOST, VIEW } from "../../data/coeus";
+import type { Machine } from "../../data/coeus";
+import { COEUS } from "../../data/coeus-words";
+import type { Language } from "../../lib/config";
+
+interface Props {
+  lang: Language;
+}
+
+const { lang } = Astro.props;
+const words = COEUS[lang];
+const racks = words.live.racks.slice(0, MOST);
+
+/* The still picture: a rollout halfway, drawn from the same model as the moving one. */
+const [WIDTH, HEIGHT] = [704, 564];
+const { ca, sa, cp, sp } = VIEW;
+const machines = fleet(WIDTH, HEIGHT);
+const { ox, oy, s } = frame(machines, WIDTH, HEIGHT);
+const levels = [1, 0.5, 0.3, 0, 0, 0.34, 0.62];
+const CUT = 4;
+const f = (n: number): string => n.toFixed(2);
+
+/** The matrix of a wall: x along it, y up from the water. `side` is -1 for the reflection. */
+function wall({ r, d, w, p }: Machine, right: boolean, side = 1): string {
+  const [u, v] = [right ? w / 2 : -w / 2, -p / 2];
+  const x = ox + (r + u * ca + v * sa) * s;
+  const y = oy - (d - u * sa + v * ca) * sp * s;
+  const [a, b] = right ? [sa * s, -ca * sp * s] : [ca * s, sa * sp * s];
+  return `matrix(${[a, b, 0, cp * s * side, x, y].map(f).join(" ")})`;
+}
+function lid({ r, d, w, p, h }: Machine): string {
+  const x = ox + (r + (-w / 2) * ca + (p / 2) * sa) * s;
+  const y = oy - (h * cp + (d + (w / 2) * sa + (p / 2) * ca) * sp) * s;
+  return `matrix(${[ca * s, sa * sp * s, -sa * s, ca * sp * s, x, y].map(f).join(" ")})`;
+}
+function line({ r, d, p, h }: Machine, i: number): string {
+  const at = (x: number, y: number, z: number): string => `${f(ox + x * s)} ${f(oy - (y * cp + z * sp) * s)}`;
+  const back = d + p * 0.18;
+  const sag = i === CUT ? 1.7 : 0.1;
+  return `M${at(0, MAST, 0)}Q${at(r / 2, (MAST + h) / 2 - sag, back / 2)} ${at(r, h, back)}`;
+}
+const order = machines.map((machine, i) => ({ machine, i })).sort((a, b) => b.machine.d - a.machine.d);
+/* Characters are set at 12 and scaled into the model, since browsers do not draw text under a pixel. */
+const EM = 12;
+const PATTERNS = [
+  ["front", "*+*=", "=*+*"],
+  ["side", "o#o*", "#oo#"],
+  ["lid", "' - ", " - '"],
+  ["hot", "*o+o", "o+o*"],
+] as const;
+---
+
+<div class="coeus" data-art="coeus" data-words={JSON.stringify(words.live)}>
+  <p class="coeus__spoken">{words.about}</p>
+  <div class="coeus__scene">
+    <svg class="coeus__still" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} aria-hidden="true">
+      <defs>
+        {
+          PATTERNS.map(([name, one, two]) => (
+            <pattern id={`coeus-${name}`} width={EM * 2.4} height={EM * 2} patternUnits="userSpaceOnUse" patternTransform="scale(0.01)">
+              <text class={`coeus__${name}`} font-size={EM} transform="scale(1 -1)">
+                <tspan x="0" y={-EM * 0.2} xml:space="preserve">{one}</tspan>
+                <tspan x="0" y={-EM * 1.2} xml:space="preserve">{two}</tspan>
+              </text>
+            </pattern>
+          ))
+        }
+      </defs>
+      {
+        order.map(({ machine, i }) => {
+          const { w, p, h } = machine;
+          const level = levels[i]!;
+          const full = level === 1;
+          const next = level > 0.55;
+          return (
+            <g opacity={i === CUT ? 0.55 : 1}>
+              {[-1, 1].map((side) => (
+                <g opacity={side < 0 ? 0.16 : 1}>
+                  {[false, true].map((right) => {
+                    const span = right ? p : w;
+                    return (
+                      <g transform={wall(machine, right, -side)}>
+                        <rect width={span} height={h} class={right ? "coeus__shade" : "coeus__body"} />
+                        <rect width={span} height={h} fill={`url(#coeus-${right ? "side" : "front"})`} />
+                        {level > 0 && <rect width={span} height={h * level} class={right ? "coeus__wet coeus__wet--side" : "coeus__wet"} />}
+                        {level > 0 && <rect width={span} height={h * level} fill="url(#coeus-hot)" />}
+                        {!right && <rect x="0.1" y={h - 0.42} width={w - 0.2} height="0.32" class={next ? "coeus__sign coeus__sign--new" : "coeus__sign"} />}
+                        {!right && side > 0 && (
+                          <text class={next ? "coeus__version coeus__version--new" : "coeus__version"} x={w * 50} y={-(h - 0.35) * 100} font-size="30" transform="scale(0.01 -0.01)">
+                            v{FIRST_VERSION + Number(next)}
+                          </text>
+                        )}
+                      </g>
+                    );
+                  })}
+                </g>
+              ))}
+              <g transform={lid(machine)}>
+                <rect width={w} height={p} class="coeus__top" />
+                <rect width={w} height={p} fill={`url(#coeus-${full ? "hot" : "lid"})`} opacity={full ? 0.6 : 1} />
+              </g>
+            </g>
+          );
+        })
+      }
+      <path class="coeus__line" d={`M${f(ox)} ${f(oy)}V${f(oy - MAST * cp * s)}`} stroke-width="4" />
+      {machines.map((machine, i) => <path class="coeus__line" d={line(machine, i)} stroke-dasharray="5 3" stroke-width="1.6" />)}
+    </svg>
+    <canvas aria-hidden="true"></canvas>
+    <div class="coeus__racks">
+      {
+        racks.map((rack) => (
+          <button type="button" data-rack aria-pressed="true" aria-label={`${rack}, ${words.network}`}>
+            <i aria-hidden="true" />
+          </button>
+        ))
+      }
+    </div>
+  </div>
+  <p class="coeus__say">
+    <span data-say aria-hidden="true">{words.live.healthy}</span>
+    <button type="button" data-deploy><span class="ul">{words.deploy}</span></button>
+  </p>
+  <p class="coeus__spoken" role="status"></p>
+</div>

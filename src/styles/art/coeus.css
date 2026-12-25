@@ -1,0 +1,161 @@
+.coeus {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.coeus__scene {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.coeus canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.coeus__racks {
+  position: absolute;
+  inset: 0;
+}
+
+.coeus:not([data-live]) .coeus__racks,
+.coeus:not([data-live]) [data-deploy] {
+  visibility: hidden;
+}
+
+.coeus__racks button {
+  position: absolute;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  touch-action: pan-y pinch-zoom;
+}
+
+/* Seconds left before the machine goes back, above it. */
+.coeus__racks i {
+  position: absolute;
+  top: -1.05em;
+  left: 58%;
+  color: var(--fg);
+  font: 700 clamp(20px, 2.1vw, 30px) / 1 var(--mono);
+  font-style: normal;
+  pointer-events: none;
+}
+
+.coeus__say {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 44px;
+  color: var(--fg-2);
+  font-size: var(--fs-ui);
+  line-height: 1.35;
+}
+
+.coeus__say [data-say] {
+  display: block;
+}
+
+.coeus__say button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 2px 0 12px;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: 500 var(--fs-ui) / 1.35 var(--sans);
+  cursor: pointer;
+}
+
+.coeus__spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---- the still picture, for a page without the script */
+.coeus__still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  --body: light-dark(var(--bg-sheet), color-mix(in oklab, var(--tint), var(--water-2) 72%));
+  --sunk: light-dark(var(--water), #070d0e);
+  --shade: color-mix(in oklab, var(--tint), var(--water-2) 34%);
+  font-family: var(--mono);
+  font-weight: 700;
+}
+
+.coeus[data-live] .coeus__still {
+  display: none;
+}
+
+.coeus__body {
+  fill: color-mix(in oklab, var(--body), var(--shade) 30%);
+}
+
+.coeus__shade {
+  fill: var(--shade);
+}
+
+.coeus__top {
+  fill: var(--body);
+}
+
+.coeus__front,
+.coeus__side {
+  fill: color-mix(in oklab, var(--water), var(--body) 25%);
+}
+
+.coeus__lid {
+  fill: color-mix(in oklab, var(--water), var(--body) 45%);
+}
+
+.coeus__hot {
+  fill: var(--salmon);
+}
+
+.coeus__wet {
+  fill: color-mix(in oklab, var(--body), var(--salmon) 22%);
+}
+
+.coeus__wet--side {
+  fill: color-mix(in oklab, var(--shade), var(--salmon) 26%);
+}
+
+.coeus__sign {
+  fill: var(--sunk);
+}
+
+.coeus__sign--new {
+  fill: var(--salmon);
+}
+
+.coeus__version {
+  fill: light-dark(var(--bg-sheet), var(--water));
+  text-anchor: middle;
+}
+
+.coeus__version--new {
+  fill: var(--bg-sheet);
+}
+
+.coeus__line {
+  fill: none;
+  stroke: var(--water);
+}
