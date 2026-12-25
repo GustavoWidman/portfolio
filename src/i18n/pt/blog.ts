@@ -1,7 +1,9 @@
+import { search } from "./search";
 import type { blog as en } from "../en/blog";
 import type { Widen } from "../types";
 
 export const blog: Widen<typeof en> = {
+  ...search,
   blog: {
     title: "blog",
     heading: "textos",
@@ -9,7 +11,9 @@ export const blog: Widen<typeof en> = {
       "artigos sobre sistemas em rust, redes a partir de raw sockets, infraestrutura de edge/cdn, nixos e trabalho de performance.",
     lede: "o que eu construo, como funciona e quanto mediu.",
     empty: "nenhum texto ainda.",
-    rss: "rss",
+    newest: "mais recente",
+    start: "comece por aqui",
+    all: "tudo",
   },
   post: {
     readingTime: (minutes: number): string => `${minutes} min`,
@@ -24,6 +28,9 @@ export const blog: Widen<typeof en> = {
     backToBlog: "todos os textos",
     copyCode: "copiar",
     copiedCode: "copiado",
+    wrapCode: "quebrar linhas",
+    unwrapCode: "linhas inteiras",
+    closeImage: "fechar",
     replay: {
       play: "reproduzir",
       pause: "pausar",

@@ -1,0 +1,38 @@
+---
+import { t } from "../i18n";
+import type { Language } from "../lib/config";
+
+/**
+ * The search as it lies on the river of the blog's first page: a field on a line of still
+ * water. Its script comes when it is pointed at (`src/scripts/search/`); without scripts it
+ * is not shown.
+ */
+interface Props {
+  lang: Language;
+  /** Posts there are to search. */
+  count: number;
+}
+
+const { lang, count } = Astro.props;
+const { search } = t(lang);
+---
+
+<search class="field" data-search>
+  <div class="frame field__in">
+    <input
+      type="text"
+      role="combobox"
+      aria-label={search.label}
+      aria-autocomplete="list"
+      aria-expanded="false"
+      placeholder={search.placeholder(count)}
+      autocomplete="off"
+      autocorrect="off"
+      autocapitalize="none"
+      spellcheck="false"
+      enterkeyhint="go"
+    />
+    <kbd aria-hidden="true" data-search-key>/</kbd>
+  </div>
+  <div class="field__line" aria-hidden="true">{"~".repeat(380)}</div>
+</search>

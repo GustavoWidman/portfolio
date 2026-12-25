@@ -12,6 +12,7 @@
     "check:meta": "bun scripts/check-metadata.ts",
     "check:routes": "bun scripts/check-routes.ts",
     "check:replays": "bun scripts/check-replays.ts",
+    "check:search": "bun scripts/check-search.ts",
     "og:preview": "bun scripts/og-preview.ts",
     "lint": "oxlint",
     "format": "oxfmt",

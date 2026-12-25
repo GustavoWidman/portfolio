@@ -133,6 +133,7 @@ const TYPE = {
   text: "text/plain; charset=utf-8",
   xml: "application/xml; charset=utf-8",
   rss: "application/rss+xml; charset=utf-8",
+  json: "application/json",
 };
 /** Tree answers depend on language, epoch and format: browsers revalidate, shared caches never store. */
 const NO_CACHE = "private, no-cache";
@@ -679,6 +680,18 @@ function routeCases(t: Trees): Case[] {
           cache: NO_CACHE,
         },
       );
+      add(
+        "machine",
+        { host, path: `/search.json?lang=${lang}` },
+        {
+          status: 200,
+          file: join(t.tree(host, lang), "search.json"),
+          type: TYPE.json,
+          cache: NO_CACHE,
+          vary: LANG_VARY,
+          varyNot: ["User-Agent"],
+        },
+      );
     }
   }
   add("mdx", { host: "main", path: `/${slug}.mdx` }, missing("main"), "blog-host path on main");
@@ -1019,6 +1032,7 @@ function epochCases(t: Trees, side: "before" | "after", group: string): Case[] {
       "llms.txt",
       "llms-full.txt",
       "sitemap.xml",
+      "search.json",
       feed,
       "_md/blog.md",
       "_curl.txt",
@@ -1193,6 +1207,14 @@ function splitServed(post: SplitPost, lang: Lang, start: number): Lang | undefin
   return undefined;
 }
 
+/** The elements of `html` that hold exactly this text, with their attributes. */
+function saying(html: string, text: string): { tag: string; rest: string; lang?: string }[] {
+  const literal = text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return [...html.matchAll(new RegExp(`<(\\w+)([^>]*)>${literal}</`, "g"))].map(
+    ([, tag = "", rest = ""]) => ({ tag, rest, lang: /\slang="([^"]*)"/.exec(rest)?.[1] }),
+  );
+}
+
 /** Pages, markdown and listings of the split-date fixtures in every tree of `dist`. */
 function splitFileResults(dist: string, manifest: CaddyManifest): Result[] {
   const results: Result[] = [];
@@ -1212,9 +1234,11 @@ function splitFileResults(dist: string, manifest: CaddyManifest): Result[] {
             if (existsSync(page)) problems.push("page exists before any release");
             if (existsSync(markdown)) problems.push("markdown exists before any release");
             if (index.includes(href)) problems.push("index links the post");
-            const card = `lang="${HTML_LANG[post.first]}">${post.title[post.first]}</h2>`;
-            const expected = post.first === lang ? `<h2>${post.title[lang]}</h2>` : card;
-            if (!index.includes(expected)) problems.push(`index lacks countdown ${expected}`);
+            const said = post.first === lang ? undefined : HTML_LANG[post.first];
+            const card = saying(index, post.title[post.first]).some(
+              (one) => /^h\d$/.test(one.tag) && one.lang === said,
+            );
+            if (!card) problems.push(`index lacks the countdown in ${post.first}`);
           } else if (!existsSync(page) || !existsSync(markdown)) {
             problems.push(`page ${existsSync(page)}, markdown ${existsSync(markdown)}`);
           } else {
@@ -1223,16 +1247,20 @@ function splitFileResults(dist: string, manifest: CaddyManifest): Result[] {
             if (htmlLangOf(html) !== HTML_LANG[served]) {
               problems.push(`page lang ${htmlLangOf(html)}`);
             }
-            if (!html.includes(`<h1>${post.title[served]}</h1>`)) problems.push("page title");
+            if (!saying(html, post.title[served]).some(({ tag }) => tag === "h1"))
+              problems.push("page title");
             if (!md.startsWith(`# ${post.title[served]}\n`)) problems.push("markdown title");
             if (markdownLangOf(md) !== HTML_LANG[served]) {
               problems.push(`markdown lang ${markdownLangOf(md)}`);
             }
-            const attr = served === lang ? "" : ` lang="${HTML_LANG[served]}"`;
-            if (!index.includes(`<h2${attr}><a ${href}>${post.title[served]}</a></h2>`)) {
+            const said = served === lang ? undefined : HTML_LANG[served];
+            const listed = saying(index, post.title[served]).some(
+              ({ tag, rest, lang: its }) => tag === "a" && rest.includes(href) && its === said,
+            );
+            if (!listed) {
               problems.push(`index lacks the card for the ${served} version`);
             }
-            if (index.includes(`>${post.title[post.first]}</h2>`)) {
+            if (saying(index, post.title[post.first]).some(({ tag }) => /^h\d$/.test(tag))) {
               problems.push("index still has a countdown");
             }
           }

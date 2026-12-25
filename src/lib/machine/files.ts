@@ -5,17 +5,18 @@ import { treeFiles } from "../urls";
 import { curlCard } from "./curl";
 import { rssXml, sitemapXml } from "./feeds";
 import { blogIndexMarkdown, llmsFull, llmsTxt, postMarkdown } from "./llms";
+import { searchIndex } from "./search";
 import type { HostKind, Language } from "../config";
 import type { Epoch } from "../epochs";
 
 /**
  * Non-HTML files of every `site/<epoch>/<host>/<lang>/` tree (see `treeFiles` for names):
- * sitemap, RSS feed, llms.txt, llms-full.txt, the blog index and per-post markdown,
- * and the curl card. Every file only lists posts released in its epoch, and per-post markdown
- * is the version the tree's HTML page shows (`servedPost()`).
+ * sitemap, RSS feed, llms.txt, llms-full.txt, the blog index and per-post markdown, the curl
+ * card and the texts of the search. Every file only lists posts released in its epoch, and
+ * per-post markdown is the version the tree's HTML page shows (`servedPost()`).
  */
 export type MachineFile =
-  | { kind: "sitemap" | "feed" | "llms" | "llms-full" | "blog-markdown" | "curl" }
+  | { kind: "sitemap" | "feed" | "llms" | "llms-full" | "blog-markdown" | "curl" | "search" }
   | { kind: "post-markdown"; slug: string };
 
 export interface MachineRoute {
@@ -37,6 +38,7 @@ export async function machineRoutes(): Promise<MachineRoute[]> {
           [treeFiles.llmsFull, { kind: "llms-full" }],
           [treeFiles.blogMarkdown, { kind: "blog-markdown" }],
           [treeFiles.curl, { kind: "curl" }],
+          [treeFiles.search, { kind: "search" }],
           ...slugs.map((slug): [string, MachineFile] => [
             treeFiles.postMarkdown(slug),
             { kind: "post-markdown", slug },
@@ -59,6 +61,7 @@ const TYPES = {
   rss: "application/rss+xml; charset=utf-8",
   markdown: "text/markdown; charset=utf-8",
   text: "text/plain; charset=utf-8",
+  json: "application/json",
 } as const;
 
 export async function renderMachineFile(
@@ -89,6 +92,8 @@ export async function renderMachineFile(
       return { body: blogIndexMarkdown(bySlug, epoch), contentType: TYPES.markdown };
     case "curl":
       return { body: curlCard(servedPosts(posts, epoch, lang), lang), contentType: TYPES.text };
+    case "search":
+      return { body: searchIndex(servedPosts(posts, epoch, lang)), contentType: TYPES.json };
     case "post-markdown": {
       const post = servedPost(posts, epoch, lang, file.slug);
       if (!post) throw new Error(`No released version of ${file.slug} in ${epoch.name}`);

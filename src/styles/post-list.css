@@ -14,10 +14,6 @@
 }
 
 .pr-title {
-  view-transition-class: post-title;
-}
-
-.pr-title > * {
   max-width: 24em;
   font-size: var(--fs-h2);
   line-height: 1.2;
@@ -122,10 +118,4 @@
     opacity: 1;
     transform: none;
   }
-}
-
-/* The title travels between a row and its post. */
-::view-transition-group(.post-title) {
-  animation-duration: var(--dur-3);
-  animation-timing-function: var(--ease-in-out);
 }

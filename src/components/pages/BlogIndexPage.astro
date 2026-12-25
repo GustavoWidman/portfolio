@@ -1,11 +1,16 @@
 ---
+import { lightUp } from "../../data/highlights";
+import { START_HERE } from "../../data/start-here";
 import { t } from "../../i18n";
 import Base from "../../layouts/Base.astro";
+import { htmlLang } from "../../lib/config";
 import { blogMeta } from "../../lib/seo";
-import { feedHref } from "../../lib/urls";
+import { postHref } from "../../lib/urls";
 import { yearOf } from "../blog/format";
 import PostCard from "../PostCard.astro";
+import PostRow from "../PostRow.astro";
 import ScheduledCard from "../ScheduledCard.astro";
+import SearchField from "../SearchField.astro";
 import type { HostKind, Language } from "../../lib/config";
 import type { Post } from "../../lib/posts";
 
@@ -18,46 +23,84 @@ interface Props {
 
 const { lang, host, released, scheduled } = Astro.props;
 const dict = t(lang);
+const chosen = START_HERE.flatMap((slug) => released.find((post) => post.slug === slug) ?? []);
 /** Released posts by year, both newest first. */
 const years = [...Map.groupBy(released, (post) => yearOf(post.published))];
+const [newest] = released;
+/** The opening names the newest post, unless it is one of those right below it. */
+const fresh = newest && !chosen.includes(newest) ? newest : undefined;
+for (const post of released) lightUp(post.slug, post.lang, post.excerpt); // also those not shown must be right
 ---
 
 <Base lang={lang} host={host} meta={blogMeta(lang, released)} page="blog">
-  <div class="frame index">
-    <header class="index__head">
-      <h1>{dict.blog.heading}</h1>
-      <p>
-        {dict.blog.lede}{" "}
-        <a class="ul" href={feedHref(host)} type="application/rss+xml">{dict.blog.rss}</a>
-      </p>
-    </header>
-    {
-      scheduled.length > 0 && (
-        <section class="index__year" aria-label={dict.scheduled.badge}>
-          <ol class="plist">
-            {scheduled.map((post) => (
-              <li>
-                <ScheduledCard post={post} lang={lang} />
-              </li>
-            ))}
-          </ol>
-        </section>
-      )
-    }
-    {
-      years.map(([year, posts]) => (
-        <section class="index__year" aria-label={year}>
-          <p class="index__n">{year}</p>
-          <ol class="plist">
-            {posts.map((post) => (
-              <li>
-                <PostCard post={post} host={host} lang={lang} year={false} />
-              </li>
-            ))}
-          </ol>
-        </section>
-      ))
-    }
-    {released.length + scheduled.length === 0 && <p class="index__empty">{dict.blog.empty}</p>}
+  <section class="opening">
+    <div class="frame">
+      <div class="bank" data-bank="hero">
+        <h1>{dict.blog.heading}</h1>
+        <p class="opening__lede">{dict.blog.lede}</p>
+        {
+          fresh && (
+            <p class="opening__new">
+              {dict.blog.newest}:{" "}
+              <a class="ul" href={postHref(host, fresh.slug)} data-title={fresh.slug} lang={fresh.lang === lang ? undefined : htmlLang(fresh.lang)}>{fresh.title}</a>
+            </p>
+          )
+        }
+        {released.length + scheduled.length === 0 && <p class="opening__new">{dict.blog.empty}</p>}
+      </div>
+    </div>
+    {released.length > 0 && <SearchField lang={lang} count={released.length} />}
+    <div class="reach" data-reach="hero"></div>
+  </section>
+
+  <div class="frame">
+    <div class="posts" data-column>
+      {
+        chosen.length > 0 && (
+          <section class="start" aria-labelledby="start-h">
+            <h2 class="posts__title bank" id="start-h">
+              {dict.blog.start}
+            </h2>
+            <ol class="plist bank">
+              {chosen.map((post) => (
+                <li>
+                  <PostCard post={post} host={host} lang={lang} level={3} newest={post === newest} />
+                </li>
+              ))}
+            </ol>
+          </section>
+        )
+      }
+      <div class="reach" data-reach="ford"></div>
+      <section class="all" aria-labelledby="all-h">
+        <h2 class="posts__title bank" id="all-h">{dict.blog.all}</h2>
+        {
+          scheduled.length > 0 && (
+            <ol class="plist bank">
+              {scheduled.map((post) => (
+                <li>
+                  <ScheduledCard post={post} lang={lang} level={3} />
+                </li>
+              ))}
+            </ol>
+          )
+        }
+        <div data-drift>
+          {
+            years.map(([year, posts]) => (
+              <section class="year bank" aria-label={year}>
+                <h3>{year}</h3>
+                <ol>
+                  {posts.map((post) => (
+                    <PostRow post={post} host={host} lang={lang} />
+                  ))}
+                </ol>
+              </section>
+            ))
+          }
+        </div>
+      </section>
+    </div>
   </div>
+  <div class="reach" data-reach="mouth"></div>
 </Base>

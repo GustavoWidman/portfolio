@@ -1,10 +1,10 @@
 ---
+import { lightUp } from "../data/highlights";
 import { postFigures } from "../data/post-figures";
 import { formatDate, t } from "../i18n";
 import { htmlLang } from "../lib/config";
 import { preparePost } from "../lib/post-render";
 import { postHref } from "../lib/urls";
-import { monthDay } from "./blog/format";
 import type { HostKind, Language } from "../lib/config";
 import type { Post } from "../lib/posts";
 
@@ -20,25 +20,24 @@ interface Props {
   lang: Language;
   /** Heading level of the title inside its list. */
   level?: 2 | 3;
-  /** Off in lists that already say the year. */
-  year?: boolean;
+  /** The newest post says so. */
+  newest?: boolean;
 }
 
-const { post, host, lang, level = 2, year = true } = Astro.props;
+const { post, host, lang, level = 2, newest } = Astro.props;
 const Heading = `h${level}` as "h2" | "h3";
 const textLang = post.lang === lang ? undefined : htmlLang(post.lang);
 const { readingMinutes } = await preparePost(post);
 const figure = postFigures(post.slug)?.list;
+const [before, words, after] = lightUp(post.slug, post.lang, post.excerpt);
 ---
 
 <article class="pr">
-  <div class="pr-title" style={`view-transition-name: post-${post.slug}`}>
-    <Heading lang={textLang}><a href={postHref(host, post.slug)}>{post.title}</a></Heading>
-  </div>
-  <p class="pr-ex" lang={textLang}>{post.excerpt}</p>
+  <Heading class="pr-title" lang={textLang}><a href={postHref(host, post.slug)} data-title={post.slug}>{post.title}</a></Heading>
+  <p class="pr-ex" lang={textLang}>{before}{words && <em class="hl">{words}</em>}{after}</p>
   <p class="pr-when">
-    <time datetime={post.published.toISOString()}
-      >{year ? formatDate(post.published, lang) : monthDay(post.published, lang)}</time
+    {newest && <>{t(lang).blog.newest}<span class="sep" aria-hidden="true">·</span></>}<time datetime={post.published.toISOString()}
+      >{formatDate(post.published, lang)}</time
     ><span class="sep" aria-hidden="true">·</span>{t(lang).post.readingTime(readingMinutes)}
   </p>
   {

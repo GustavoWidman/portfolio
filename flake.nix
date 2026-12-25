@@ -98,6 +98,7 @@
             bun run check:meta
             bun run check:dates
             bun run check:replays
+            bun run check:search
             runHook postCheck
           '';
 

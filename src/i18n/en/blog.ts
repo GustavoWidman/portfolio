@@ -1,5 +1,8 @@
-/** Strings of the blog index, post pages and post rows. */
+import { search } from "./search";
+
+/** Strings of the blog index, post pages, post rows and the search. */
 export const blog = {
+  ...search,
   blog: {
     title: "blog",
     heading: "writing",
@@ -7,7 +10,9 @@ export const blog = {
       "articles on rust systems, networking from raw sockets up, edge/cdn infrastructure, nixos and performance work.",
     lede: "what i build, how it works and what it measured.",
     empty: "no posts yet.",
-    rss: "rss",
+    newest: "newest",
+    start: "start here",
+    all: "everything",
   },
   post: {
     readingTime: (minutes: number): string => `${minutes} min`,
@@ -22,6 +27,9 @@ export const blog = {
     backToBlog: "all writing",
     copyCode: "copy",
     copiedCode: "copied",
+    wrapCode: "wrap",
+    unwrapCode: "unwrap",
+    closeImage: "close",
     replay: {
       play: "play",
       pause: "pause",

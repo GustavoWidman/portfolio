@@ -8,7 +8,7 @@ import { computeEpochs } from "../lib/epochs";
 import { isLanguage } from "../lib/config";
 
 const PUBLIC_PATH =
-  /^\/(?:blog(?:\/[^/.]+)?|blog\/rss\.xml|llms\.txt|llms-full\.txt|sitemap\.xml)?\/?$/;
+  /^\/(?:blog(?:\/[^/.]+)?|blog\/rss\.xml|llms\.txt|llms-full\.txt|search\.json|sitemap\.xml)?\/?$/;
 
 /**
  * `astro dev` only: serves the main-host URLs (`/`, `/blog`, `/blog/<slug>`, `/sitemap.xml`,

@@ -24,9 +24,7 @@ const units = ["days", "hours", "minutes", "seconds"] as const;
 ---
 
 <article class="pr pr--soon">
-  <div class="pr-title">
-    <Heading lang={post.lang === lang ? undefined : htmlLang(post.lang)}>{post.title}</Heading>
-  </div>
+  <Heading class="pr-title" lang={post.lang === lang ? undefined : htmlLang(post.lang)}>{post.title}</Heading>
   <div class="pr-when" data-countdown data-release={release}>
     {dict.scheduled.badge}<span class="sep" aria-hidden="true">·</span><time datetime={release}
       >{formatDateTime(post.published, lang)}</time

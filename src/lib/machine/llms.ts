@@ -1,3 +1,5 @@
+import { POST_NOTES } from "../../data/post-notes";
+import { pick } from "../../data/types";
 import { AUTHOR, SITE_URL } from "../config";
 import { canonical } from "../urls";
 import type { Epoch } from "../epochs";
@@ -18,6 +20,10 @@ function generated(epoch: Epoch): string {
 
 /** `# title`, a metadata quote block, the excerpt, `---`, then the source file verbatim. */
 export function postMarkdown(post: Post, raw: string): string {
+  const note = POST_NOTES[post.slug];
+  const before = note
+    ? `\n${pick(note.text, post.lang).replace("(project)", `(${SITE_URL}/#${note.project})`)}\n`
+    : "";
   return `# ${post.title}
 
 > Date: ${post.date}
@@ -26,7 +32,7 @@ export function postMarkdown(post: Post, raw: string): string {
 > URL: ${canonical.post(post.slug)}
 
 ${post.excerpt}
-
+${before}
 ---
 
 ${raw}`;

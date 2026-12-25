@@ -1,0 +1,332 @@
+/*
+ * The blog's first page: the opening with the search on the water, the posts to start with,
+ * and all of them. The text keeps to the left and the river runs beside it.
+ */
+
+/* ------------------------------------------------------------ opening */
+.opening {
+  display: flex;
+  flex-direction: column;
+  padding-top: max(calc(var(--bar) + 20px), clamp(76px, 13svh, 150px));
+}
+
+.js .opening {
+  min-height: 100lvh;
+}
+
+.opening h1 {
+  margin-left: -0.045em;
+  font-size: var(--fs-display);
+  line-height: 0.92;
+  letter-spacing: -0.05em;
+}
+
+.opening__lede {
+  margin-top: clamp(20px, 3.8svh, 36px);
+  font-size: clamp(20px, 1.95vw, 32px);
+  line-height: 1.38;
+  letter-spacing: -0.015em;
+}
+
+.opening__new {
+  margin-top: 14px;
+  color: var(--fg-2);
+}
+
+.opening__new a {
+  color: var(--fg);
+}
+
+.opening .reach {
+  flex: 1;
+  min-height: 300px;
+}
+
+html:not(.js) .opening .reach {
+  display: none;
+}
+
+/* ------------------------------------------------------------ the field on the water */
+.field {
+  display: block;
+  position: relative;
+  z-index: 2;
+  margin-top: clamp(28px, 6.4svh, 64px);
+  --cell: 10.8px;
+  --type: 15.5px;
+}
+
+html:not(.js) .field {
+  display: none;
+}
+
+.field__in {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  height: 58px;
+}
+
+.field input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: none;
+  color: var(--fg);
+  font: 500 clamp(24px, 2.1vw, 30px) / 1.2 var(--sans);
+  letter-spacing: -0.025em;
+  caret-color: var(--salmon);
+}
+
+.field input::placeholder {
+  color: var(--fg-3);
+  opacity: 1;
+}
+
+.field kbd {
+  color: var(--fg-3);
+  font: 400 var(--fs-ui) var(--mono);
+}
+
+@media (hover: none) {
+  .field kbd {
+    display: none;
+  }
+}
+
+/* One line of still water, from one side of the window to the other. */
+.field__line {
+  overflow: clip;
+  height: 14px;
+  color: var(--water);
+  font: 400 var(--type) / 14px var(--mono);
+  letter-spacing: calc(var(--cell) - 0.6em);
+  white-space: nowrap;
+  user-select: none;
+}
+
+/* ------------------------------------------------------------ the posts */
+.posts {
+  max-width: min(780px, 100% - 190px);
+}
+
+.posts__title {
+  color: var(--fg-3);
+  font-size: var(--fs-h2);
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.start {
+  padding-top: clamp(80px, 14svh, 150px);
+}
+
+.start .plist {
+  --big: clamp(31px, 3.3vw, 46px);
+  gap: clamp(56px, 9svh, 88px);
+  margin-top: 40px;
+}
+
+.start .pr-title {
+  max-width: 16em;
+  font-size: var(--big);
+  letter-spacing: -0.04em;
+  line-height: 1.08;
+}
+
+.start .pr-ex {
+  max-width: 32em;
+  margin-top: 18px;
+  font-size: var(--fs-lead);
+  line-height: 1.5;
+}
+
+.start .pr::before {
+  line-height: calc(var(--big) * 1.08);
+}
+
+.start .pr-fig {
+  display: none;
+}
+
+.posts [data-reach="ford"] {
+  display: none;
+}
+
+.all {
+  padding-top: clamp(110px, 18svh, 190px);
+}
+
+.all .plist {
+  margin-top: 40px;
+}
+
+.year {
+  margin-top: 40px;
+}
+
+.year h3 {
+  color: var(--fg-3);
+  font-size: var(--fs-ui);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.year ol {
+  margin-top: 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 32px;
+  padding-block: 11px;
+}
+
+.row a {
+  font-size: var(--fs-lead);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1.3;
+  text-decoration: none;
+  text-wrap: balance;
+}
+
+.row a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.row p {
+  color: var(--fg-3);
+  font-size: var(--fs-ui);
+  white-space: nowrap;
+}
+
+.row p span {
+  display: inline-block;
+  min-width: 4.2em;
+  text-align: right;
+}
+
+.row:has(a:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 6px;
+  border-radius: 3px;
+}
+
+.row a:focus-visible {
+  outline: none;
+}
+
+@media (hover: hover) and (min-width: 900px) {
+  .row::before {
+    content: "~";
+    position: absolute;
+    top: 11px;
+    right: calc(100% + 12px);
+    color: var(--salmon);
+    font: 400 var(--fs-lead) / 1.3 var(--mono);
+    opacity: 0;
+    transform: translateX(-6px);
+    transition:
+      opacity var(--dur-2),
+      transform var(--dur-3) var(--ease-out);
+  }
+
+  .row:has(a:is(:hover, :focus-visible))::before {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 899px) {
+  .field {
+    --cell: 9px;
+    --type: 13px;
+  }
+
+  .js .opening {
+    min-height: calc(100lvh + 40px);
+  }
+
+  .posts {
+    max-width: 640px;
+  }
+
+  /* The river crosses once more between the two lists. */
+  .js:not(.dry) .posts [data-reach="ford"] {
+    display: block;
+    height: clamp(230px, 36lvh, 340px);
+    margin-top: 40px;
+  }
+
+  .js:not(.dry) .all {
+    padding-top: 40px;
+  }
+
+  .row {
+    grid-template-columns: 1fr;
+    row-gap: 3px;
+    padding-block: 12px;
+  }
+
+  .row p span {
+    min-width: 0;
+  }
+
+  .row p span::before {
+    content: "· ";
+  }
+}
+
+@media print {
+  .opening,
+  .js .opening {
+    min-height: 0;
+    padding-top: 0;
+  }
+
+  .field,
+  .opening .reach,
+  .js:not(.dry) .posts [data-reach="ford"] {
+    display: none;
+  }
+
+  .posts {
+    max-width: none;
+  }
+
+  .start,
+  .js:not(.dry) .all {
+    padding-top: 48px;
+  }
+
+  .start .plist {
+    gap: 40px;
+  }
+
+  .row {
+    padding-block: 8px;
+  }
+
+  .start .pr,
+  .row {
+    break-inside: avoid;
+  }
+
+  .posts__title,
+  .year h3 {
+    break-after: avoid;
+  }
+}
