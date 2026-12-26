@@ -418,6 +418,23 @@ export async function start(root: HTMLElement): Promise<void> {
     splash(0);
   };
 
+  /**
+   * Whether what was drawn has come to the screen. Safari compiles the shaders of a new page in
+   * another process and shows nothing meanwhile, though the page goes on: a leap would be missed.
+   */
+  let mark: WebGLSync | null = null;
+  const inSight = (): boolean => {
+    if (!mark) {
+      mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      return !mark;
+    }
+    if (gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
+    gl.deleteSync(mark);
+    mark = null;
+    return true;
+  };
+
   const frame = (time: number, step: number): void => {
     const target = smoothstep(0, 1, 1 - (bottom - innerHeight - scrollY) / travel);
     gathered = damp(gathered, target, 6, step);
@@ -441,7 +458,7 @@ export async function start(root: HTMLElement): Promise<void> {
     if (target < LEFT) rested = 0;
     else if (rested >= 0 && target > 0.98) {
       rested += step;
-      if (rested > REST_SECONDS) {
+      if (rested > REST_SECONDS && inSight()) {
         rested = -1;
         jump();
       }
