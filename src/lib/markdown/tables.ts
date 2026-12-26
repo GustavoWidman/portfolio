@@ -1,6 +1,7 @@
 import { toString } from "hast-util-to-string";
 
 import { h, text } from "./hast";
+import type { Language } from "../config";
 import type { Element, ElementContent } from "hast";
 
 /**
@@ -40,7 +41,7 @@ const NOTHING = /^(?:-|–|—|n\/a)?$/i;
 const MIN_ROWS = 3;
 const MAX_COLUMNS = 4;
 
-function parseAmount(text: string): Amount | undefined {
+function parseAmount(text: string, lang: Language): Amount | undefined {
   const match = NUMBER.exec(text);
   if (!match) return undefined;
   const [, sign, digits, unit = ""] = match;
@@ -48,8 +49,8 @@ function parseAmount(text: string): Amount | undefined {
   const last = marks.at(-1) ?? "";
   const tail = last ? digits.length - digits.lastIndexOf(last) - 1 : 0;
   const grouped = /^[1-9]\d{0,2}(?:([.,])\d{3})(?:\1\d{3})*$/.test(digits);
-  // "1.234" is a thousand in one language and one and a bit in the other.
-  if (grouped && marks.length === 1 && last === ".") return undefined;
+  // "1.234" is a thousand in Portuguese. In English it may be either, so it stays as written.
+  if (grouped && marks.length === 1 && last === "." && lang !== "pt") return undefined;
   if (!grouped && marks.filter((mark) => mark === last).length > 1) return undefined;
   const plain = grouped
     ? digits.replace(/[.,]/g, "")
@@ -67,10 +68,10 @@ function parseAmount(text: string): Amount | undefined {
   };
 }
 
-function parseRange(text: string): Range | undefined {
+function parseRange(text: string, lang: Language): Range | undefined {
   const match = RANGE.exec(text);
-  const low = match && parseAmount(match[1]);
-  const high = match && parseAmount(match[3]);
+  const low = match && parseAmount(match[1], lang);
+  const high = match && parseAmount(match[3], lang);
   if (!low || !high || low.value > high.value) return undefined;
   return { low, high: { ...high, unit: match[4] ?? "" }, word: match[2] };
 }
@@ -88,12 +89,12 @@ function parseAll<T>(texts: string[], parse: (text: string) => T | undefined) {
   return understood && cells.some((cell) => cell !== undefined) ? cells : undefined;
 }
 
-function readColumn(head: string, texts: string[]): Column {
+function readColumn(head: string, texts: string[], lang: Language): Column {
   const colours = /\brgb\b/i.test(head) ? parseAll(texts, parseColour) : undefined;
   if (colours) return { kind: "colour", cells: colours };
-  const ranges = parseAll(texts, parseRange);
+  const ranges = parseAll(texts, (cell) => parseRange(cell, lang));
   if (ranges) return { kind: "range", cells: ranges };
-  const numbers = parseAll(texts, parseAmount);
+  const numbers = parseAll(texts, (cell) => parseAmount(cell, lang));
   if (!numbers) return { kind: "text" };
   const units = new Set(numbers.flatMap((cell) => (cell ? [cell.unit.trim()] : [])));
   return { kind: "number", cells: numbers, unit: units.size === 1 ? [...units][0] : "mixed" };
@@ -193,7 +194,7 @@ const elements = (parent: Element, ...names: string[]): Element[] =>
   );
 
 /** Aligns and draws a table in place and returns it in the box it scrolls in. */
-export function renderTable(table: Element, labelId?: string): Element {
+export function renderTable(table: Element, lang: Language, labelId?: string): Element {
   if (labelId) table.properties.ariaLabelledBy = [labelId];
   const wrap = h("div", { className: ["table-wrap"] }, [table]);
   const headRow = elements(table, "thead").flatMap((head) => elements(head, "tr"))[0];
@@ -207,6 +208,7 @@ export function renderTable(table: Element, labelId?: string): Element {
     readColumn(
       toString(head),
       grid.map((cells) => toString(cells[i]).trim()),
+      lang,
     ),
   );
   columns.forEach((column, i) => {
