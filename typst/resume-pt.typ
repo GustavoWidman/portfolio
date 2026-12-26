@@ -29,7 +29,7 @@
 
 *Azion* #h(1fr) São Paulo, SP \
 _Engenheiro de Software II_ #h(1fr) Abr 2026 – Presente
-- Liderei o design dos *Durable Objects* do runtime JavaScript de edge, em *Rust*. Roda código de Durable Objects já existente.
+- Liderei o design dos *Durable Objects* do runtime JavaScript de edge, em *Rust*. Compatíveis com os da Cloudflare, então código de Durable Objects que já existe roda nele.
 - Levei o projeto da primeira versão a um lançamento experimental em *todos os edges de produção em menos de 15 dias*.
 - Projetei o *hot restart* e a passagem de requisições desse mesmo runtime.
 

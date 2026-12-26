@@ -29,7 +29,7 @@
 
 *Azion* #h(1fr) São Paulo, SP \
 _Software Engineer II_ #h(1fr) Apr 2026 – Present
-- Led the design of *Durable Objects* for the edge JavaScript runtime, in *Rust*. Existing Durable Objects code runs on it.
+- Led the design of *Durable Objects* for the edge JavaScript runtime, in *Rust*. Compatible with Cloudflare's, so existing Durable Objects code runs on it.
 - Took it from first release to an experimental launch on *every production edge in less than 15 days*.
 - Designed the same runtime's *hot restart* and request handover.
 
