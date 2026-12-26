@@ -2,8 +2,9 @@ name: release
 
 # A push to main that brings a version with no release yet is checked, built for each system,
 # and pushed to the cache, where portfolio-<system> pins the newest site, then tagged and
-# released at that commit. A push that releases nothing, such as a pull request labeled
-# no-release, builds nothing.
+# released at that commit, and the stable branch moved to it. Every commit builds a site of its
+# own, so a flake that follows stable only ever gets one the cache holds. A push that releases
+# nothing, such as a pull request labeled no-release, builds nothing.
 
 on:
   push:
@@ -150,3 +151,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_SHA: ${{ github.sha }}
         run: bash .github/scripts/release-tag.sh
+      # The tag, not this run's commit: a rerun finds the release made at an earlier commit.
+      # A plain push only moves stable forward, and the stable ruleset refuses a force-push
+      # or a deletion. A rerun of a release stable has passed leaves it where it is.
+      - name: Move stable to the release
+        run: |
+          tag="v$(python3 .github/scripts/version.py current)"
+          release=$(git rev-parse "refs/tags/$tag^{commit}")
+          git fetch origin stable
+          if git merge-base --is-ancestor "$release" FETCH_HEAD; then
+            echo "stable already holds $tag"
+          else
+            git push origin "$release:refs/heads/stable"
+          fi
