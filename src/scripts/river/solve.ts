@@ -8,6 +8,7 @@
  * Runs in a worker; it knows nothing of the page.
  */
 import { BAND, PATH_STEP, STRIDE } from "./format";
+import { settle } from "./settle";
 
 /** Where the middle of the channel runs: x, y and half its width. */
 export type Course = [x: number, y: number, half: number][];
@@ -66,9 +67,6 @@ const BANK = 0.003;
 const STONE = 0.004;
 /** Pixels between two cuts across the stream when its bed is dug. */
 const CUT = 12;
-/** Turns of the solver on the finest grids, and on the small ones they start from. */
-const TURNS = 50;
-const FIRST_TURNS = 600;
 
 const clamp = (x: number, a: number, b: number): number => (x < a ? a : x > b ? b : x);
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -100,51 +98,6 @@ function resample(course: Course, step: number): Course {
   }
   out.push(course.at(-1)!);
   return out;
-}
-
-interface Level {
-  k: Float32Array;
-  w: number;
-  h: number;
-}
-
-/** Successive over-relaxation in two colours. The left wall is 0, `right` and `floor` give the others. */
-function relax(
-  { k, w, h }: Level,
-  psi: Float32Array,
-  right: (v: number) => number,
-  floor: (u: number) => number,
-  turns: number,
-): void {
-  const east = new Float32Array(w * h);
-  const south = new Float32Array(w * h);
-  for (let j = 0; j < h; j++) {
-    for (let i = 0; i < w; i++) {
-      const n = j * w + i;
-      if (i < w - 1) east[n] = (1 / k[n]! + 1 / k[n + 1]!) / 2;
-      if (j < h - 1) south[n] = (1 / k[n]! + 1 / k[n + w]!) / 2;
-    }
-  }
-  for (let j = 0; j < h; j++) {
-    psi[j * w] = 0;
-    psi[j * w + w - 1] = right(j / (h - 1));
-  }
-  for (let i = 0; i < w; i++) psi[(h - 1) * w + i] = floor(i / (w - 1));
-  for (let turn = 0; turn < turns; turn++) {
-    for (let j = 0; j < h - 1; j++) {
-      const up = j ? w : 0;
-      for (let i = 1 + ((j + turn) & 1), n = j * w + i; i < w - 1; i += 2, n += 2) {
-        const e = east[n]!;
-        const q = east[n - 1]!;
-        const s = south[n]!;
-        const t = up ? south[n - w]! : 0;
-        const next =
-          (e * psi[n + 1]! + q * psi[n - 1]! + s * psi[n + w]! + t * psi[n - up]!) /
-          (e + q + s + t);
-        psi[n] = psi[n]! + 1.93 * (next - psi[n]!);
-      }
-    }
-  }
 }
 
 export function solve(job: Job): Reach {
@@ -208,29 +161,8 @@ export function solve(job: Job): Reach {
   for (let n = 0; n < open.length; n++)
     open[n] = open[n]! * mix(STONE, 1, smooth(pads[0], pads[1], near[n]!));
 
-  // Coarse grids first: each gives the next one its start, so a page of water needs few turns.
-  // They average how easily water passes, which keeps a stream thinner than a cell open.
-  const levels: Level[] = [{ k: open, w, h }];
-  while (levels[0]!.w > 30 && levels[0]!.h > 16) {
-    const { k, w: a, h: b } = levels[0]!;
-    const w2 = Math.ceil(a / 2);
-    const h2 = Math.ceil(b / 2);
-    const half = new Float32Array(w2 * h2);
-    for (let j = 0; j < h2; j++) {
-      for (let i = 0; i < w2; i++) {
-        let sum = 0;
-        let count = 0;
-        for (let y = j * 2; y < Math.min(b, j * 2 + 2); y++) {
-          for (let x = i * 2; x < Math.min(a, i * 2 + 2); x++) {
-            sum += k[y * a + x]!;
-            count++;
-          }
-        }
-        half[j * w2 + i] = sum / count;
-      }
-    }
-    levels.unshift({ k: half, w: w2, h: h2 });
-  }
+  // What flows over the edges: nothing on the left, all of it by the right wall, and over the
+  // floor what goes on into the next reach.
   const [endX, , endHalf] = job.course.at(-1)!;
   const mouth = job.side?.course[0];
   const right = (v: number): number =>
@@ -239,33 +171,10 @@ export function solve(job: Job): Reach {
       : 1;
   const floor = (u: number): number =>
     total * clamp((x0 + u * (w - 1) * grid - endX + endHalf * 0.85) / (endHalf * 1.7), 0, 1);
-  let psi = new Float32Array(0);
-  let pw = 0;
-  let ph = 0;
-  for (const level of levels) {
-    const next = new Float32Array(level.w * level.h);
-    for (let j = 0; j < level.h; j++) {
-      for (let i = 0; i < level.w; i++) {
-        if (!pw) {
-          next[j * level.w + i] = i / (level.w - 1);
-          continue;
-        }
-        const x = Math.min(i / 2, pw - 1.001);
-        const y = Math.min(j / 2, ph - 1.001);
-        const n = (y | 0) * pw + (x | 0);
-        const f = x % 1;
-        next[j * level.w + i] = mix(
-          mix(psi[n]!, psi[n + 1]!, f),
-          mix(psi[n + pw]!, psi[n + pw + 1]!, f),
-          y % 1,
-        );
-      }
-    }
-    relax(level, next, right, floor, level.w > 90 ? TURNS : FIRST_TURNS);
-    psi = next;
-    pw = level.w;
-    ph = level.h;
-  }
+  const psi = new Float32Array(w * h);
+  for (let j = 0; j < h; j++) psi[j * w + w - 1] = right(j / (h - 1));
+  for (let i = 0; i < w; i++) psi[(h - 1) * w + i] = floor(i / (w - 1));
+  settle(open, psi, w, h);
 
   /** The stream function between the grid points (cubic B-spline) and its slope: value, d/dx, d/dy. */
   const at = [0, 0, 0];
