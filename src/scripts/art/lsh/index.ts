@@ -1,11 +1,12 @@
 /**
  * A river comes in from the edge of the page and parts into a delta. Every implementation is an
  * arm, as wide as what it hashes in a second, and the water runs equally fast in all of them.
- * With another cpu the arms swell, dry up and change places. The water comes in once.
+ * With another cpu the arms swell, dry up and change places. The water comes in once, and
+ * hurries when the page scrolls on faster than it runs.
  */
 import { formatNumber } from "../../../data/format";
 import { manner, ranked, STREAMS } from "../../../data/lsh";
-import { damp, smoothstep } from "../../clock";
+import { clamp, damp, smoothstep } from "../../clock";
 import type { MountArt } from "../art";
 import { monoReady, rgb, token } from "../ink";
 import { letters } from "../letters";
@@ -15,8 +16,11 @@ import { CHARS, STREAM } from "./shader";
 
 /** Pixels a second. */
 const SPEED = 62;
-/** Seconds until the water is at the end of the widest arm; it takes longer in a narrow one. */
-const ARRIVE = 1.5;
+/** Seconds until the water is at the end of the widest arm, and how much longer a narrow one takes. */
+const ARRIVE = 1.2;
+const NARROWER = 0.35;
+/** How many times as fast the water runs at most when it hurries. */
+const HURRY = 3.2;
 /** Room for the large number, where it stands above its arm. */
 const LARGE = 32;
 /** Where the arms part, as shares of the way, beside their names and under them. */
@@ -74,22 +78,30 @@ export const mount: MountArt = async (root, env) => {
   let [cell, gap] = [9, 8];
   let run = 0;
   let since = 0;
+  let haste = 1;
   let started = env.calm;
+  /** Top of the field on the page. */
+  let top = 0;
   let placed = false;
   const worth = pace();
 
   const sight = new IntersectionObserver(
     (entries) => {
-      if (!entries.some((entry) => entry.isIntersecting)) return;
+      const seen = entries.find((entry) => entry.isIntersecting);
+      if (!seen) return;
       sight.disconnect();
+      top = scrollY + seen.boundingClientRect.top;
       started = true;
     },
-    { threshold: 0.35 },
+    { threshold: 0.25 },
   );
   sight.observe(field);
   env.signal.addEventListener("abort", () => sight.disconnect(), { once: true });
 
   const flowOf = (i: number): number => STREAMS[i]!.flow[cpu]![0];
+  /** Seconds until the water is at the end of an arm. */
+  const arrival = (flow: number): number =>
+    ARRIVE * (flowOf(order[0]!) / Math.max(flow, 0.1)) ** NARROWER;
   const choose = (next: number): void => {
     cpu = next;
     order = ranked(cpu);
@@ -150,6 +162,17 @@ export const mount: MountArt = async (root, env) => {
     placed = true;
   };
 
+  /**
+   * How much faster than by itself the water comes in: it is due at the end of the arms when
+   * the field is in the middle of the window, and hurries as much as it is behind.
+   */
+  const hurry = (): number => {
+    const all = arrival(flowOf(order.at(-1)!));
+    if (!started || since >= all) return 1;
+    const come = clamp((scrollY + innerHeight - top) / ((innerHeight + height) / 2));
+    return clamp(1 + (come * all - since) * 4, 1, HURRY);
+  };
+
   return {
     resize(_width, _height, dpr) {
       [width, height] = [canvas.clientWidth, canvas.clientHeight];
@@ -172,23 +195,22 @@ export const mount: MountArt = async (root, env) => {
     },
     theme: inks,
     frame(time, step) {
-      if (!worth(time, step, false)) return;
+      if (!worth(time, step, haste > 1.05)) return;
       const passed = Math.min(0.1, step);
-      run = (run + passed * SPEED) % (cell * 4096);
-      if (started) since += passed;
+      haste = damp(haste, hurry(), 9, passed);
+      run = (run + passed * SPEED * haste) % (cell * 4096);
+      if (started) since += passed * haste;
       settle(passed);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.uniform1f(stream.at("uRun"), run / cell);
       const columns = Math.ceil(width / cell) + 2;
       gl.uniform1i(stream.at("uColumns"), columns);
-      const widest = flowOf(order[0]!);
       const part = above ? PART_NARROW : PART;
       rows.forEach((row, i) => {
         if (row.here < 0.02) return;
         const thick = row.flow * scale;
-        const late = ARRIVE * Math.sqrt(widest / Math.max(row.flow, 0.1));
-        const front = env.calm ? 1 : Math.min(1, since / late) ** 0.8;
+        const front = env.calm ? 1 : Math.min(1, since / arrival(row.flow)) ** 0.8;
         row.element.style.opacity = (row.here * smoothstep(0.7, 1, front)).toFixed(2);
         if (!front) return;
         const reach = Math.ceil(thick / 2 / gap + 0.5);
