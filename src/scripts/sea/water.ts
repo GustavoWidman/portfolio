@@ -187,48 +187,91 @@ void main() {
 
 /** Columns and rows of the salmon's own small grid. */
 export const FISH = [32, 7] as const;
+/** Drops thrown up where the salmon leaves the water, and where it comes back to it. */
+export const DROPS = [30, 96] as const;
 
 /**
- * The salmon seen from above: a spindle that swims along a curve, its bend running down the
- * body, drawn in characters that sit on the body instead of on the water.
+ * The salmon in the air: a spindle that follows its nose along the curve of a leap, drawn in
+ * characters that sit on the body instead of on the water. `uNose` is how far its nose is on
+ * the curve, which is out of the water between 0 and 1; what is under it is not seen.
  */
 export const FISH_VERTEX = `#version 300 es
 precision highp float;
 uniform vec2 uSize, uFrom, uBend, uTo;
-uniform float uLeap, uLength, uTime, uBox;
+uniform float uNose, uLength, uTime, uBox;
 uniform vec3 uSalmon;
 out vec2 vAt;
 out vec4 vInk;
 flat out float vGlyph;
 vec2 path(float t) { return mix(mix(uFrom, uBend, t), mix(uBend, uTo, t), t); }
+vec2 way(float t) { return 2. * mix(uBend - uFrom, uTo - uBend, t); }
 void main() {
   float u = (float(gl_InstanceID % ${FISH[0]}) + .5) / ${FISH[0]}.;
   float v = float(gl_InstanceID / ${FISH[0]}) - ${(FISH[1] - 1) / 2}.;
-  float total = distance(uFrom, uBend) + distance(uBend, uTo);
-  float air = sin(3.1416 * clamp((uLeap - .2) / .6, 0., 1.));
-  float size = uLength * (1. + .28 * air);
-  float t = uLeap * (1. + uLength / total) - u * size / total;
-  vec2 ahead = normalize(path(t + .01) - path(t - .01));
+  // The curve is quicker at its ends than at its top, and the body as long everywhere.
+  float back = u * uLength;
+  float t = uNose - back / length(way(uNose));
+  t = uNose - back / length(way((uNose + t) * .5));
+  vec2 ahead = normalize(way(t));
   vec2 side = vec2(-ahead.y, ahead.x);
-  float swing = sin(u * 5.2 - uTime * 13.) * (.012 + .075 * u * u) * size;
+  float swing = sin(u * 5. - uTime * 15.) * (.008 + .07 * u * u) * uLength;
   vec2 spine = path(t) + side * swing;
 
-  // Half width along the body: a blunt head, the back, a thin stalk, the tail fin edge on.
-  float body = .077 * sin(3.1416 * pow(min(u / .92, 1.), .64));
-  float tail = .03 * smoothstep(.88, 1., u);
-  float fins = .07 * smoothstep(.25, .28, u) * (1. - smoothstep(.29, .37, u));
+  // Half width along the body: a blunt head, the back, a thin stalk, the open tail.
+  float body = .085 * sin(3.1416 * pow(min(u / .9, 1.), .64));
+  float tail = .085 * smoothstep(.86, 1., u);
+  float fins = .06 * smoothstep(.27, .3, u) * (1. - smoothstep(.31, .4, u));
   float across = v * uBox * .56;
-  float wide = max(max(body, .009), tail) * size;
+  float wide = max(max(body, .012), tail) * uLength;
   float inside = wide - abs(across);
-  float fin = wide + fins * size - abs(across);
+  float fin = wide + fins * uLength - abs(across);
   bool solid = inside > -uBox * .2;
-  float back = clamp(inside / (wide + .01), 0., 1.);
-  vInk = vec4(uSalmon, solid ? mix(.72, 1., back) : fin > 0. && fins > .004 ? .55 : 0.);
-  vInk.a *= smoothstep(0., .14, uLeap) * (1. - smoothstep(.84, 1., uLeap));
-  vGlyph = solid ? ${WATER_GLYPHS.length}. + (back > .8 ? 8. : back > .3 ? 7. : 5.) : 1.;
+  float deep = clamp(inside / (wide + .01), 0., 1.);
+  vInk = vec4(uSalmon, solid ? mix(.78, 1., deep) : fin > 0. && fins > .004 ? .6 : 0.);
+  vInk.a *= smoothstep(-.01, .015, t) * (1. - smoothstep(.985, 1.01, t));
+  vGlyph = solid ? ${WATER_GLYPHS.length}. + (deep > .8 ? 8. : deep > .3 ? 7. : 5.) : 1.;
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
   vAt = corner;
   vec2 off = (corner - .5) * uBox;
   vec2 at = (spine + side * across + ahead * off.x + side * off.y) / uSize * 2. - 1.;
+  gl_Position = vInk.a < .03 ? vec4(2., 2., 2., 1.) : vec4(at.x, -at.y, 0., 1.);
+}`;
+
+/**
+ * The water it throws up. Every drop is a character that flies on its own and turns as it
+ * falls: bright over the dark water, and dark where it is seen against the reflection.
+ */
+export const DROPS_VERTEX = `#version 300 es
+precision highp float;
+${FIELD}
+uniform vec4 uBurst[${DROPS.length}]; // place, seconds since, height it goes to
+uniform vec2 uLean; // the way the salmon goes, and what pulls the drops down
+uniform float uBox;
+uniform vec3 uLine, uGlint, uDeep;
+out vec2 vAt;
+out vec4 vInk;
+flat out float vGlyph;
+float chance(float i, float k) { return fract(sin(i * 12.9898 + k * 78.233) * 43758.5453); }
+void main() {
+  vec4 burst = uBurst[gl_InstanceID < ${DROPS[0]} ? 0 : 1];
+  float i = float(gl_InstanceID), pull = uLean.y;
+  float aside = chance(i, 1.) + chance(i, 2.) - 1.;
+  float high = burst.w * mix(.1, 1., chance(i, 3.) * (1. - .55 * abs(aside)));
+  vec2 v = vec2((aside * .8 + uLean.x * .12) * sqrt(pull * burst.w * .5), -sqrt(2. * pull * high));
+  float age = burst.z - chance(i, 4.) * .1;
+  float left = 1. + age * pull / (2. * v.y); // of its time in the air
+  vec2 p = burst.xy + vec2(aside * .2 * burst.w, 0.) + v * age + vec2(0., .5 * pull * age * age);
+  v.y += pull * age;
+  bool dark = light(p, water(p)) * open(p) > .2;
+  float pick = chance(i, 5.);
+  vGlyph = dark ? ${WATER_GLYPHS.length + 5}. + floor(pick * 3.99)
+    : pick < .3 ? 0. : pick < .6 ? 1. : pick < .75 ? 3. : ${WATER_GLYPHS.length + 4}.;
+  vInk = vec4(dark ? uDeep : mix(uLine, uGlint, step(.5, chance(i, 6.))), smoothstep(0., .2, left));
+  if (age < 0. || left < 0.) vInk.a = 0.;
+  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+  vAt = corner;
+  vec2 along = normalize(v + vec2(1e-3, 0.));
+  vec2 off = (corner - .5) * uBox;
+  vec2 at = (p + along * off.x + vec2(-along.y, along.x) * off.y) / uSize * 2. - 1.;
   gl_Position = vInk.a < .03 ? vec4(2., 2., 2., 1.) : vec4(at.x, -at.y, 0., 1.);
 }`;
