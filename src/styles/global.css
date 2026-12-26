@@ -791,6 +791,8 @@ html:not(.js) .bar__search {
 .foot {
   position: relative;
   outline: none;
+  /* A link to it rests at the end of the page. */
+  scroll-margin-top: 0;
 }
 
 .foot__in {
