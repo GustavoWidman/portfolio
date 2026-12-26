@@ -5,8 +5,10 @@
 import { clamp, mix } from "../../clock";
 import type { Course, Job } from "../solve";
 import type { Box, Ground, Plan } from "../survey";
+import { mouthFade, shore } from "./mouth";
 
-export function home({ page, width, screen, narrow, find, box }: Ground): Plan | undefined {
+export function home(ground: Ground): Plan | undefined {
+  const { page, width, screen, narrow, find, box } = ground;
   const height = page.scrollHeight;
   const hero = find('[data-reach="hero"]');
   const about = find(".about .bank");
@@ -24,6 +26,8 @@ export function home({ page, width, screen, narrow, find, box }: Ground): Plan |
   const upper: Course = [];
   const lower: Course = [];
   let side: Job["side"];
+  /** How far the last stretch keeps to the left edge before it opens into the mouth. */
+  let rim = 0;
   const last = stops.length - 1;
   const inset = track.top + 150;
 
@@ -133,6 +137,7 @@ export function home({ page, width, screen, narrow, find, box }: Ground): Plan |
       Math.max(0, (width - 1396) / 2);
     const thin = clamp(gutter * 0.24, 15, 40);
     const h = clamp(bend.height * 0.32, 80, 140);
+    rim = gutter * 0.4 + thin * 1.25 + 44;
     lower.push(
       [width * 0.5, track.bottom - 170, width * 0.64],
       [width * 0.54, track.bottom - 30, width * 0.58],
@@ -155,9 +160,14 @@ export function home({ page, width, screen, narrow, find, box }: Ground): Plan |
   return {
     reaches: [
       { top: -100, bottom: inset, course: upper, side },
-      { top: track.bottom - 150, bottom: height + 60, course: lower },
+      {
+        top: track.bottom - 150,
+        bottom: height + 60,
+        course: lower,
+        land: shore(ground, mouth, "left", rim, bend.bottom + 40),
+      },
     ],
     cover: [track.top, track.bottom],
-    fade: [mouth.bottom - 200, mouth.bottom - 8],
+    fade: mouthFade(mouth),
   };
 }

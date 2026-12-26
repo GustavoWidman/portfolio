@@ -6,14 +6,16 @@
  */
 import { clamp } from "../../clock";
 import type { Course } from "../solve";
-import type { Ground, Plan, ReachPlan } from "../survey";
+import type { Box, Ground, Plan, ReachPlan } from "../survey";
 import { mouthFade, mouthReach } from "./mouth";
+import type { Side } from "./mouth";
 
 /** Height of a crossing, and how far beside the window the river passes between two of them. */
 const FORD = 104;
 const ASIDE = 96;
 
-function fords({ page, width, box, find }: Ground): ReachPlan[] {
+/** The crossings, and the side of the window the river is on after the last. */
+function fords({ page, width, box, find }: Ground): [reaches: ReachPlan[], side: Side] {
   const spring = find('[data-reach="spring"]');
   const reaches: ReachPlan[] = [];
   let side = 1; // it comes from the right
@@ -38,12 +40,10 @@ function fords({ page, width, box, find }: Ground): ReachPlan[] {
     if (spring && top - spring.bottom < innerHeight * 0.9) continue;
     cross(top - FORD * 0.62, FORD, 0.1);
   }
-  return reaches;
+  return [reaches, side > 0 ? "right" : "left"];
 }
 
-function brook({ page, width, screen, box, find }: Ground): ReachPlan | undefined {
-  const column = find(".post__main");
-  if (!column) return undefined;
+function brook({ page, width, screen, box }: Ground, column: Box): ReachPlan {
   const bank = column.right + 24;
   const room = width - bank;
   const middle = bank + room * 0.6;
@@ -74,10 +74,11 @@ function brook({ page, width, screen, box, find }: Ground): ReachPlan | undefine
 export function post(ground: Ground): Plan | undefined {
   const mouth = ground.find('[data-reach="mouth"]');
   if (!mouth) return undefined;
-  const run = ground.narrow ? fords(ground) : brook(ground);
-  if (!run) return undefined;
+  const column = ground.find(".post__main");
+  if (!column) return undefined;
+  const [run, side] = ground.narrow ? fords(ground) : ([[brook(ground, column)], "right"] as const);
   return {
-    reaches: [run, mouthReach(ground, mouth)].flat(),
+    reaches: [...run, mouthReach(ground, mouth, side)],
     fade: mouthFade(mouth),
   };
 }

@@ -112,6 +112,27 @@ function before(path: Float32Array, y: number): Float32Array {
   return path.subarray(0, end);
 }
 
+/** Which points of a path are beside the window. */
+const beside = (path: Float32Array, i: number, width: number): boolean =>
+  path[i]! < 0 || path[i]! > width;
+
+/**
+ * Two reaches overlap where one leaves the window and the next comes back into it. Cuts both
+ * half way between, so that their paths make one line.
+ */
+function meet(from: Float32Array, to: Float32Array, width: number): [Float32Array, Float32Array] {
+  let out = from.length - 3;
+  while (out > 0 && beside(from, out, width)) out -= 3;
+  let back = 0;
+  while (back < to.length - 3 && beside(to, back, width)) back += 3;
+  const y = (from[out + 1]! + to[back + 1]!) / 2;
+  let end = from.length;
+  while (end > out + 3 && from[end - 2]! > y) end -= 3;
+  let start = 0;
+  while (start < back && to[start + 1]! < y) start += 3;
+  return [from.subarray(0, end), to.subarray(start)];
+}
+
 /** The paths of a page: the reaches before the stage in one, and those after it in another. */
 function lines(plan: Survey, reaches: Reach[]): Float32Array[] {
   const join = (parts: Float32Array[]): Float32Array => {
@@ -124,6 +145,11 @@ function lines(plan: Survey, reaches: Reach[]): Float32Array[] {
     return all;
   };
   const paths = reaches.map(({ path }) => before(path, plan.fade[0] - 20));
+  for (let i = plan.cover ? 2 : 1; i < paths.length; i++)
+    [paths[i - 1], paths[i]] = meet(paths[i - 1]!, paths[i]!, plan.width) as [
+      Float32Array<ArrayBuffer>,
+      Float32Array<ArrayBuffer>,
+    ];
   return plan.cover ? [paths[0]!, join(paths.slice(1))] : [join(paths)];
 }
 

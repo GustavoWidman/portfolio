@@ -33,6 +33,8 @@ export interface ReachPlan {
   bottom: number;
   course: Course;
   side?: Job["side"];
+  /** Ground that parts the water of this reach alone. */
+  land?: Stone;
   /** Only this part of the page across, for a brook that keeps to one edge; all of it if left out. */
   across?: [number, number];
 }
@@ -130,13 +132,15 @@ export function survey(holder: HTMLElement, kind: PageKind): Survey | undefined 
 
   const { step, line } = cell(width);
   const margin = narrow ? 420 : 330;
-  const jobs = plan.reaches.map(({ top, bottom, course, side, across }): Job => ({
+  const jobs = plan.reaches.map(({ top, bottom, course, side, land, across }): Job => ({
     width,
     top,
     bottom,
     course,
     side,
-    stones: stones.filter((s) => s.bottom > top - 60 && s.top < bottom + 60),
+    stones: [...stones, ...(land ? [land] : [])].filter(
+      (s) => s.bottom > top - 60 && s.top < bottom + 60,
+    ),
     pads: narrow ? [11, 24] : [20, 44],
     grid: narrow ? 6 : GRID,
     across: across ?? [-margin, width + margin],

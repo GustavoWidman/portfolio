@@ -7,6 +7,7 @@ import { clamp } from "../../clock";
 import type { Course } from "../solve";
 import type { Box, Ground, Plan, ReachPlan } from "../survey";
 import { mouthFade, mouthReach } from "./mouth";
+import type { Side } from "./mouth";
 
 /** How far beside the window the river passes between two crossings. */
 const ASIDE = 190;
@@ -93,7 +94,9 @@ export function blog(ground: Ground): Plan | undefined {
   const reaches = [opening(ground, water)];
   if (!narrow) reaches.push(brook(ground, water, column));
   else if (between?.height) reaches.push(ford(ground, between));
-  reaches.push(mouthReach(ground, mouth));
+  // It leaves on the right, unless it has crossed back between the posts.
+  const side: Side = narrow && between?.height ? "left" : "right";
+  reaches.push(mouthReach(ground, mouth, side));
   // The surface lies still: all of the water keeps below it.
   const { width } = ground;
   const air = { left: -500, right: width + 500, top: water.top - 640, bottom: water.top - 10 };
