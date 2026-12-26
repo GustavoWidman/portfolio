@@ -94,7 +94,8 @@ export function curlCard(posts: Post[], lang: Language): string {
   const labels = Math.max(...rows.map(([label]) => label.length)) + 2;
   for (const [label, text, link] of rows)
     say({ text: label.padEnd(labels), ink: "dim" }, { text, link });
-  const command = `curl "${bare(SITE_URL)}/?lang=${other}"`;
+  // -L: plain http is answered with a redirect to https.
+  const command = `curl -L "${bare(SITE_URL)}/?lang=${other}"`;
   say({ text: pick(WORDS.other, lang).padEnd(labels), ink: "dim" }, { text: command });
 
   return `${sheet(lines, salmonAt)}\n`;
