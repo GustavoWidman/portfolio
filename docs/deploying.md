@@ -126,7 +126,14 @@ nix.settings = {
 };
 ```
 
-leave the flake's `nixpkgs` alone (no `follows`). a different nixpkgs is a
+follow the `stable` branch, which moves with each release:
+
+```nix
+inputs.portfolio.url = "github:GustavoWidman/portfolio/stable";
+```
+
+`main` can be ahead of it, and every commit is a different build, even one that only
+changes a readme. leave the flake's `nixpkgs` alone (no `follows`). a different nixpkgs is a
 different build, and your machine gets to make it.
 
 most of a build is encoding images, so the images of each post are a derivation of
