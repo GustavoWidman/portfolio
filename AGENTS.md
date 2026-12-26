@@ -28,7 +28,7 @@ bun run check:search  # what the search of the posts finds, in both languages (r
 bun run check:replays # replay model assertions, plus every built replay figure against its data (after build)
 bun run check:routes --server upstreamer  # the same matrix through upstreamer ($UPSTREAMER or upstreamer on PATH)
 bun run og:preview    # render every Open Graph card into dist-og/ (template review, no build)
-bun scripts/river-banner.ts <dir>   # the opening as an animated SVG, light and dark, for the readme of the GitHub profile
+bun scripts/river-banner.ts <dir>   # the opening as an animated SVG, light and dark, for readmes: docs/ here, and the GitHub profile
 bun scripts/encode-images.ts --out <dir> blog/*/imgs  # every file of the post images, for a build with PORTFOLIO_IMAGES=<dir>
 bun scripts/replay-from-gungnir.ts <trial dir> --out blog/<slug>/replays/<name>.json --meta … --quote …
                       # session replay of one released gungnir trial (see "Session Replays")
@@ -293,6 +293,8 @@ import type { Language } from "./config";
 /
 ├── .github/                 # workflows, their scripts, and the action that installs nix
 ├── astro.config.ts          # static build, asset naming, integrations
+├── readme.md                # for a first visit: what the site is, how to run it, how to reuse it
+├── docs/                    # deploying.md (dist/, both servers, the NixOS module, the cache), and the readme's pictures
 ├── blog/<slug>/             # posts: en.mdx, pt.mdx, imgs/, replays/ (never modified by tooling)
 ├── public/                  # copied to dist/static/
 ├── scripts/                 # standalone checks (+ fixtures/), og-preview.ts, encode-images.ts, replay-from-gungnir.ts, compile-resumes.sh
@@ -329,7 +331,7 @@ import type { Language } from "./config";
 
 ## Curl Card
 
-- `curl guswid.com` gets the site as text (`src/lib/machine/curl.ts`): the opening, the projects, the newest posts and the addresses, from the same data and strings as the pages. `curl-water.ts` lays the words on a sheet of 80 columns and lets the river run beside them, from its source to the sea with the moon in it, and the salmon swim up. The bed follows the ends of the lines, so the words can change freely.
+- `curl -L guswid.com` (Cloudflare redirects http to https) gets the site as text (`src/lib/machine/curl.ts`): the opening, the projects, the newest posts and the addresses, from the same data and strings as the pages. `curl-water.ts` lays the words on a sheet of 80 columns and lets the river run beside them, from its source to the sea with the moon in it, and the salmon swim up. The bed follows the ends of the lines, so the words can change freely.
 - Colors are from the 256 color palette, which every terminal has, and are readable on a dark and on a light ground. Names and titles carry their address as an OSC 8 link.
 
 ## Blog Home
