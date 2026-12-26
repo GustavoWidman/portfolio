@@ -50,7 +50,7 @@ const CODE_THEME: ThemeRegistration = {
 };
 
 /** Languages used by the posts. Anything else falls back to plain text with a warning. */
-const LANGUAGES = ["rust", "bash", "asm", "nix", "gherkin"] as const;
+const LANGUAGES = ["rust", "bash", "asm", "nix", "gherkin", "toml"] as const;
 const PLAIN = new Set(["text", "plaintext", "txt", ""]);
 
 let highlighter: Promise<HighlighterGeneric<string, string>> | undefined;

@@ -24,6 +24,7 @@ const HIGHLIGHTS: Readonly<Record<string, Localized>> = {
     "sem tocar na api de sockets nem uma vez",
   ),
   "udp-impl": both("it spiraled from there", "escalou a partir daí"),
+  "upstreamer-intro": both("664,121 requests per second", "664.121 requisições por segundo"),
 };
 
 /** An excerpt around its lit words: what comes before them, the words, and what comes after. */

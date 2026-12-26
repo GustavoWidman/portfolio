@@ -22,6 +22,7 @@ async function prepare(post: Post): Promise<PreparedPost> {
   const rendered = await renderMarkdown(post.body, {
     // The directory of the source file: `blog/<slug>`, or the extra posts directory in tests.
     postDir: dirname(post.filePath),
+    lang: post.lang,
     labels: {
       copyCode: labels.copyCode,
       copiedCode: labels.copiedCode,

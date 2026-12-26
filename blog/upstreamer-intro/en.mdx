@@ -1,0 +1,108 @@
+---
+title: the reverse proxy that served you this page
+date: '2027-01-04T09:00:00-03:00'
+excerpt: upstreamer is a reverse proxy and file server i wrote in rust. it answers 664,121 requests per second over http/2 on two cores, and you can replace it while it's serving.
+tags: [rust, networking, reverse-proxy, http2, http3, upstreamer]
+---
+
+# the reverse proxy that served you this page
+
+this page reached you through [upstreamer](https://github.com/GustavoWidman/upstreamer), a reverse proxy and file server i wrote in rust. on two cores it answers 664,121 requests per second over http/2. the next fastest server i tested answers 388,624.
+
+if you've never needed one, a reverse proxy is the program that stands between the internet and your apps. it takes the connection, handles https, and hands each request to the app that should answer it. nginx, haproxy and caddy are the ones you've probably heard of.
+
+upstreamer is one program and one small config file. it runs on linux and on apple silicon macs, and it's MIT licensed.
+
+## how fast it is
+
+i ran it against ten other servers on an i9-13900K. each one got the same two cores, the same certificate, the same app behind it, and the settings its own docs recommend for production. these are 1 KiB responses over http/2 with tls:
+
+| server | requests per second |
+| --- | --: |
+| upstreamer | 664,121 |
+| h2o | 388,624 |
+| nginx | 319,640 |
+| haproxy | 234,828 |
+| lighttpd | 141,168 |
+| envoy | 111,431 |
+| ferron | 78,614 |
+| httpd | 77,174 |
+| traefik | 53,499 |
+| caddy | 48,564 |
+
+one of the ten is missing. the version of sozu i tested is built without http/2, so it's only in the other tests.
+
+it's small, too. holding 10,000 idle https connections takes it 19.7 MiB of memory. h2o takes 67.0 MiB and nginx takes 349.4 MiB.
+
+## a whole config
+
+this is everything it needs to put an app on the internet with https:
+
+```toml title="upstreamer.toml"
+version = 1
+acme.stateDirectory = "/var/lib/upstreamer"
+
+[[sites]]
+name = "app"
+hosts = ["app.example.com"]
+tls.acme.email = "you@example.com"
+routes = [{ proxy = "http://127.0.0.1:3000" }]
+```
+
+upstreamer gets the certificate from let's encrypt, renews it, redirects plain http, and speaks http/3 without being asked. the name has to point at your machine, and port 80 has to be open for the certificate.
+
+`routes` is a list of steps that run in order. a step can serve files, rewrite a path, limit a client's rate, or spread requests over several copies of an app and skip the ones that stop answering. misspell a key and it won't start, and it tells you the line.
+
+## try it
+
+on linux:
+
+```sh
+file=upstreamer-$(uname -m)-linux
+curl -fL --remote-name-all "https://github.com/GustavoWidman/upstreamer/releases/latest/download/{$file,SHA256SUMS}"
+grep "$file" SHA256SUMS | sha256sum -c && sudo install -m 755 "$file" /usr/local/bin/upstreamer
+```
+
+on a mac, use `file=upstreamer-aarch64-darwin` and `shasum -a 256 -c`. then start from an example:
+
+```sh
+upstreamer example > upstreamer.toml
+upstreamer check --config upstreamer.toml
+upstreamer run --config upstreamer.toml
+```
+
+the example listens on port 8080 and sends everything to an app on port 3000. the [readme](https://github.com/GustavoWidman/upstreamer#readme) has the systemd unit, and the nixos module i use for my own servers.
+
+## replacing it while it runs
+
+while a proxy restarts, everything behind it is down. upstreamer on linux doesn't need the restart. run the install lines again, so the new version lands over the old one, and reload:
+
+```sh
+sudo systemctl reload upstreamer
+```
+
+the new process takes over the listening sockets, along with every connection waiting on them. the old one finishes the requests it already has, then exits. it gets 10 seconds for that unless you set another limit. no connection is refused, and no request inside that limit fails. if the new version can't start or doesn't accept the config, the old one keeps serving and the reload is what fails.
+
+there's one rough edge. an http/2 client can send a request at the exact moment the old process says goodbye, and then it has to send it again. browsers, curl and go do that by themselves. rust's `h2` library hands your code an error instead.
+
+## the test nobody won
+
+repeating one small request as fast as possible isn't what a website does. so there's a second test, where simulated browsers connect, load a page's worth of files and leave, and the load goes up until the server can't keep up.
+
+it runs over three versions of http, each from the same network and from 40 ms away. upstreamer held the highest load in five of the six. in the sixth, http/2 from 40 ms away, my load generator gave out first. h2o had held at least 32,000 requests per second by then and upstreamer at least 24,000, so that one has no winner.
+
+there's more these numbers don't tell you:
+
+- it's one machine, with two cores for each server. it doesn't say what happens on 64.
+- pingora isn't in it.
+- it was measured on december 16, with the proxy code of version 0.11.0, built with nix. the programs you download are the same code linked statically. compared on github's machines, they ran between 1.2% slower and 2.5% faster.
+
+every server's numbers, latency and settings are in the [benchmark page](https://github.com/GustavoWidman/upstreamer/blob/main/docs/benchmarks.md), with the command to run it yourself.
+
+## links
+
+[upstreamer, the code](https://github.com/GustavoWidman/upstreamer)
+
+[every config key](https://github.com/GustavoWidman/upstreamer/blob/main/docs/config.md)
+
+[the post about the first version](https://guswid.com/blog/upstreamer), from april. its numbers are from that version, not this one.

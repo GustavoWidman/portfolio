@@ -5,6 +5,7 @@ import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { unified } from "unified";
+import type { Language } from "../config";
 import type { Element, ElementContent, Root, RootContent } from "hast";
 
 import { READING_WPM } from "../config";
@@ -49,6 +50,8 @@ export interface RenderedMarkdown {
 export interface RenderOptions {
   /** Directory holding the post, relative to the project root (`blog/<slug>`); `./` paths resolve against it. */
   postDir: string;
+  /** The language the body is written in: numbers in tables are read by its marks. */
+  lang: Language;
   labels: { copyCode: string; copiedCode: string; wrapCode?: string; unwrapCode?: string };
   warn?: (message: string) => void;
 }
@@ -355,7 +358,7 @@ export async function renderMarkdown(
         const before = next.findLast((node) => node.type === "element");
         const names = before?.tagName === "p" && toString(before).trimEnd().endsWith(":");
         if (names) before.properties.id = `table-${++tables}`;
-        next.push(renderTable(child, names ? `table-${tables}` : undefined));
+        next.push(renderTable(child, options.lang, names ? `table-${tables}` : undefined));
         continue;
       }
       next.push(child);
