@@ -36,6 +36,8 @@ fita de led existente
 
 o firmware usa ESP-IDF e ESP-Matter para apresentar uma lâmpada colorida Matter e traduzir os comandos do Home. o repo documenta o setup testado com ESP32-S3 e os requisitos de pareamento. eu queria minhas luzes no Home, não um programa de certificação de compatibilidade.
 
+antes de parear, feche o MohuanLED para ele soltar a conexão BLE. muitos desses controladores só aceitam uma por vez, então um celular ainda conectado pode deixar o ESP32 de fora.
+
 ## sete bytes, várias suposições
 
 o comando RGB desse controlador é maravilhosamente sem graça:
