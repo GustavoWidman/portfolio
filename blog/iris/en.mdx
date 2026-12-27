@@ -36,6 +36,8 @@ existing led strip
 
 the firmware uses ESP-IDF and ESP-Matter to present a Matter color light and translate Home's commands. the repo documents the tested ESP32-S3 setup and pairing requirements. i wanted my lights in Home, not a compatibility certification program.
 
+before pairing, close MohuanLED so it lets go of the BLE connection. many of these controllers only accept one at a time, so a phone that's still connected can keep the ESP32 out.
+
 ## seven bytes, several assumptions
 
 the RGB command for this controller looks wonderfully boring:
