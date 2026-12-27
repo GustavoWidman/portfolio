@@ -66,6 +66,8 @@ const COURSES: Partial<Record<PageKind, (ground: Ground) => Plan | undefined>> =
 };
 /** The text the river meets. */
 const TEXT = ".bank, .work__head > *, [data-bank]";
+/** Text that opens over the water. It has its boxes while it is closed, too. */
+const AFLOAT = "[data-menu] ul";
 const GRID = 8;
 
 /** Boxes of the lines of text, not of the blocks they are set in, which are as wide as the column. */
@@ -76,8 +78,9 @@ function textStones(page: HTMLElement, home: DOMRect): Stone[] {
     if (block.parentElement?.closest(TEXT)) continue;
     const texts = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
     while (texts.nextNode()) {
-      if (!texts.currentNode.nodeValue?.trim()) continue;
-      range.selectNodeContents(texts.currentNode);
+      const text = texts.currentNode;
+      if (!text.nodeValue?.trim() || text.parentElement?.closest(AFLOAT)) continue;
+      range.selectNodeContents(text);
       for (const r of range.getClientRects()) {
         if (r.width < 2) continue;
         const trim = r.height * 0.14; // a line is taller than its letters
