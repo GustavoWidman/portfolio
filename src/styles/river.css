@@ -1,7 +1,7 @@
 /*
- * The river and the room it takes. It is the ground the page stands on: the canvas lies behind
- * the whole of <main> and never takes a press. The tall gaps it crosses exist only where it
- * can run (`js`, and not `dry`).
+ * The river and the room it takes. It is the ground the page stands on: its canvases, and that
+ * of the salmon, lie behind the whole of <main> and never take a press. The tall gaps it
+ * crosses exist only where it can run (`js`, and not `dry`).
  */
 .course {
   position: relative;
@@ -9,7 +9,7 @@
   flex: 1 0 auto;
   width: 100%;
   background: var(--bg);
-  overflow-x: clip; /* the salmon swims up to the edge */
+  overflow-x: clip;
 }
 
 .river {
@@ -18,22 +18,6 @@
   inset: 0;
   overflow: clip;
   pointer-events: none;
-}
-
-/* The salmon lies on the page like its water, on a canvas that is moved with it. */
-.salmon {
-  position: absolute;
-  z-index: -1;
-  top: 0;
-  left: 0;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 900ms var(--ease-out);
-  will-change: transform;
-}
-
-.river[data-live] + .salmon {
-  opacity: 1;
 }
 
 .river canvas {

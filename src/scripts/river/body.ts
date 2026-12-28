@@ -3,14 +3,10 @@
  * scrolls the page by itself and tells the script late, at times only nine times a second, so a
  * fish that was given a place in the window would hang beside its river until then.
  */
-import { clamp } from "../clock";
 import { MARK, MARKS, NODES, paintFish } from "./fish";
 import { GLYPHS } from "./glyphs";
-import type { Build } from "./fish";
+import type { Above, Build } from "./fish";
 import type { Cell, Inks } from "./look";
-
-/** Where the salmon goes through the surface, and which way: what is past that is not seen. */
-export type Surface = readonly [x: number, y: number, dx: number, dy: number];
 
 interface Place {
   /** Out at sea, or on its way: above that water. */
@@ -19,7 +15,8 @@ interface Place {
   from: number;
   /** How much larger it is drawn. */
   grown: number;
-  surface: Surface | undefined;
+  /** What is above the water of it. */
+  above: Above | undefined;
 }
 
 /** The two warmths a mark can have: the line along the back, and everything else. */
@@ -111,12 +108,7 @@ export class Body {
    * `spine` on the page, which is scrolled to `top` in the window. `light` is how much of the
    * fish is seen.
    */
-  draw(
-    spine: Float32Array,
-    top: number,
-    light: number,
-    { sea, from, grown, surface }: Place,
-  ): void {
+  draw(spine: Float32Array, top: number, light: number, { sea, from, grown, above }: Place): void {
     this.#take(sea ? 1 : 0);
     const to = this.#pens[this.#on]!;
     const side = this.#side;
@@ -131,7 +123,7 @@ export class Body {
     const spare = innerHeight / 2;
     if (left > innerWidth || left < -side || y > innerHeight + spare || y < -side - spare) return;
     const marks = this.#marks;
-    const count = paintFish(spine, this.#build, marks);
+    const count = paintFish(spine, this.#build, marks, above);
     to.setTransform(1, 0, 0, 1, 0, 0);
     to.clearRect(0, 0, side * dpr, side * dpr);
     const half = side / 2;
@@ -144,10 +136,7 @@ export class Body {
       const s = Math.sin(turn) * size;
       const x = marks[o]!;
       const y = marks[o + 1]!;
-      let ink = marks[o + 4]! * light;
-      if (surface)
-        ink *= clamp(0.5 - ((x - surface[0]) * surface[2] + (y - surface[1]) * surface[3]) / 14);
-      to.globalAlpha = ink;
+      to.globalAlpha = marks[o + 4]! * light;
       to.setTransform(
         c,
         s,

@@ -17,8 +17,7 @@ import { currentPage, onPage } from "../page";
 import { lightOf } from "../sea/light";
 import { onSight } from "../sight";
 import { Body } from "./body";
-import { NODES, room } from "./fish";
-import { passage } from "./leap";
+import { NODES, room, visible } from "./fish";
 import { onDrift } from "./drift";
 import { cell, inks, NARROW } from "./look";
 import { Stir } from "./stir";
@@ -27,6 +26,7 @@ import { onSurge } from "./surge";
 import { survey } from "./survey";
 import { Route, Swimmer } from "./swim";
 import { tide } from "./tide";
+import { passage } from "./voyage";
 import { SEGMENTS } from "./water";
 import type { Build } from "./fish";
 import type { Inks } from "./look";
@@ -188,6 +188,8 @@ async function start(
 ): Promise<void> {
   let sheets = new Sheets(canvases);
   const body = new Body(...layers);
+  /** Where the layer of the salmon at sea begins, from the top of the sea. */
+  const rise = layers[1].parentElement!.offsetTop;
   // The workers come in while the fonts do.
   Promise.resolve()
     .then(solvers)
@@ -236,9 +238,7 @@ async function start(
     segments: scene.segments,
     radii: scene.radii,
     box: scene.box,
-    shade: new Float32Array(3),
     light: 1,
-    aloft: false,
   };
 
   /** Tells the water where the body is. */
@@ -268,14 +268,11 @@ async function start(
       radii[i * 2] = room(i / SEGMENTS) * length;
       radii[i * 2 + 1] = room((i + 1) / SEGMENTS) * length;
     }
-    const surface = away?.surface;
-    if (!surface) return;
-    // The water has closed over what is past its surface.
-    const [x, y, dx, dy] = surface;
+    // The water closes over what is under it.
     for (let i = 0; i < SEGMENTS * 2; i++) {
-      const node = ((i + 1) >> 1) * 2;
-      const past = (spine[node]! - x) * dx + (spine[node + 1]! - y) * dy;
-      radii[i] = Math.max(0.5, radii[i]! * clamp(0.5 - past / 24));
+      const node = (i + 1) >> 1;
+      const left = fish.light * (away ? visible(node / SEGMENTS, away.above) : 1);
+      if (left < 1) radii[i] = Math.max(0.5, radii[i]! * left);
     }
   };
 
@@ -292,19 +289,19 @@ async function start(
       !rush.alpha;
     body.hide(Boolean(covered));
     if (covered) return;
-    const { away } = fish;
-    body.draw(fish.spine, here - flow.shift, fish.light, {
-      sea: away !== undefined,
-      from: away ? flow.plan.height : -flow.shift,
+    const { away, spine, light } = fish;
+    // The sea comes in over the end of the river: from there on it is above that water.
+    let low = -Infinity;
+    for (let i = 1; i < NODES * 2; i += 2) low = Math.max(low, spine[i]!);
+    const sea = low > flow.plan.fade[0] && flow.route.sea;
+    body.draw(spine, here - flow.shift, light, {
+      sea,
+      from: sea ? flow.plan.height + rise : -flow.shift,
       grown: away?.grown ?? 1,
-      surface: away?.surface,
+      above: away?.above,
     });
-    tide.guest = away && guest;
-    if (away) {
-      guest.light = away.light;
-      guest.aloft = away.aloft;
-      guest.shade.set(away.shade);
-    }
+    tide.guest = sea ? guest : undefined;
+    guest.light = light;
     scene.hand = stir.hand;
     scene.eddies = stir.eddies;
     embody(flow.shift);
@@ -473,13 +470,13 @@ async function start(
     words?.light(lit);
     const loads = reaches.map((reach, i) => sheets.load(!i && words ? words.rest : reach));
     const paths = lines(plan, reaches);
-    const [x, y] = paths.at(-1)!.subarray(-3);
+    const mouth = paths.at(-1)!;
     const { height, width: across } = plan;
     const route = new Route(paths, {
       passage:
-        x === undefined || y === undefined
+        mouth.length < 6
           ? undefined
-          : passage({ x, y }, lightOf(foot), {
+          : passage(mouth, lightOf(foot), {
               foot: height,
               tall: foot.offsetHeight,
               width: across,
@@ -630,8 +627,8 @@ async function start(
     { passive: true },
   );
   document.documentElement.addEventListener("pointerleave", () => stir.leave());
-  // It leaps for whoever copies the address.
-  document.addEventListener("mailcopied", () => stop && fish.hop());
+  // It goes under and comes up again for whoever copies the address.
+  document.addEventListener("mailcopied", () => stop && fish.dip());
   for (const type of ["touchstart", "touchmove"] as const) {
     addEventListener(
       type,

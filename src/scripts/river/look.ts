@@ -3,9 +3,9 @@
  * Everything that continues the river (the sea at the end of the page) reads it from here.
  */
 import { rgb, token } from "../art/ink";
+import { NARROW } from "./format";
 
-/** Windows narrower than this get the phone's course and its smaller characters. */
-export const NARROW = 900;
+export { NARROW };
 
 export interface Cell {
   /** Font size of the characters, in CSS pixels. */
