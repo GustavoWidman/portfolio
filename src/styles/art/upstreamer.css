@@ -102,6 +102,10 @@
   line-height: 1;
 }
 
+.ups[data-tight] .ups__lanes li {
+  font-size: 13px;
+}
+
 .ups__name {
   flex: none;
   width: var(--names);
@@ -281,12 +285,8 @@
     letter-spacing: -0.03em;
   }
 
-  .ups__lanes li {
+  .ups:not([data-tight]) .ups__lanes li {
     font-size: 14px;
-  }
-
-  .ups[data-tight] .ups__lanes li {
-    font-size: 13px;
   }
 
   .ups__note {
@@ -308,10 +308,37 @@
   }
 }
 
-/* A low slot keeps the lanes and gives up the line under them. */
+/* The tabs keep apart on the narrowest phones. */
+@container (max-width: 300px) {
+  .ups__tabs button {
+    font-size: var(--fs-label);
+    letter-spacing: -0.01em;
+  }
+}
+
+/* A low slot keeps the lanes and gives up the lines under them. */
 @container (max-height: 290px) {
   .ups__note > span:first-child {
     display: none;
+  }
+}
+
+@container (max-height: 180px) {
+  .ups__note {
+    display: none;
+  }
+}
+
+/* In a window too low for the stage the page scrolls, and the lanes take what they need. */
+@media (max-height: 539px) {
+  .panel__art:has(> .ups) {
+    min-height: 400px;
+  }
+}
+
+@media (max-height: 539px) and (max-width: 720px) {
+  .panel__art:has(> .ups) {
+    min-height: 260px;
   }
 }
 

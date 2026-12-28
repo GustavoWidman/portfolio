@@ -806,6 +806,13 @@ html[data-walk]:not([data-travel]) .stop {
   }
 }
 
+/* The links of a project stay on one line; the post says the rest itself. */
+@media (max-width: 340px) {
+  .panel__note {
+    display: none;
+  }
+}
+
 /* One bank only: the river runs down the left edge, and widens towards the text. */
 @media (max-width: 899px) {
   .about,

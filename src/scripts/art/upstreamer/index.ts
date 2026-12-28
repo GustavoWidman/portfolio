@@ -129,22 +129,23 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
     const roomForAll = height >= 26 + 15.5 * (lanes.length - 1);
     const roomy = Math.floor((height - 44) / 29) + 1;
     // A low field sets fewer lanes close together rather than showing only two or three.
-    const tight = narrow && (all || roomy < 5);
+    const low = !narrow && height < 86 + 16 * (lanes.length - 1);
+    const tight = low || (narrow && (all || roomy < 5));
     const some = !narrow
-      ? lanes.length
+      ? Math.min(lanes.length, Math.max(2, Math.floor((height - 38) / 15.5) + 1))
       : Math.max(2, Math.min(6, tight ? Math.floor((height - 26) / 18) + 1 : roomy));
     const count = all ? Math.min(lanes.length, Math.floor((height - 26) / 15.5) + 1) : some;
     const shown = pickLanes(benchmark, count);
     for (const { server } of lanes) if (shown.size < count) shown.add(server);
-    more.hidden = !narrow;
-    more.disabled = !all && !roomForAll;
+    more.hidden = !narrow && some === lanes.length;
+    more.disabled = !narrow || (!all && !roomForAll);
     label.textContent = all
       ? copy.fewer
-      : copy.some(some, lanes.length) + (roomForAll ? `, ${copy.all}` : "");
+      : copy.some(some, lanes.length) + (narrow && roomForAll ? `, ${copy.all}` : "");
     root.toggleAttribute("data-tight", tight);
 
-    const top = narrow ? (tight ? 22 : 38) : 72;
-    const gap = narrow ? 4 : 14;
+    const gap = narrow ? 4 : low ? 8 : 14;
+    const top = !narrow ? clamp(height - gap - 16 * (some - 1), 30, 72) : tight ? 22 : 38;
     const row = Math.min(38, (height - top - gap) / (count - 1));
     const most = benchmark.results[0]![1];
     // One scale for every lane, as long as the field allows with the numbers beside them.
