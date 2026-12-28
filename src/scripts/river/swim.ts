@@ -118,9 +118,11 @@ export class Route {
       for (let i = 0; i < end; i++) {
         const x = p[i * 3]!;
         const y = p[i * 3 + 1]!;
-        const out = x < 0 || x > width || y < 0 || y > screen ? 1e4 : 0;
-        if (out + cost(x, y) < best) {
-          best = out + cost(x, y);
+        // where none of it is in the window, the nearest to it
+        const out = Math.max(-x, x - width, -y, y - screen);
+        const off = (out > 0 ? 1e4 + out * 10 : 0) + cost(x, y);
+        if (off < best) {
+          best = off;
           at = i;
         }
       }
