@@ -51,16 +51,17 @@ const WIDE: Shape[] = [
   shape(-0.45, 0.16, 0.085, -28, 34, 0.96),
 ];
 
+/** A narrow picture has room for fewer: every one of them shows its stem. */
 const TALL: Shape[] = [
-  shape(-0.17, 0.73, 0.22, -7, 30, 0.76),
-  shape(0.34, 0.62, 0.2, 13, 26, 0.76),
-  shape(-0.66, 0.52, 0.18, -25, -15, 0.72),
-  shape(0.78, 0.43, 0.17, 30, -17, 0.74),
-  shape(-0.34, 0.33, 0.175, -14, 38, 0.82),
-  shape(0.13, 0.35, 0.19, 5, 42, 0.84),
-  shape(0.5, 0.18, 0.12, 22, 36, 0.92),
-  shape(-0.8, 0.17, 0.11, -38, 28, 0.92),
-  shape(-0.08, 0.13, 0.105, -6, 44, 0.98),
+  shape(-0.2, 0.775, 0.19, -7, 28, 0.76),
+  shape(0.27, 0.72, 0.18, 11, 24, 0.76),
+  shape(-0.58, 0.62, 0.155, -20, -13, 0.72),
+  shape(0.68, 0.55, 0.15, 22, -15, 0.74),
+  shape(-0.37, 0.4, 0.15, -10, 34, 0.82),
+  shape(0.06, 0.45, 0.17, 3, 40, 0.84),
+  shape(0.45, 0.33, 0.13, 13, 34, 0.88),
+  shape(-0.72, 0.3, 0.105, -20, 26, 0.88),
+  shape(-0.13, 0.2, 0.085, -5, 40, 0.98),
 ];
 
 /** What a sample shows. */
@@ -157,11 +158,29 @@ const ramp = (a: number, b: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-function* grow(m: Shape, id: number, w: number, h: number): Work<Mushroom> {
+/** How the stems stand: how far apart their feet are, and how far up they melt into the ground. */
+interface Ground {
+  apart: number;
+  melt: number;
+}
+
+/** In a wide picture they come out of one foot; in a narrow one each stands in the soil. */
+const FOOT: Ground = { apart: 0.2, melt: 0.17 };
+const SOIL: Ground = { apart: 0.62, melt: 0.03 };
+
+/** `tall` is the height of the cluster, which stands at the foot of a picture of `w` by `h`. */
+function* grow(
+  m: Shape,
+  id: number,
+  w: number,
+  h: number,
+  tall: number,
+  ground: Ground,
+): Work<Mushroom> {
   const rand = random(id * 977 + 5);
-  const R = m.r * h;
-  const cx = w / 2 + m.x * h;
-  const cy = h - m.up * h;
+  const R = m.r * tall;
+  const cx = w / 2 + m.x * tall;
+  const cy = h - m.up * tall;
   const lean = (m.lean * Math.PI) / 180;
   const nod = (m.nod * Math.PI) / 180;
   const ax = Math.sin(lean) * Math.cos(nod);
@@ -187,7 +206,7 @@ function* grow(m: Shape, id: number, w: number, h: number): Work<Mushroom> {
 
   // The stem leaves the shared foot upwards and arrives along the axis of the cap.
   const thick = R * (0.27 + rand() * 0.06);
-  const sx = w / 2 + m.x * h * 0.2;
+  const sx = w / 2 + m.x * tall * ground.apart;
   const sy = h + thick;
   const reach = Math.hypot(cx - sx, cy - sy);
   const bx = cx - Math.sin(lean) * reach * 0.55,
@@ -347,7 +366,7 @@ function* grow(m: Shape, id: number, w: number, h: number): Work<Mushroom> {
     mark[k] = 0.26 * fibre ** 5 + 0.95 * ramp(1 - 1.7 / thick, 1, Math.abs(t));
   }
   const fade = Float32Array.from({ length: size }, (_, k) =>
-    ramp(0, 0.17 * h, h - row * SY - Math.floor(k / W)),
+    ramp(0, ground.melt * tall, h - row * SY - Math.floor(k / W)),
   );
 
   yield;
@@ -399,13 +418,21 @@ function* grow(m: Shape, id: number, w: number, h: number): Work<Mushroom> {
 /** The work of growing each mushroom, back to front. */
 export function planCluster(cols: number, rows: number, wide: boolean): Work<Mushroom>[] {
   const shapes = wide ? WIDE : TALL;
-  const h = rows * SY;
-  // The outermost caps, and the wind that moves them, stay inside the picture.
+  const [w, h] = [cols * SX, rows * SY];
+  const room = w - 24;
+  const tall = wide ? h : Math.min(h, room / 1.15);
+  // The outermost caps, and the wind that moves them, stay inside the picture: a wide one lets
+  // them stand further apart, a narrow one moves them together.
+  const side = room / 2 / tall;
   const spread = Math.min(
     1.15,
-    (cols * SX - 24) / 2 / h / Math.max(...shapes.map((m) => Math.abs(m.x) + m.r)),
+    ...shapes.map(({ x, r }) => {
+      const loose = side / (Math.abs(x) + r);
+      return loose < 1 ? (side - r) / Math.abs(x) : loose;
+    }),
   );
-  return shapes.map((m, k) => grow({ ...m, x: m.x * spread }, k, cols * SX, h));
+  const ground = wide ? FOOT : SOIL;
+  return shapes.map((m, k) => grow({ ...m, x: m.x * spread }, k, w, h, tall, ground));
 }
 
 /** Inks the caps of `face` with `marbles`; `whole` inks the stems and gills too. */

@@ -1,3 +1,4 @@
+import { formatNumber } from "./format";
 import { both } from "./types";
 import type { Localized } from "./types";
 
@@ -29,6 +30,8 @@ export const SPEEDS: Speed[] = [
   { name: "go-krypto", by: "go", value: 5.6707 },
 ];
 
+const [own, next] = SPEEDS.map(({ value }) => value).sort((a, b) => a - b) as [number, number];
+
 export const SHIMEJI_TEXT = {
   figure: both(
     "a cluster of beech mushrooms; the marks on their caps are drawn from the hash of a word",
@@ -41,6 +44,11 @@ export const SHIMEJI_TEXT = {
   caption: both(
     "cpu cycles per byte of lsh-256 on an apple m6, against the fastest in each language. shorter is faster. on three other cpus the lead is smaller, and on the ampereone mcrypto wins.",
     "ciclos de cpu por byte de lsh-256 num apple m6, contra a mais rápida de cada linguagem. menor é mais rápido. em outras três cpus a vantagem é menor, e na ampereone a mcrypto ganha.",
+  ) as Localized,
+  /** In place of the chart, where there is no room for one. */
+  best: both(
+    `${formatNumber(own, "en", 1)} cycles a byte on an m6. the next best needs ${formatNumber(next, "en", 1)}.`,
+    `${formatNumber(own, "pt", 1)} ciclos por byte num m6. a segunda melhor usa ${formatNumber(next, "pt", 1)}.`,
   ) as Localized,
   short: both(
     "cpu cycles per byte of lsh-256, apple m6. shorter is faster.",
