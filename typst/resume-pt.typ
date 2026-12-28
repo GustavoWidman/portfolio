@@ -60,14 +60,14 @@ _Engenheiro de Software_ #h(1fr) Jan 2021 – Abr 2025
 - Inicia o NixOS até o nginx estar no ar em *156 ms, contra 483 ms do Linux* na mesma VM, e nele o nginx repassa 62% mais requisições por segundo. À frente do Linux em 351 de 667 medições, atrás em 211.
 
 #gap
+*surtr*, um bootloader UEFI em Rust #h(1fr) #link("https://crates.io/crates/surtr")[Crate] · #repo("surtr")
+- Inicia Linux, Windows e macOS, e lê a mesma configuração do systemd-boot. Soma *5,8 ms* à inicialização, contra 13,0 do systemd-boot e 87,7 do GRUB.
+
+#gap
 *coeus, phoebe e norn*, as ferramentas que cuidam das minhas seis máquinas NixOS e macOS #h(1fr) #repo("coeus", label: "coeus") · #repo("phoebe", label: "phoebe") · #repo("norn", label: "norn")
 - *coeus* faz o deploy: cada máquina se atualiza sozinha, primeiro uma canária, e volta à versão anterior se perde a rede.
 - *phoebe* monitora sem servidor central: cada nó guarda todas as métricas, logs e alertas, então qualquer um pode cair.
 - *norn* mantém o DNS da Cloudflare ao lado dos serviços que precisam dele, sem arquivo de estado.
-
-#gap
-*caissa*, um site de xadrez que roda inteiro no navegador #h(1fr) #link("https://caissa.r3dlust.com")[Jogar] · #repo("caissa")
-- Análise de partidas, um treinador, problemas e 49 bots, tudo offline.
 
 #v(6pt)
 
