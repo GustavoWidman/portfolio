@@ -16,7 +16,7 @@ import { NODES } from "./fish";
 import { PATH_STEP } from "./format";
 import { Surface } from "./surface";
 import { tide } from "./tide";
-import { Voyage } from "./voyage";
+import { fold, Voyage } from "./voyage";
 import type { Above } from "./fish";
 import type { Passage } from "./voyage";
 
@@ -26,6 +26,8 @@ interface Bed {
   width: number;
   height: number;
   screen: number;
+  /** The height of the window without the bars of the browser, as far as it is known. */
+  tallest?: number;
   /** Where the fish rests before the page scrolls, as a share of the window from its top. */
   opening: number;
   /** Length of the fish. */
@@ -62,6 +64,8 @@ export class Route {
   readonly width: number;
   readonly screen: number;
   readonly passage: Passage | undefined;
+  /** What can be seen of the page at most: more than `screen` once the browser has folded its bars. */
+  sight: number;
   readonly #body: number;
   readonly #cover: readonly [number, number] | undefined;
   readonly #points: Float32Array;
@@ -81,11 +85,12 @@ export class Route {
 
   constructor(
     paths: Float32Array[],
-    { cover, width, height, screen, opening, body, passage }: Bed,
+    { cover, width, height, screen, tallest = screen, opening, body, passage }: Bed,
   ) {
     this.width = width;
-    this.screen = screen;
+    this.screen = this.sight = screen;
     this.passage = passage;
+    this.fold(tallest);
     this.#body = body;
     this.#cover = cover;
     let lines = paths.filter((path) => path.length >= 6);
@@ -106,6 +111,12 @@ export class Route {
     this.#last = this.#places.slice();
     this.#rests = new Uint8Array(this.#places.length);
     this.#open();
+  }
+
+  /** The browser has folded its bars: the window is `screen` pixels high. */
+  fold(screen: number): void {
+    this.sight = Math.max(this.sight, screen);
+    if (this.passage) fold(this.passage, this.sight);
   }
 
   /**
@@ -361,7 +372,7 @@ export class Route {
 
   /** Whether any of a body that lies at `s` and looks this way is in the window. */
   shows(s: number, facing: number, top: number): boolean {
-    const { width, screen } = this;
+    const { width, sight } = this;
     const cover = this.#cover;
     const spare = this.#body * 0.12;
     return LOOKS.some((share) => {
@@ -369,7 +380,7 @@ export class Route {
       const x = spot[0]!;
       const y = spot[1]!;
       if (cover && y > cover[0] + spare && y < cover[1] - spare) return false;
-      return x > -spare && x < width + spare && y > top - UNSURE && y < top + screen + UNSURE;
+      return x > -spare && x < width + spare && y > top - UNSURE && y < top + sight + UNSURE;
     });
   }
 }
@@ -623,14 +634,14 @@ export class Swimmer {
     if (route !== this.#route) this.#change(route);
     if (rapids?.on && !this.#adrift) {
       const seen = this.#away
-        ? this.#away.y - page < route.screen
+        ? this.#away.y - page < route.sight
         : !this.#waits && route.shows(this.#s, this.#facing, page);
       this.#away = undefined;
       this.#waits = false;
       // One that is out of sight comes from behind.
       if (!seen) {
         this.#x = rapids.x;
-        this.#y = page + (rapids.way > 0 ? -this.length : route.screen + this.length);
+        this.#y = page + (rapids.way > 0 ? -this.length : route.sight + this.length);
         this.#body.straighten((Math.PI / 2) * rapids.way);
       }
       this.#adrift = true;
@@ -653,7 +664,7 @@ export class Swimmer {
 
   /** At sea, on its own. */
   #roam(away: Voyage, route: Route, { step, top: page }: Water): void {
-    const roams = away.step(page, route.screen, step);
+    const roams = away.step(page, route.sight, step);
     this.#x = away.x;
     this.#y = away.y;
     this.effort = away.effort;
