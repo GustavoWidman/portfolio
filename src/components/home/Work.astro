@@ -40,15 +40,17 @@ const art = (id: string): typeof Panel | undefined =>
         })
       }
       <canvas class="shore" data-shore="rise" data-blank aria-hidden="true"></canvas>
-      <nav class="names" aria-label={work.index}>
-        <ul>
-          {PROJECTS.map((project) => (
-            <li>
-              <a href={`#${project.id}`} data-stage-name>{project.id}</a>
-            </li>
-          ))}
-        </ul>
-        <span class="names__mark" data-names-mark aria-hidden="true"></span>
+      <nav class="names" aria-label={work.index} data-names>
+        <div class="names__strip">
+          <ul>
+            {PROJECTS.map((project) => (
+              <li>
+                <a href={`#${project.id}`} data-stage-name>{project.id}</a>
+              </li>
+            ))}
+          </ul>
+          <span class="names__mark" data-names-mark aria-hidden="true"></span>
+        </div>
       </nav>
       <button class="onward" type="button" data-onward aria-label={work.next}>
         <svg viewBox="0 0 28 14" aria-hidden="true"><path d="M2 2l12 10L26 2" /></svg>
