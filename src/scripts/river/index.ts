@@ -21,7 +21,6 @@ import { NODES, room } from "./fish";
 import { passage } from "./leap";
 import { onDrift } from "./drift";
 import { cell, inks, NARROW } from "./look";
-import { Reckoner } from "./reckon";
 import { Stir } from "./stir";
 import { onSurge } from "./surge";
 import { survey } from "./survey";
@@ -203,10 +202,8 @@ async function start(
   let margin = 0;
   let tall = 0;
   let top = -1;
-  /** Where the page is scrolled to, as well as can be told, and whether a finger let go of it. */
+  /** Where the page is scrolled to. */
   let here = scrollY;
-  let loose = false;
-  const reckoner = new Reckoner();
   let turn = 0;
   /** The graphics are gone, and there are no new ones yet. */
   let lost = false;
@@ -308,7 +305,7 @@ async function start(
     const { away } = fish;
     body.draw(fish.spine, here - flow.shift, fish.light, {
       sea: away !== undefined,
-      foot: away && !away.aloft ? flow.plan.height : undefined,
+      from: away ? flow.plan.height : -flow.shift,
       grown: away?.grown ?? 1,
       surface: away?.surface,
     });
@@ -377,7 +374,7 @@ async function start(
     if (!flow) return;
     stir.step(step, flow.reaches);
     const { shift } = flow;
-    here = reckoner.read(scrollY, step, loose);
+    here = scrollY;
     const hand = stir.touching ? { x: stir.hand[0]!, y: stir.hand[1]! - shift } : undefined;
     fish.swim(flow.route, {
       time: scene.time,
@@ -641,25 +638,17 @@ async function start(
   );
   document.documentElement.addEventListener("pointerleave", () => stir.leave());
   // It leaps for whoever copies the address.
-  document.addEventListener("mailcopied", () => stop && fish.away?.hop(scrollY));
+  document.addEventListener("mailcopied", () => stop && fish.hop());
   for (const type of ["touchstart", "touchmove"] as const) {
     addEventListener(
       type,
       ({ touches: [touch] }) => {
-        loose = false;
         if (stop && touch) stir.move(touch.clientX, touch.clientY + scrollY);
       },
       { passive: true },
     );
   }
-  addEventListener(
-    "touchend",
-    ({ touches }) => {
-      loose = !touches.length;
-      stir.leave();
-    },
-    { passive: true },
-  );
+  addEventListener("touchend", () => stir.leave(), { passive: true });
   // Android ends the touch when it starts to scroll, and tells the script in every frame.
   addEventListener("touchcancel", () => stir.leave(), { passive: true });
   // A click and not a touch: a finger that only scrolls past does not frighten the fish.
@@ -669,7 +658,7 @@ async function start(
     const y = event.clientY + scrollY;
     const { cover } = now.plan;
     if (cover && y > cover[0] && y < cover[1]) return;
-    if (fish.distance(event.clientX, y) < 74) fish.dart(scrollY);
+    if (fish.distance(event.clientX, y) < 74) fish.dart();
   });
   const guard = (): void =>
     onLoss(water.canvas, (blank) => {

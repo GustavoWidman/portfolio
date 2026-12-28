@@ -9,6 +9,7 @@
   flex: 1 0 auto;
   width: 100%;
   background: var(--bg);
+  overflow-x: clip; /* the salmon swims up to the edge */
 }
 
 .river {
@@ -19,9 +20,9 @@
   pointer-events: none;
 }
 
-/* The salmon stays with the window while the page scrolls under it. */
+/* The salmon lies on the page like its water, on a canvas that is moved with it. */
 .salmon {
-  position: fixed;
+  position: absolute;
   z-index: -1;
   top: 0;
   left: 0;

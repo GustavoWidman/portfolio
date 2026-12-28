@@ -24,9 +24,8 @@
   opacity: 1;
 }
 
-/* At sea the salmon keeps its place on the page, above the water and below the text. */
+/* At sea the salmon is above the water and below the text. */
 .foot > .salmon {
-  position: absolute;
   z-index: auto;
   opacity: 1;
 }
