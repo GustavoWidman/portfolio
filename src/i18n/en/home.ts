@@ -13,7 +13,7 @@ export const home = {
       // Rich text (`components/home/Rich.astro`).
       body: [
         "college asked for [udp from scratch](udp-impl). i asked if i could use rust, and it spiraled: then came [tcp](tcp-impl), then [http](http-impl), then [a full reverse proxy](upstreamer), which today is the one that served you this page.",
-        "another assignment was [a small bootloader in c](based-kernel). i hate writing c, so i asked again, got to do it in rust. some time later i decided to write an entire kernel that boots nixos and runs linux binaries faster than linux itself. it runs the reverse proxy that served you this page, without a single line from linux itself.",
+        "another assignment was [a small bootloader in c](based-kernel). i hate writing c, so i asked again, got to do it in rust. some time later i decided to write an entire kernel that boots nixos and runs linux binaries faster than linux itself. it runs the reverse proxy that served you this page, without a single line from linux itself. and since every kernel needs something to start it, i ended up writing [a bootloader](#surtr) after all.",
         "i've been writing software for a living since 2021, and as a passion for a bit longer than that. sometimes i like to write about what i build. i try to keep the numbers that make me look bad, forgive me if i don't.",
       ],
     },
