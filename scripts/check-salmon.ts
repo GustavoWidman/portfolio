@@ -13,7 +13,7 @@
  * the address. The salmon does not turn round before they do. Whatever they do, it keeps its
  * body, moves without a jump where it can be seen, is at sea when they rest at the end, clear of
  * the light, and in its river when they do not. It goes under once by itself and once more for
- * the address.
+ * the address, also in a browser that folds its bars on the way, whose page ends sooner.
  *
  * The two canvases of the water (`sheets.ts`) are moved long before the window reaches them.
  *
@@ -33,8 +33,11 @@ const STEP = 1 / 60;
 /** Where the sea begins, below a page with one long reach. */
 const FOOT = 6000;
 
-/** A river down the left edge that opens into the sea, for a window of this size. */
-function river(width: number, screen: number, tall: number) {
+/**
+ * A river down the left edge that opens into the sea, for a window of this size, which is as high
+ * as `tallest` once the browser has folded its bars.
+ */
+function river(width: number, screen: number, tall: number, tallest = screen) {
   const narrow = width < 900;
   const length = narrow ? 160 : 238;
   const mouth = narrow ? 520 : 640;
@@ -57,12 +60,13 @@ function river(width: number, screen: number, tall: number) {
     width,
     height: FOOT,
     screen,
+    tallest,
     opening: 0.8,
     body: length,
     passage: way,
   });
   const whole = new Float32Array([...line, ...way.lane]);
-  return { route, length, lit: light, end: FOOT + tall - screen, whole };
+  return { route, length, lit: light, end: FOOT + tall - tallest, whole };
 }
 
 /** Where the page is, in windows from its end, second by second. */
@@ -398,12 +402,21 @@ const WINDOWS = [
   [2560, 1440],
   [844, 390],
 ] as const;
-for (const [width, screen] of WINDOWS)
+/** What the bars of a phone's browser take of the window until it folds them. */
+const BARS = 90;
+for (const [width, low, bars] of WINDOWS.flatMap(([width, screen]) =>
+  (width < 500 ? [0, BARS] : [0]).map((bars) => [width, screen, bars] as const),
+))
   for (const [name, visit] of Object.entries(VISITS))
     for (const greets of [false, true]) {
-      const label = `${name}, ${width}x${screen}${greets ? ", copying the address" : ""}`;
+      const screen = low + bars;
+      const label = `${name}, ${width}x${low}${bars ? ", folding its bars" : ""}${greets ? ", copying the address" : ""}`;
       Object.assign(globalThis, { innerWidth: width, innerHeight: screen });
-      const { route, length, lit, end } = river(width, screen, Math.max(screen, 420));
+      // half of the time the height without the bars is not known before they are folded
+      const known = greets ? screen : low;
+      const { route, length, lit } = river(width, low, Math.max(low, 420), known);
+      const end = FOOT + Math.max(low, 420) - screen;
+      if (!greets) route.fold(screen);
       let went = "";
       tide.sea = { ready: () => true, splash: (which) => (went += `${which} `) };
       const fish = new Swimmer(length);

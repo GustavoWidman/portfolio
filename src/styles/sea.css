@@ -26,11 +26,13 @@
 
 /*
  * At sea the salmon is above the water and below the text. Its layer begins above the sea, since
- * it comes from there, and ends where the page does, which its canvas would make longer.
+ * it comes from there, and ends where the page does, which its canvas would make longer. The
+ * height is what the script knows the window without the bars of the browser by.
  */
 .pool {
   position: absolute;
   inset: -600px 0 0;
+  min-height: 100lvh;
   overflow: clip;
   pointer-events: none;
 }

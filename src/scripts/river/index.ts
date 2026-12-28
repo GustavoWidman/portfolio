@@ -189,7 +189,10 @@ async function start(
   let sheets = new Sheets(canvases);
   const body = new Body(...layers);
   /** Where the layer of the salmon at sea begins, from the top of the sea. */
-  const rise = layers[1].parentElement!.offsetTop;
+  const pool = layers[1].parentElement!;
+  const rise = pool.offsetTop;
+  /** The height of the window without the bars of the browser, as far as it is known. */
+  const tallest = (): number => Math.max(screen, parseFloat(getComputedStyle(pool).minHeight) || 0);
   // The workers come in while the fonts do.
   Promise.resolve()
     .then(solvers)
@@ -487,6 +490,7 @@ async function start(
       width: plan.width,
       height: plan.height,
       screen,
+      tallest: tallest(),
       opening: width < NARROW ? 0.83 : 0.72,
       body: fish.length,
     });
@@ -526,6 +530,7 @@ async function start(
   addEventListener("resize", () => {
     if (innerHeight <= screen) return;
     screen = innerHeight;
+    now?.route.fold(screen);
     if (screen + margin * SPAN * 0.6 <= sheets.turns.tall) return;
     width = 0; // the canvases are too short for this window
     again();

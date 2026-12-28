@@ -27,11 +27,25 @@ export interface Passage {
   round: Spot & { wide: number; high: number };
   /** The way round, clockwise (1) or not (-1). */
   turn: number;
+  /** The end of the page, and where the salmon would like to be on its round already. */
+  readonly bottom: number;
+  readonly likes: number;
   /** Scrolled this far the salmon belongs on its round, and it leaves it above `back`. */
   there: number;
   back: number;
   /** Where the page is at its end. */
   last: number;
+}
+
+/**
+ * Says how far the page can be scrolled in a window of `screen` pixels. A browser that folds its
+ * bars makes the window higher, and the page ends that much sooner.
+ */
+export function fold(way: Passage, screen: number): void {
+  const last = way.bottom - screen;
+  way.last = last;
+  way.there = Math.min(Math.max(way.likes, last - screen * 0.26), last - 16);
+  way.back = way.there - screen * 0.1;
 }
 
 /** Half the room there is at sea, and how much of the lane it takes to open. */
@@ -138,16 +152,18 @@ export function passage(
     left += PATH_STEP;
     points.push(next.x, next.y, mix(half, Math.max(half, OPEN), smoothstep(0, OPENS, i / 2000)));
   }
-  const end = foot + tall - screen;
-  const there = Math.min(Math.max(last.y - screen * 0.7, end - screen * 0.26), end - 16);
-  return {
+  const way: Passage = {
     lane: new Float32Array(points),
     round,
     turn,
-    there,
-    back: there - screen * 0.1,
-    last: end,
+    bottom: foot + tall,
+    likes: last.y - screen * 0.7,
+    there: 0,
+    back: 0,
+    last: 0,
   };
+  fold(way, screen);
+  return way;
 }
 
 type Phase = "round" | "home";
