@@ -1,9 +1,9 @@
 /**
  * Where a page that glides on after a finger let go of it is in this frame.
  *
- * A phone scrolls without asking the script. While the finger is down iOS tells the script in
- * every frame, but then only every tenth of a second, and a fish kept in its place by that
- * number alone stands still and leaps. Between two reports the place is reckoned from the last
+ * A phone scrolls without asking the script. While Safari folds its bar away or brings it back,
+ * it tells the script only nine times a second, and a fish kept in its place by that number
+ * alone stands still and leaps. Between two reports the place is reckoned from the last
  * one, the speed since the one before and how such a page slows down.
  */
 

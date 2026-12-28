@@ -17,6 +17,7 @@ import { calm, onCalm } from "../motion";
 import { feature } from "../page";
 import { placeOf, travel } from "../travel";
 import { Crossing } from "./crossing";
+import { Glide } from "./glide";
 import { Shore } from "./shore";
 import type { Page } from "../page";
 
@@ -99,6 +100,7 @@ function start(stage: HTMLElement, { signal }: Page): void {
    * just before, and `keep` takes them back there. Above the stage nothing moves.
    */
   let spot: Spot;
+  const glide = new Glide();
 
   const keep = (): void => {
     if (!spot) return;
@@ -108,7 +110,9 @@ function start(stage: HTMLElement, { signal }: Page): void {
       by = stop
         ? box.top + spot.at * step
         : panels[Math.round(spot.at)]!.getBoundingClientRect().top;
-    if (Math.abs(by) >= 1) scrollTo({ top: scrollY + by, behavior: "instant" });
+    if (Math.abs(by) < 1) return;
+    glide.reset();
+    scrollTo({ top: scrollY + by, behavior: "instant" });
   };
 
   const note = (): void => {
@@ -229,13 +233,15 @@ function start(stage: HTMLElement, { signal }: Page): void {
 
   const worth = sparing();
   const frame = (time: number, elapsed: number): void => {
-    const into = scrollY - top;
+    const told = scrollY - top;
+    // The stops outside the first and the last project let a swipe leave; past them nothing snaps.
+    const walks = touch && told > 4 - step && told < step * panels.length - 4;
+    root.toggleAttribute("data-walk", walks);
+    const into = touch ? glide.read(told, elapsed, walks ? step : 0) : told;
     // The bar changes ground when the edge of the water passes its middle.
     const tail = sill ? height - sill + WAITS.depth : last.height * 0.6;
     const under = into > -BAR && into < track.offsetHeight - tail - BAR;
     if (!under) claimGround("stage", undefined);
-    // The stops outside the first and the last project let a swipe leave; past them nothing snaps.
-    root.toggleAttribute("data-walk", touch && into > 4 - step && into < step * panels.length - 4);
     note();
     if (into < -height * 1.3 || into > track.offsetHeight + height * 0.3) {
       lead(elapsed, false);
@@ -389,6 +395,21 @@ function start(stage: HTMLElement, { signal }: Page): void {
   for (const type of ["wheel", "keydown"])
     addEventListener(type, () => (glides = true), { passive: true, signal });
   addEventListener("pointerdown", () => (glides = false), { signal });
+  for (const [type, follow] of [
+    ["touchstart", (y: number, time: number) => glide.hold(y, time)],
+    ["touchmove", (y: number, time: number) => glide.drag(y, time)],
+    ["touchend", (_: number, time: number) => glide.release(time)],
+    ["touchcancel", (_: number, time: number) => glide.release(time)],
+  ] as const)
+    addEventListener(
+      type,
+      ({ touches, timeStamp }) => {
+        // A second finger zooms.
+        if (touches.length > 1) glide.reset();
+        else follow(touches[0]?.clientY ?? 0, timeStamp);
+      },
+      { passive: true, signal },
+    );
 
   onward.addEventListener(
     "click",
