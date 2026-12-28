@@ -66,6 +66,7 @@
 
 .bifrost__shell p {
   margin: 0;
+  white-space: nowrap; /* a paragraph breaks its lines by itself */
   color: var(--fg-2);
 }
 
@@ -84,15 +85,9 @@
   }
 
   .bifrost__shell {
-    font-size: 13px;
+    /* The address and its time are side by side, down to the narrowest phones. */
+    font-size: min(13px, calc(100cqw / 25.4));
     line-height: 20px;
     text-align: left;
-  }
-}
-
-/* The address and its time side by side, down to the narrowest phones. */
-@container (max-width: 340px) {
-  .bifrost__shell {
-    font-size: 11px;
   }
 }
