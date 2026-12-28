@@ -3,7 +3,7 @@
  * stage, which covers the river, and from below the stage to the mouth.
  */
 import { clamp, mix } from "../../clock";
-import type { Course, Job } from "../solve";
+import type { Course, Job, Stone } from "../solve";
 import type { Box, Ground, Plan } from "../survey";
 import { mouthFade, shore } from "./mouth";
 
@@ -20,6 +20,7 @@ export function home(ground: Ground): Plan | undefined {
   const research = find(".research");
   const bend = find('.research [data-reach="bend"]');
   const mouth = find('[data-reach="mouth"]');
+  const prompt = find(".adopt__prompt");
   if (
     !hero ||
     !about ||
@@ -28,7 +29,8 @@ export function home(ground: Ground): Plan | undefined {
     leave === undefined ||
     !research ||
     !bend ||
-    !mouth
+    !mouth ||
+    !prompt
   )
     return undefined;
 
@@ -37,6 +39,7 @@ export function home(ground: Ground): Plan | undefined {
   let side: Job["side"];
   /** How far the last stretch keeps to the left edge before it opens into the mouth. */
   let rim = 0;
+  let bank: Stone | undefined;
   const last = stops.length - 1;
   const inset = track.top + 150;
 
@@ -82,11 +85,21 @@ export function home(ground: Ground): Plan | undefined {
       [width * 0.5, inset, width * 0.75],
     );
     const w = clamp(bend.height * 0.32, 60, 130);
+    // Down the free ground beside the heading, which the edge of the window banks, and out
+    // above the prompt.
+    const free = prompt.top - leave;
+    bank = {
+      left: width + 14,
+      right: width + 400,
+      top: leave + 20,
+      bottom: leave + free * 0.7,
+    };
     lower.push(
       [width * 0.5, leave - 170, width * 0.75],
-      [width * 0.54, leave - 30, width * 0.7],
-      [width * 0.86, leave + 64, width * 0.34],
-      [width + 60, leave + 170, 52],
+      [width * 0.5, leave - 30, width * 0.66],
+      [width * 0.78, leave + free * 0.36, width * 0.32],
+      [width * 0.82, leave + free * 0.62, width * 0.2],
+      [width + 60, leave + free - 15, 52],
       [width + 90, bend.top - 160, 52],
       [width + w * 0.8, bend.top + 10, w],
       [width * 0.7, bend.y - 14, w],
@@ -178,5 +191,6 @@ export function home(ground: Ground): Plan | undefined {
     ],
     cover: [track.top, leave],
     fade: mouthFade(mouth),
+    stones: bank && [bank],
   };
 }
