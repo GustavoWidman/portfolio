@@ -144,10 +144,11 @@ export class Route {
       }
       const opened = smoothstep(0, screen, top);
       const down = mix(opening + 0.04, LOWER, opened);
-      // where all of it is in the window, a little higher up if need be, or else its middle
+      // where all of it is in the window, a little higher up or lower down if need be, or else its middle
       for (const [from, to, all] of [
         [UPPER, down, true],
         [HIGHEST, down, true],
+        [HIGHEST, LOWEST, true],
         [UPPER, down, false],
       ] as const) {
         for (let i = 0; i < end; i++) {
@@ -431,15 +432,19 @@ const PUSH = 46;
 /** Tail first it goes no faster than the water moves it. */
 const SLIP = 0.3;
 /** Seconds until most of a move of the page has reached it. */
-const NOTICE = 0.42;
+const NOTICE = 0.3;
 /**
  * It turns round for a place this far behind it, in body lengths, and sooner for one that goes on
  * away from it: what the page does in the next moment, in seconds, counts as done.
  */
 const BEHIND = 0.7;
 const SOON = 0.2;
+/** It does not turn for a place that comes back to it within so many seconds. */
+const COMES = 0.3;
 /** Where it has no room, or after a fright, it turns for less. */
 const CRAMPED = 0.3;
+/** Out of the room it has, it swims back at least so fast, in body lengths per second. */
+const HASTE = 3;
 /**
  * Turning round it bends into a half circle that reaches this far aside, in body lengths, over the
  * banks of a brook if it has to, and its head comes round so fast, in radians per second.
@@ -447,8 +452,8 @@ const CRAMPED = 0.3;
 const SWEEP = 0.5;
 const AGILE = 7;
 /** A way out of the window is near within so many body lengths, and one it has to turn round for seems so much further. */
-const NEAR = 2.5;
-const TURNED = 0.8;
+const NEAR = 4;
+const TURNED = 2;
 /** Through the surface it goes at least so fast, in body lengths per second. */
 const PLUNGE = 2.6;
 /** It does not come back for a page that goes faster than this share of its best speed. */
@@ -865,12 +870,12 @@ export class Swimmer {
       this.light = 1;
     }
 
-    // Where the window has no room for all of it, it stays where it is, and goes with its water.
-    // When the side of the window cuts it, it swims out of there, or goes under if that is far.
-    const leaves = !rests && !route.roomy(this.#s, this.#facing);
-    const out = leaves ? this.#out(route, top, page) : undefined;
+    // Where the window has no place for all of it, it swims out by the nearest way. If that is far
+    // it goes with its water, and goes under when the side of the window cuts it.
+    const out = rests ? undefined : this.#out(route, top, page);
     const surface = this.#surface;
-    if (leaves && out === undefined && !surface.going) surface.pierce("in");
+    const stuck = !rests && out === undefined && !route.roomy(this.#s, this.#facing);
+    if (stuck && !surface.going) surface.pierce("in");
     const at = (seconds: number): number =>
       route.keep(
         route.goal(this.#noticed + ((top - this.#noticed) / NOTICE) * seconds),
@@ -891,6 +896,7 @@ export class Swimmer {
     // page, or of what is noticed of it; where the window has more room all at once, it does not.
     const goes = rests ? (at(0.015) - at(-0.015)) / 0.03 : 0;
     const pace = goes * this.#flow > 0 || goes * (top - this.#noticed) > 0 ? goes : 0;
+    const comes = rests && !arrives ? at(COMES) - goal : 0;
     const least = rests ? route.least(this.#facing, top) : -Infinity;
     const most = rests ? route.most(this.#facing, top) : Infinity;
     const [from, to] = route.ends(this.#s);
@@ -907,16 +913,20 @@ export class Swimmer {
       const pull = Math.sign(left) * Math.min(far * gain, Math.sqrt(far * length * PUSH * 0.7));
       // One that is ahead of its place lets that come.
       const ahead = pace * left < 0 ? clamp(1 - far / (length * 0.4)) : 1;
-      const want = clamp(pace * 0.9 * ahead + pull, -best, best);
+      const inside = this.#s > least - 1 && this.#s < most + 1;
+      const haste = inside ? 0 : length * HASTE;
+      const wish = Math.sign(left) * Math.max(Math.abs(pull), haste);
+      const want = clamp(pace * 0.9 * ahead + wish, -best, best);
       // A little behind its place it stays where it is; to go anywhere it turns round.
-      const eased = this.#dash < 0.5 && this.#s > least - 1 && this.#s < most + 1;
+      const eased = inside && this.#dash < 0.5;
       const behind = -left * this.#facing;
       const goesOn = Math.max(0, -pace * this.#facing) * SOON;
       if (
         !this.#turning &&
         !surface.going &&
         behind > length * 0.1 &&
-        behind + goesOn > length * (eased ? BEHIND : CRAMPED)
+        behind + goesOn > length * (eased ? BEHIND : CRAMPED) &&
+        behind - comes * this.#facing > length * CRAMPED
       )
         this.#turn(route);
       // It goes where it points.
