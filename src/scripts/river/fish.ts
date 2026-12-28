@@ -42,8 +42,24 @@ function glyph(angle: number, soft: boolean): number {
   return lean < 0.52 ? (soft ? 1 : 0) : lean < 1.32 ? (a < 0 ? 3 : 4) : 5;
 }
 
-/** Writes the marks of a fish into `out` and returns how many. `spine` holds x and y of its `NODES` points. */
-export function paintFish(spine: Float32Array, build: Build, out: Float32Array): number {
+/** The part of a body that is above the water, from the nose (0) to the tail (1), and how soft its ends are. */
+export type Above = [from: number, to: number];
+export const SOFT = 0.1;
+
+/** How much is seen of the body at a place, from nose to tail. */
+export const visible = (s: number, [from, to]: Above): number =>
+  Math.min(1, Math.max(0, Math.min(s - from, to - s) / SOFT + 0.5));
+
+/**
+ * Writes the marks of a fish into `out` and returns how many. `spine` holds x and y of its
+ * `NODES` points.
+ */
+export function paintFish(
+  spine: Float32Array,
+  build: Build,
+  out: Float32Array,
+  above?: Above,
+): number {
   const { length, step, size } = build;
   let count = 0;
   const put = (
@@ -83,7 +99,7 @@ export function paintFish(spine: Float32Array, build: Build, out: Float32Array):
     out[o + 1] = y + (tx / l) * v * length;
     out[o + 2] = angle;
     out[o + 3] = glyph(angle, ((o / MARK) * 7) % 11 < 2);
-    out[o + 4] = ink;
+    out[o + 4] = above ? ink * visible(s, above) : ink;
     out[o + 5] = bold;
     out[o + 6] = size * scale;
     out[o + 7] = warm;

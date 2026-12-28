@@ -2,8 +2,9 @@
  * The sea at the end of a page: tonight's moon, or the sun in the light theme, lying
  * on the swell. The scroll gathers it: scattered over the water while the visitor arrives,
  * whole when the page rests at its end. The salmon that has come down the river with the visitor
- * leaps into it (`river/leap.ts`); here are the splash, its shadow, and the water that parts
- * round it. A pointer leaves rings, and copying the address sends one across the water.
+ * swims on into it (`river/voyage.ts`); here are the water that parts round it, and the drops
+ * where it goes under and comes up. A pointer leaves rings, and copying the address sends one
+ * across the water.
  *
  * It is made while the page is idle, on a canvas of a few pixels that takes its full size
  * when the water is a screen away. Nobody may look at it for a long time, so it is the first to
@@ -50,7 +51,6 @@ const PALETTE = {
     glint: "#f6f1e3",
     ember: "#7fa3a6",
     washed: "#f6f1e3",
-    shadow: "#060c0e",
     wash: 0.24,
     stretch: 1.4,
   },
@@ -60,7 +60,6 @@ const PALETTE = {
     glint: "#e8a24a",
     ember: "#d9704c",
     washed: "#fff1cf",
-    shadow: "#b4ccd1",
     wash: 0.95,
     stretch: 2,
   },
@@ -138,7 +137,7 @@ export async function start(root: HTMLElement): Promise<void> {
   const rings: Ring[] = [];
   const ringData = new Float32Array(RINGS * 4);
   const clearData = new Float32Array(CLEAR * 4);
-  /** The two splashes of a leap: place, seconds since (-1 before), and height. */
+  /** The drops where the salmon goes under, and where it comes up: place, seconds since (-1 before), and height. */
   const bursts = new Float32Array(DROPS.length * 4).fill(-1);
   /** The way the salmon goes: right (1) or left (-1). */
   let lean = 1;
@@ -194,7 +193,6 @@ export async function start(root: HTMLElement): Promise<void> {
       set(at("uGlint"), rgb(own.glint));
       set(at("uEmber"), rgb(own.ember));
       set(at("uWashed"), rgb(own.washed));
-      set(at("uShadow"), rgb(own.shadow));
       set(at("uLine"), deep);
       set(at("uFaint"), pale);
       gl.uniform1f(at("uWash"), own.wash);
@@ -323,7 +321,6 @@ export async function start(root: HTMLElement): Promise<void> {
     gl.uniform4fv(at("uSeg"), guest.segments);
     gl.uniform2fv(at("uRad"), guest.radii);
     gl.uniform4fv(at("uBody"), guest.box);
-    gl.uniform3fv(at("uShade"), guest.shade);
   };
 
   const draw = (time: number): void => {
@@ -358,19 +355,19 @@ export async function start(root: HTMLElement): Promise<void> {
   };
 
   const spraying = (): boolean => bursts[2]! >= 0 || bursts[6]! >= 0;
-  /** Throws up the drops where the salmon leaves the water, or comes back into it. */
+  /** Throws up the drops where the salmon goes under, or comes up. */
   const splash: Sea["splash"] = (which, x, top, way) => {
     const y = top - bottom + height;
-    const falls = which === "in";
-    bursts.set([x, y, 0, falls ? disc.r * 0.85 : disc.r * 0.34], falls ? 4 : 0);
+    const up = which === "out";
+    bursts.set([x, y, 0, disc.r * (up ? 0.4 : 0.2)], up ? 4 : 0);
     lean = way;
-    ring(x, y, falls ? 1.25 : 0.5, falls ? 190 : 110, falls ? 2.6 : 1.6);
-    if (falls) ring(x, y, 0.8, 105, 2.2);
+    ring(x, y, up ? 0.95 : 0.55, up ? 150 : 110, up ? 2.2 : 1.6);
   };
 
   /**
    * Whether what was drawn has come to the screen. Safari compiles the shaders of a new page in
-   * another process and shows nothing meanwhile, though the page goes on: a leap would be missed.
+   * another process and shows nothing meanwhile, though the page goes on: the salmon would swim
+   * over nothing.
    */
   let mark: WebGLSync | null = null;
   let shown = false;
@@ -403,11 +400,7 @@ export async function start(root: HTMLElement): Promise<void> {
       if (bursts[age]! > SPRAY_SECONDS) bursts[age] = -1;
     }
     const busy =
-      scrollY !== scrolled ||
-      Math.abs(gathered - target) > 0.002 ||
-      rings.length > 0 ||
-      Boolean(tide.guest?.aloft) ||
-      spraying();
+      scrollY !== scrolled || Math.abs(gathered - target) > 0.002 || rings.length > 0 || spraying();
     scrolled = scrollY;
     if (due(time, step, busy)) draw(time);
   };

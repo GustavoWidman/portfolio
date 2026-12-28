@@ -9,3 +9,5 @@ export const STRIDE = 8;
 export const BAND = 160;
 /** Distance between two points of the path the fish keeps to. */
 export const PATH_STEP = 8;
+/** Windows narrower than this get the phone's course and its smaller characters. */
+export const NARROW = 900;

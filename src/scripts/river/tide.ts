@@ -1,5 +1,5 @@
 /**
- * What the river and the sea tell each other. Each draws its own water, and the salmon goes
+ * What the river and the sea tell each other. Each draws its own water, and the salmon swims
  * from the one into the other.
  */
 export interface Guest {
@@ -9,17 +9,13 @@ export interface Guest {
   box: Float32Array;
   /** How much of it is seen. */
   light: number;
-  /** Its shadow on the water: how far from the body, and how dark. */
-  shade: Float32Array;
-  /** Out of the water. */
-  aloft: boolean;
 }
 
 export interface Sea {
   /** Whether its water has come to the screen. */
   ready: () => boolean;
-  /** The salmon leaves the water here, on the page, or comes back into it, on its way right (1) or left (-1). */
-  splash: (which: "out" | "in", x: number, y: number, way: number) => void;
+  /** The salmon goes under here, on the page, or comes up, on its way right (1) or left (-1). */
+  splash: (which: "in" | "out", x: number, y: number, way: number) => void;
 }
 
 export const tide: { sea?: Sea | undefined; guest?: Guest | undefined } = {};

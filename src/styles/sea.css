@@ -24,10 +24,22 @@
   opacity: 1;
 }
 
-/* At sea the salmon is above the water and below the text. */
-.foot > .salmon {
-  z-index: auto;
-  opacity: 1;
+/*
+ * At sea the salmon is above the water and below the text. Its layer begins above the sea, since
+ * it comes from there, and ends where the page does, which its canvas would make longer.
+ */
+.pool {
+  position: absolute;
+  inset: -600px 0 0;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.pool canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
 }
 
 .foot:has(.sea) {

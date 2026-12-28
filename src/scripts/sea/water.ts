@@ -26,7 +26,6 @@ uniform sampler2D uSky;
 uniform vec4 uSeg[${SEGMENTS}]; // both ends of its parts
 uniform vec2 uRad[${SEGMENTS}]; // the room they take
 uniform vec4 uBody; // a box around it
-uniform vec3 uShade; // its shadow: how far off, and how dark
 uniform float uTop, uGuest;
 
 // direction, wavelength, reach of its push at rest
@@ -114,13 +113,10 @@ float away(vec2 p) {
   }
   return best;
 }
-/** What is left of the water at a point, which is nothing under the salmon, and how deep in its shadow it is. */
-vec2 under(vec2 p) {
-  if (uGuest < .01) return vec2(1., 0.);
-  p.y += uTop;
-  return vec2(
-    mix(1., smoothstep(.35, 1., away(p)), uGuest),
-    uShade.z * (1. - smoothstep(.3, 1.5, away(p - uShade.xy))));
+/** What is left of the water at a point, which is nothing under the salmon. */
+float under(vec2 p) {
+  if (uGuest < .01) return 1.;
+  return mix(1., smoothstep(.35, 1., away(p + vec2(0., uTop))), uGuest);
 }
 
 /** Light at a point: the reflection, thinner on the faces that turn away, and loose glitter around it. */
@@ -140,16 +136,15 @@ void main() {
 export const GROUND_FRAGMENT = `#version 300 es
 precision highp float;
 ${FIELD}
-uniform vec3 uGround, uDeep, uWashed, uShadow;
+uniform vec3 uGround, uDeep, uWashed;
 uniform float uDpr, uWash;
 out vec4 color;
 void main() {
   vec2 p = vec2(gl_FragCoord.x, uSize.y * uDpr - gl_FragCoord.y) / uDpr;
   Water w = water(p);
-  vec2 left = under(p);
-  float lit = light(p, w) * open(p) * left.x * (1. - left.y);
+  float lit = light(p, w) * open(p) * under(p);
   vec3 c = mix(uGround, uDeep, clamp(.5 - w.swell * .5, 0., 1.));
-  c = mix(mix(c, uWashed, lit * uWash), uShadow, left.y * .8);
+  c = mix(c, uWashed, lit * uWash);
   float a = smoothstep(0., uFade, p.y);
   color = vec4(c * a, a);
 }`;
@@ -172,8 +167,7 @@ void main() {
   float k = float(row);
   Water w = water(p);
   p.y += w.rise;
-  vec2 below = under(p);
-  float bare = open(p), left = below.x * (1. - below.y);
+  float bare = open(p), left = under(p);
   float lit = light(p, water(p)) * bare * left;
   lit = lit * (1. + .35 * uScatter);
 
@@ -215,8 +209,8 @@ void main() {
   color = vec4(vInk.rgb * a, a);
 }`;
 
-/** Drops thrown up where the salmon leaves the water, and where it comes back to it. */
-export const DROPS = [30, 96] as const;
+/** Drops thrown up where the salmon goes under, and where it comes up again. */
+export const DROPS = [22, 56] as const;
 
 /**
  * The water it throws up. Every drop is a character that flies on its own and turns as it

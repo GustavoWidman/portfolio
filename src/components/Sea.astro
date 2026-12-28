@@ -1,14 +1,16 @@
 ---
 /**
  * The water behind the end of every page, empty until its script draws on it, and above it the
- * salmon, once it has come down the river (`src/scripts/river/leap.ts`).
+ * salmon, once it has come down the river (`src/scripts/river/voyage.ts`).
  */
 ---
 
 <div class="sea" data-sea aria-hidden="true">
   <canvas data-blank></canvas>
 </div>
-<canvas class="salmon" data-salmon aria-hidden="true"></canvas>
+<div class="pool" aria-hidden="true">
+  <canvas data-salmon></canvas>
+</div>
 
 <script>
   import { spare } from "../scripts/spare";
