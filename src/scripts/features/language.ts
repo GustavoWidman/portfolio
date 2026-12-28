@@ -137,6 +137,8 @@ async function switchLanguage(lang: string, from = 0): Promise<void> {
   document.dispatchEvent(new Event("languagechange"));
   announce(next.title);
   if (!moves) return;
+  // Gone before another page starts, which would find its features in the copy as well.
+  signal.addEventListener("abort", () => ghost.remove(), { once: true });
   currentPage().signal.addEventListener("abort", () => mine.abort(), { once: true, signal });
 
   ghost.style.top = `${scrollY - place}px`;
