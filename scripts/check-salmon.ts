@@ -7,7 +7,8 @@
  * all the while, but for the moment it takes to turn round in a brook. It swims nose first, turns
  * round no more than once a swipe, in sight, and not for a page that only trembles, does not
  * linger where the side of the window cuts it, is never there or gone from one frame to the next,
- * and is there when the visitor rests.
+ * and is there when the visitor rests. Where the window has no place for it, it does not wait to be
+ * carried off by the page: it swims out, and stays away.
  *
  * At the end they come down slowly, at once or in steps, turn round, go back and forth, and copy
  * the address. The salmon does not turn round before they do. Whatever they do, it keeps its
@@ -258,6 +259,8 @@ const SWIPES = {
   "in a hurry": { from: 0, far: 7, seconds: 1.5, times: 3 },
   "slowly down": { from: 0, far: 7, seconds: 14, times: 1 },
   "slowly up": { from: 7, far: -7, seconds: 14, times: 1 },
+  "a little up": { from: 2.1, far: -0.45, seconds: 0.7, times: 1 },
+  "a little up further down": { from: 6.3, far: -0.45, seconds: 0.7, times: 1 },
 };
 
 /** Turning round it reaches this far over the bank, in body lengths, for so many seconds. */
@@ -276,6 +279,10 @@ const ALREADY = 0.25;
 /** Seconds the side of the window may cut the salmon at a time: as long as it takes to swim in or out. */
 const CUT = 0.75;
 
+/** Where it has no place it may stand still for so many seconds, slower than this in body lengths per second. */
+const STILL = 0.5;
+const STANDS = 0.5;
+
 /** The windows they swipe in. */
 const PAGES = [
   [320, 488],
@@ -289,6 +296,7 @@ let followed = 0;
 let widest = -Infinity;
 let longest = 0;
 let backed = 0;
+let stood = 0;
 for (const [river, bends] of Object.entries(RIVERS))
   for (const [[width, screen], [name, { from, far, seconds, times }], late] of PAGES.flatMap(
     (page) =>
@@ -311,6 +319,7 @@ for (const [river, bends] of Object.entries(RIVERS))
     let back = 0;
     let over = 0;
     let under = 0;
+    let still = 0;
     let lit = 1;
     const was = [0, 0];
     for (let i = 0; i < Math.round((seconds * times + 3) / STEP); i++) {
@@ -344,7 +353,7 @@ for (const [river, bends] of Object.entries(RIVERS))
         !sudden || inside <= NODES * ALREADY,
         `${label}: is suddenly ${lit < 0.5 ? "there" : "gone"} at ${time.toFixed(2)} s`,
       );
-      if (inside > NODES * 0.8 && lit > 0.5 && light <= 0.5) under++;
+      if (i > 0 && inside > NODES * 0.8 && lit > 0.5 && light <= 0.5) under++;
       lit = light;
       if (looks * looked < 0) turned++;
       // How fast its middle goes the way its nose points, in body lengths per second.
@@ -353,7 +362,11 @@ for (const [river, bends] of Object.entries(RIVERS))
       const [ax, ay] = [spine[0]! - spine.at(-2)!, spine[1]! - spine.at(-1)!];
       const ahead =
         ((x - was[0]!) * ax + (y - was[1]!) * ay) / (Math.hypot(ax, ay) || 1) / STEP / length;
+      const speed = Math.hypot(x - was[0]!, y - was[1]!) / STEP / length;
       [was[0], was[1]] = [x, y];
+      still = seen && !route.rests(top) && speed < STANDS ? still + STEP : 0;
+      stood = Math.max(stood, still);
+      assert.ok(still < STILL, `${label}: stands where it has no place at ${time.toFixed(2)} s`);
       back = seen && i > 0 && ahead < -DRIFTS && ahead > -SPEEDS ? back - ahead * STEP : 0;
       backed = Math.max(backed, back);
       assert.ok(back < BACK, `${label}: swims tail first at ${time.toFixed(2)} s`);
@@ -369,8 +382,10 @@ for (const [river, bends] of Object.entries(RIVERS))
           `${label}: ${out.toFixed(0)} px out of the river at ${time.toFixed(2)} s`,
         );
       }
-      if (time > seconds * times + 2.8 && route.rests(top))
+      if (time < seconds * times + 2.8) continue;
+      if (route.rests(top))
         assert.ok(inside > NODES * 0.8 && light === 1, `${label}: is not there at the end`);
+      else assert.ok(!seen, `${label}: is still there at the end`);
     }
     assert.equal(under, 0, `${label}: goes under in the middle of its river`);
     assert.ok(
@@ -579,7 +594,7 @@ for (const [screen, tall] of [
 assert.ok(stale < shown * 0.005, `a canvas moves in sight in ${stale} of ${shown} frames`);
 
 console.log(
-  `${followed} frames on the way down a page, never further than ${widest.toFixed(0)} px over the bank, cut by a side for ${longest.toFixed(2)} s, tail first for ${backed.toFixed(2)} of its length`,
+  `${followed} frames on the way down a page, never further than ${widest.toFixed(0)} px over the bank, cut by a side for ${longest.toFixed(2)} s, tail first for ${backed.toFixed(2)} of its length, still without a place for ${stood.toFixed(2)} s`,
 );
 console.log(
   `${count} frames at the end of a page, at most ${quickest.toFixed(0)} px in one of them, never nearer to the light than ${clear.toFixed(0)} px`,
