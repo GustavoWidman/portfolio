@@ -283,7 +283,7 @@ for (const [width, screen] of [
 
 let count = 0;
 let quickest = 0;
-for (const [width, screen] of [
+const WINDOWS = [
   [320, 568],
   [375, 553],
   [393, 690],
@@ -297,7 +297,8 @@ for (const [width, screen] of [
   [1920, 1080],
   [2560, 1440],
   [844, 390],
-] as const)
+] as const;
+for (const [width, screen] of WINDOWS)
   for (const [name, visit] of Object.entries(VISITS))
     for (const greets of [false, true]) {
       const label = `${name}, ${width}x${screen}${greets ? ", copying the address" : ""}`;
@@ -359,6 +360,30 @@ for (const [width, screen] of [
       } else if (rests > 1) assert.equal(fish.away, undefined, `${label}: does not come back`);
       assert.ok(out < 9, `${label}: leaps ${out} times`);
     }
+// The page jumps to its top while the salmon is in the air: it does not fall down the whole page.
+for (const [width, screen] of WINDOWS)
+  for (const aloft of [2, 6, 12, 24]) {
+    const label = `to the top after ${aloft} frames in the air, ${width}x${screen}`;
+    Object.assign(globalThis, { innerWidth: width, innerHeight: screen });
+    const { route, length, end } = river(width, screen, Math.max(screen, 420));
+    const fish = new Swimmer(length);
+    let top = end - screen * 1.6;
+    fish.place(route, top);
+    for (let i = 0, flown = 0, before = Infinity; i < 400; i++) {
+      top = flown > aloft ? 0 : Math.min(end, top + screen / 40);
+      fish.swim(route, { time: i * STEP, step: STEP, top });
+      if (fish.away?.aloft) flown++;
+      const y = fish.spine[1]!;
+      const seen = top === 0 && y > 0 && y < screen && fish.light > 0.12;
+      assert.ok(
+        !seen || y - before < length * 0.32,
+        `${label}: falls ${(y - before).toFixed(0)} px`,
+      );
+      before = seen ? y : Infinity;
+      if (i === 399) assert.ok(seen && !fish.away, `${label}: is not back in its river`);
+    }
+  }
+
 console.log(
   `${followed} frames on the way down a page, never further than ${widest.toFixed(0)} px over the bank`,
 );

@@ -50,6 +50,8 @@ const NEARER = 0.24;
 /** Speed in the sea, in body lengths per second: at ease, and on the way back. */
 const EASE = 0.5;
 const HASTE = 3.4;
+/** A leap that would end this many windows away from the page is over: the page has jumped. */
+const LOST = 2.5;
 /** Seconds out of sight after it went in. */
 const UNDER = 0.35;
 
@@ -187,8 +189,10 @@ export class Voyage {
    * the river.
    */
   step(top: number, even: number, screen: number, step: number): boolean {
-    if (this.phase === "air") this.#fly(even, step);
-    else if (this.phase === "under") this.#dive(step);
+    if (this.phase === "air") {
+      if (Math.abs(this.#to.y - top) > screen * LOST) this.phase = "home";
+      else this.#fly(even, step);
+    } else if (this.phase === "under") this.#dive(step);
     else this.#swim(top, screen, step);
     return this.phase !== "home";
   }
