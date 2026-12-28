@@ -42,6 +42,7 @@ function start(stage: HTMLElement, { signal }: Page): void {
   const section = track.closest("section")!;
   const panels = [...stage.querySelectorAll<HTMLElement>("[data-panel]")];
   const names = [...stage.querySelectorAll<HTMLAnchorElement>("[data-stage-name]")];
+  const row = stage.querySelector<HTMLElement>("[data-names]")!;
   const mark = stage.querySelector<HTMLElement>("[data-names-mark]")!;
   const touch = matchMedia("(pointer: coarse)").matches;
   const pace = touch ? TOUCH : WHEEL;
@@ -115,27 +116,30 @@ function start(stage: HTMLElement, { signal }: Page): void {
     track.querySelectorAll<HTMLElement>("[data-stop]").forEach((mark, i) => {
       mark.style.top = `${(i - 1) * step}px`;
     });
-    point();
+    point("instant");
     front = -1;
   };
 
-  /** Puts the mark under the name of the project on stage. */
-  const point = (): void => {
+  /** Puts the mark under the name of the project on stage, and the name in the middle of its row. */
+  const point = (behavior: ScrollBehavior): void => {
     const link = names[current];
     if (!link) return;
     const room = parseFloat(getComputedStyle(link).paddingLeft);
     mark.style.setProperty("--x", `${link.offsetLeft + room}px`);
     mark.style.setProperty("--w", `${link.offsetWidth - room * 2}`);
+    const left = link.offsetLeft - (row.clientWidth - link.offsetWidth) / 2;
+    row.scrollTo({ left, behavior });
   };
 
   const name = (i: number): void => {
     if (i === current) return;
+    const behavior = current < 0 ? "instant" : "smooth";
     current = i;
     names.forEach((link, j) => {
       if (i === j) link.setAttribute("aria-current", "true");
       else link.removeAttribute("aria-current");
     });
-    point();
+    point(behavior);
     stage.dataset.at = panels[i]?.id;
   };
 
