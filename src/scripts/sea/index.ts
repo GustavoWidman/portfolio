@@ -1,9 +1,9 @@
 /**
  * The sea at the end of a page: tonight's moon, or the sun in the light theme, lying
  * on the swell. The scroll gathers it: scattered over the water while the visitor arrives,
- * whole when the page rests at its end. The salmon has come down the river with the visitor:
- * once they are there it leaps over the reflection and goes under with a splash. A pointer
- * leaves rings, and copying the address sends one across the water and the salmon up again.
+ * whole when the page rests at its end. The salmon that has come down the river with the visitor
+ * leaps into it (`river/leap.ts`); here are the splash, its shadow, and the water that parts
+ * round it. A pointer leaves rings, and copying the address sends one across the water.
  *
  * It is made while the page is idle, on a canvas of a few pixels that takes its full size
  * when the water is a screen away. Nobody may look at it for a long time, so it is the first to
@@ -19,15 +19,15 @@ import { fadeOver } from "../dusk";
 import { claimGround } from "../ground";
 import { calm, onCalm } from "../motion";
 import { cell as cellFor, inks, NARROW } from "../river/look";
+import { tide } from "../river/tide";
 import { onSight } from "../sight";
 import { breather, idler } from "../spare";
+import { lightOf } from "./light";
 import { DISC, moonDisc, sunDisc } from "./moon";
 import {
   CLEAR,
   DROPS,
   DROPS_VERTEX,
-  FISH,
-  FISH_VERTEX,
   GLYPH_FRAGMENT,
   GLYPH_VERTEX,
   GROUND_FRAGMENT,
@@ -37,6 +37,7 @@ import {
   WATER_GLYPHS,
 } from "./water";
 import type { Program } from "../art/link";
+import type { Sea } from "../river/tide";
 import type { Theme } from "../features/theme";
 
 type Color = readonly [number, number, number];
@@ -49,6 +50,7 @@ const PALETTE = {
     glint: "#f6f1e3",
     ember: "#7fa3a6",
     washed: "#f6f1e3",
+    shadow: "#060c0e",
     wash: 0.24,
     stretch: 1.4,
   },
@@ -58,20 +60,14 @@ const PALETTE = {
     glint: "#e8a24a",
     ember: "#d9704c",
     washed: "#fff1cf",
+    shadow: "#b4ccd1",
     wash: 0.95,
     stretch: 2,
   },
 } as const;
 /** The moment shown while motion is off. */
 const STILL_TIME = 41.5;
-/** The leap from the nose out of the water to the tail back in it. */
-const LEAP_SECONDS = 1.45;
-/** How long the page rests at its end before that. */
-const REST_SECONDS = 0.45;
-/** The visitor has been away from the end once less than this of the light was gathered. */
-const LEFT = 0.4;
-/** How high the salmon goes, in radii of the light, and what pulls the drops down, in pixels. */
-const RISE = 1.2;
+/** What pulls the drops down, in pixels. */
 const PULL = 1050;
 /** Longer than any drop is in the air. */
 const SPRAY_SECONDS = 1.3;
@@ -112,7 +108,6 @@ export async function start(root: HTMLElement): Promise<void> {
 
   let ground: Program;
   let glyphs: Program;
-  let fish: Program;
   let drops: Program;
   let atlas: WebGLTexture;
   /** Size of the characters on the atlas, in device pixels. */
@@ -133,14 +128,6 @@ export async function start(root: HTMLElement): Promise<void> {
   let travel = 1;
   let disc = { x: 0, y: 0, r: 100 };
   let gathered = 0;
-  /** How far the leap is, from 0 to 1, or -1. */
-  let leap = -1;
-  /** To the right (1) or to the left (-1). */
-  let ahead = 1;
-  /** How far along its curve the nose is when the tail is under water, which it enters at 1. */
-  let under = 1.3;
-  /** How long the page has been at its end, or -1 after the leap until the visitor leaves. */
-  let rested = 0;
   /** Within a screen of the window, or it has been: the canvas has its full size. */
   let near = false;
   let visible = false;
@@ -153,9 +140,11 @@ export async function start(root: HTMLElement): Promise<void> {
   const clearData = new Float32Array(CLEAR * 4);
   /** The two splashes of a leap: place, seconds since (-1 before), and height. */
   const bursts = new Float32Array(DROPS.length * 4).fill(-1);
+  /** The way the salmon goes: right (1) or left (-1). */
+  let lean = 1;
 
   const each = (run: (at: Program["at"]) => void): void => {
-    for (const program of [ground, glyphs, fish, drops]) {
+    for (const program of [ground, glyphs, drops]) {
       program.use();
       run(program.at);
     }
@@ -196,7 +185,7 @@ export async function start(root: HTMLElement): Promise<void> {
   const colours = (): void => {
     const theme = resolveTheme();
     const own = PALETTE[theme];
-    const { deep, pale, salmon } = inks();
+    const { deep, pale } = inks();
     // A program ignores the colours it has no place for.
     const set = (at: WebGLUniformLocation | null, color: Color): void => gl.uniform3f(at, ...color);
     each((at) => {
@@ -205,9 +194,9 @@ export async function start(root: HTMLElement): Promise<void> {
       set(at("uGlint"), rgb(own.glint));
       set(at("uEmber"), rgb(own.ember));
       set(at("uWashed"), rgb(own.washed));
+      set(at("uShadow"), rgb(own.shadow));
       set(at("uLine"), deep);
       set(at("uFaint"), pale);
-      set(at("uSalmon"), salmon);
       gl.uniform1f(at("uWash"), own.wash);
       gl.uniform4f(at("uDisc"), disc.x, disc.y, disc.r, own.stretch);
     });
@@ -258,26 +247,13 @@ export async function start(root: HTMLElement): Promise<void> {
         i * 4,
       );
     });
-    // The reflection takes the open water above the address, in the last screen of the page.
     // Not `innerHeight`, which changes as a phone's browser folds its bars.
     const screen = Math.min(
       parseFloat(getComputedStyle(foot).minHeight) || innerHeight,
       foot.offsetHeight,
     );
-    const top = height - screen + 64;
-    const address = foot.querySelector("[data-copy-mail]")!.getBoundingClientRect().top - box.top;
-    const room = address - top;
-    if (room > 200) {
-      const r = small ? Math.min(width * 0.37, room * 0.4) : Math.min(width * 0.18, room * 0.44);
-      disc = {
-        x: small ? width - r * 1.32 : width - Math.max(r * 1.45, width * 0.25),
-        y: top + room * (small ? 0.45 : 0.5),
-        r,
-      };
-    } else {
-      const r = screen * 0.3;
-      disc = { x: width - r * 1.5, y: height - screen * 0.5, r };
-    }
+    const { x, y, r } = lightOf(foot);
+    disc = { x, y: y + height - foot.offsetHeight, r };
     bottom = scrollY + box.bottom;
     travel = screen * 0.92;
 
@@ -297,32 +273,9 @@ export async function start(root: HTMLElement): Promise<void> {
     });
     glyphs.use();
     gl.uniform1f(glyphs.at("uBox"), font * 1.24);
-    fish.use();
-    const length = Math.max(110, disc.r * 0.82);
-    gl.uniform1f(fish.at("uBox"), Math.max(11, length * 0.075));
-    gl.uniform1f(fish.at("uLength"), length);
     drops.use();
     gl.uniform1f(drops.at("uBox"), font * 1.24);
-    aim(length);
     colours();
-  };
-
-  /** Lays the curve of the leap over the light, away from the side the salmon came in on. */
-  const aim = (length = Math.max(110, disc.r * 0.82)): void => {
-    const { x, y, r } = disc;
-    const inside = (at: number): number => clamp(at, width * 0.06, width * 0.94);
-    const from = [inside(x - ahead * r * (ahead > 0 ? 1.45 : 0.85)), y + r * 0.52] as const;
-    const to = [inside(x + ahead * r * (ahead > 0 ? 0.5 : 1.35)), y + r * 0.6] as const;
-    const bend = [(from[0] + to[0]) / 2, y - r * (RISE * 2 - 0.56)] as const;
-    under = 1 + (length / (2 * Math.hypot(to[0] - bend[0], to[1] - bend[1]))) * 1.06;
-    fish.use();
-    gl.uniform2f(fish.at("uFrom"), ...from);
-    gl.uniform2f(fish.at("uBend"), ...bend);
-    gl.uniform2f(fish.at("uTo"), ...to);
-    drops.use();
-    gl.uniform2f(drops.at("uLean"), ahead, PULL * unit);
-    // Drops in the air stay there when the page is measured again.
-    bursts.set([...from, bursts[2]!, r * 0.34, ...to, bursts[6]!, r * 0.85]);
   };
 
   const reflections = async (): Promise<Record<Theme, Uint8Array>> => {
@@ -335,13 +288,12 @@ export async function start(root: HTMLElement): Promise<void> {
       link(gl, [
         [GROUND_VERTEX, GROUND_FRAGMENT],
         [GLYPH_VERTEX, GLYPH_FRAGMENT],
-        [FISH_VERTEX, GLYPH_FRAGMENT],
         [DROPS_VERTEX, GLYPH_FRAGMENT],
       ]),
       discs ?? reflections(),
     ]);
     if (signal.aborted) return;
-    [ground, glyphs, fish, drops] = programs as [Program, Program, Program, Program];
+    [ground, glyphs, drops] = programs as [Program, Program, Program];
     atlas = texture(0);
     cut = 0;
     skies = { dark: texture(1), light: texture(1) };
@@ -353,9 +305,9 @@ export async function start(root: HTMLElement): Promise<void> {
     measure();
     ready = true;
     // The first draw makes the browser finish the shaders, better before the water is in sight.
-    leap = 0;
+    bursts[2] = 0;
     draw(STILL_TIME);
-    leap = -1;
+    bursts[2] = -1;
   };
 
   const water = ({ use, at }: Program, time: number, scatter: number): void => {
@@ -363,6 +315,15 @@ export async function start(root: HTMLElement): Promise<void> {
     gl.uniform1f(at("uTime"), time);
     gl.uniform1f(at("uScatter"), scatter);
     gl.uniform4fv(at("uRing"), ringData);
+    // The body is told on the page; this water begins `height` above the end of it.
+    const { guest } = tide;
+    gl.uniform1f(at("uTop"), bottom - height);
+    gl.uniform1f(at("uGuest"), guest?.light ?? 0);
+    if (!guest) return;
+    gl.uniform4fv(at("uSeg"), guest.segments);
+    gl.uniform2fv(at("uRad"), guest.radii);
+    gl.uniform4fv(at("uBody"), guest.box);
+    gl.uniform3fv(at("uShade"), guest.shade);
   };
 
   const draw = (time: number): void => {
@@ -383,14 +344,9 @@ export async function start(root: HTMLElement): Promise<void> {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     water(glyphs, time, scatter);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, columns * rows);
-    if (leap >= 0) {
-      fish.use();
-      gl.uniform1f(fish.at("uTime"), time);
-      gl.uniform1f(fish.at("uNose"), leap * under);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, FISH[0] * FISH[1]);
-    }
-    if (leap >= 0 || spraying()) {
+    if (spraying()) {
       water(drops, time, scatter);
+      gl.uniform2f(drops.at("uLean"), lean, PULL * unit);
       gl.uniform4fv(drops.at("uBurst"), bursts);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, DROPS[0] + DROPS[1]);
     }
@@ -402,20 +358,14 @@ export async function start(root: HTMLElement): Promise<void> {
   };
 
   const spraying = (): boolean => bursts[2]! >= 0 || bursts[6]! >= 0;
-  /** Throws up the drops where the salmon leaves the water (0) or goes back into it (1). */
-  const splash = (which: 0 | 1): void => {
-    const [x, y] = bursts.subarray(which * 4);
-    bursts[which * 4 + 2] = 0;
-    ring(x!, y!, which ? 1.25 : 0.5, which ? 190 : 110, which ? 2.6 : 1.6);
-    if (which) ring(x!, y!, 0.8, 105, 2.2);
-  };
-  const jump = (): void => {
-    if (leap >= 0 || spraying()) return;
-    const salmon = document.querySelector("[data-salmon]")?.getBoundingClientRect();
-    ahead = salmon && salmon.left + salmon.width / 2 > innerWidth / 2 ? -1 : 1;
-    aim();
-    leap = 0;
-    splash(0);
+  /** Throws up the drops where the salmon leaves the water, or comes back into it. */
+  const splash: Sea["splash"] = (which, x, top, way) => {
+    const y = top - bottom + height;
+    const falls = which === "in";
+    bursts.set([x, y, 0, falls ? disc.r * 0.85 : disc.r * 0.34], falls ? 4 : 0);
+    lean = way;
+    ring(x, y, falls ? 1.25 : 0.5, falls ? 190 : 110, falls ? 2.6 : 1.6);
+    if (falls) ring(x, y, 0.8, 105, 2.2);
   };
 
   /**
@@ -423,7 +373,9 @@ export async function start(root: HTMLElement): Promise<void> {
    * another process and shows nothing meanwhile, though the page goes on: a leap would be missed.
    */
   let mark: WebGLSync | null = null;
+  let shown = false;
   const inSight = (): boolean => {
+    if (shown) return true;
     if (!mark) {
       mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       gl.flush();
@@ -432,8 +384,9 @@ export async function start(root: HTMLElement): Promise<void> {
     if (gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
     gl.deleteSync(mark);
     mark = null;
-    return true;
+    return (shown = true);
   };
+  tide.sea = { ready: () => stop !== undefined && inSight(), splash };
 
   const frame = (time: number, step: number): void => {
     const target = smoothstep(0, 1, 1 - (bottom - innerHeight - scrollY) / travel);
@@ -445,29 +398,15 @@ export async function start(root: HTMLElement): Promise<void> {
       one.age += step;
       if (one.age >= one.life) rings.splice(i, 1);
     }
-    if (leap >= 0) {
-      const before = leap * under;
-      leap += step / LEAP_SECONDS;
-      if (before < 1 && leap * under >= 1) splash(1);
-      if (leap >= 1) leap = -1;
-    }
     for (const age of [2, 6]) {
       if (bursts[age]! >= 0) bursts[age]! += step;
       if (bursts[age]! > SPRAY_SECONDS) bursts[age] = -1;
-    }
-    if (target < LEFT) rested = 0;
-    else if (rested >= 0 && target > 0.98) {
-      rested += step;
-      if (rested > REST_SECONDS && inSight()) {
-        rested = -1;
-        jump();
-      }
     }
     const busy =
       scrollY !== scrolled ||
       Math.abs(gathered - target) > 0.002 ||
       rings.length > 0 ||
-      leap >= 0 ||
+      Boolean(tide.guest?.aloft) ||
       spraying();
     scrolled = scrollY;
     if (due(time, step, busy)) draw(time);
@@ -475,7 +414,7 @@ export async function start(root: HTMLElement): Promise<void> {
 
   const sync = (): void => {
     const moving = visible && !calm();
-    if (moving) stop ??= onFrame(frame, 2);
+    if (moving) stop ??= onFrame(frame, 4);
     else {
       stop?.();
       stop = undefined;
@@ -483,7 +422,7 @@ export async function start(root: HTMLElement): Promise<void> {
       if (calm()) {
         gathered = 1;
         rings.length = 0;
-        leap = bursts[2] = bursts[6] = -1;
+        bursts[2] = bursts[6] = -1;
         requestAnimationFrame(() => calm() && draw(STILL_TIME));
       }
     }
@@ -497,6 +436,7 @@ export async function start(root: HTMLElement): Promise<void> {
   const lost = (): void => {
     ready = false;
     stop?.();
+    tide.sea = undefined;
     life.abort();
     claimGround("sea", undefined);
     root.removeAttribute("data-live");
@@ -594,7 +534,6 @@ export async function start(root: HTMLElement): Promise<void> {
     const { x, y } = (event as CustomEvent<{ x: number; y: number }>).detail;
     rings.length = Math.min(rings.length, RINGS - 3);
     ring(...place(x, y), 1.5, 430, 3.2);
-    jump();
   };
   document.addEventListener("mailcopied", copied, { signal });
 }

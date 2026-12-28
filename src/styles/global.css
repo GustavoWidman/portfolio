@@ -790,6 +790,7 @@ html:not(.js) .bar__search {
 /* ------------------------------------------------------------ end of the page */
 .foot {
   position: relative;
+  overflow-x: clip; /* the salmon swims up to the edge */
   outline: none;
   /* A link to it rests at the end of the page. */
   scroll-margin-top: 0;
