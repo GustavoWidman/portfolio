@@ -15,12 +15,10 @@ interface Bar {
 interface Props {
   bars: readonly Bar[];
   caption: string;
-  /** The caption where there is little room. */
-  short: string;
   lang: Language;
 }
 
-const { bars, caption, short, lang } = Astro.props;
+const { bars, caption, lang } = Astro.props;
 const longest = Math.max(...bars.map(({ value }) => value));
 ---
 
@@ -40,8 +38,5 @@ const longest = Math.max(...bars.map(({ value }) => value));
       ))
     }
   </ul>
-  <figcaption>
-    <span class="bars__long">{caption}</span>
-    <span class="bars__short">{short}</span>
-  </figcaption>
+  <figcaption>{caption}</figcaption>
 </figure>

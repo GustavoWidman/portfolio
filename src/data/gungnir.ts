@@ -78,10 +78,7 @@ export const ranked = (scores: readonly number[]): number[] =>
   scores.map((_, i) => i).sort((a, b) => scores[b]! - scores[a]!);
 
 export const GUNGNIR_WORDS = {
-  caption: both(
-    "the gungnir index of each language. 100 is the average language, higher is better.",
-    "o índice gungnir de cada linguagem. 100 é a linguagem média, e mais alto é melhor.",
-  ),
+  caption: both("gungnir index, where 100 is the average", "índice gungnir, em que 100 é a média"),
   all: both("all nine", "os nove"),
   model: both("model", "modelo"),
 };

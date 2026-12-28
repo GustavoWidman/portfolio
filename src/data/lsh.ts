@@ -9,7 +9,12 @@
 import { both } from "./types";
 import type { Localized } from "./types";
 
-export const CPUS = ["apple m6", "intel i9", "amd epyc"];
+/** A cpu that was held at a clock says so. */
+export const CPUS: { name: string; ghz?: number }[] = [
+  { name: "apple m6" },
+  { name: "intel i9", ghz: 3 },
+  { name: "amd epyc", ghz: 3 },
+];
 
 /** Several messages at once, side by side in the vector registers of the core. */
 type Lanes = 2 | 4 | 8;
@@ -57,10 +62,11 @@ export function ranked(cpu: number): number[] {
     .toSorted((a, b) => flow(b) - flow(a));
 }
 
-export const LSH_WORDS = {
-  caption: both(
-    "an arm of the river is as wide as what one core hashes in a second with lsh-256, in messages of 1 mib. “4 at once” is four messages side by side in the core's vector registers. the i9 and the epyc run at 3 ghz.",
-    "cada braço do rio tem a largura do que um núcleo processa por segundo com lsh-256, em mensagens de 1 mib. “4 por vez” são quatro mensagens lado a lado nos registradores vetoriais do núcleo. o i9 e o epyc rodam a 3 ghz.",
-  ),
-  cpu: both("cpu", "cpu"),
-};
+/** What was measured: the hash, the core and the messages, of which some take several at once. */
+export function measured(cpu: number): Localized {
+  const { ghz } = CPUS[cpu]!;
+  return both(
+    `lsh-256, one core${ghz ? ` at ${ghz} ghz` : ""}, messages of 1 mib`,
+    `lsh-256, um núcleo${ghz ? ` a ${ghz} ghz` : ""}, mensagens de 1 mib`,
+  );
+}

@@ -64,18 +64,9 @@
   line-height: 18px;
 }
 
-.bars__short {
-  display: none;
-}
-
 @container (max-width: 560px) {
-  .bars__long,
   .bars .bars__extra {
     display: none;
-  }
-
-  .bars__short {
-    display: inline;
   }
 
   .bars li {

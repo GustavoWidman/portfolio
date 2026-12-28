@@ -80,14 +80,14 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
   const words = JSON.parse(root.dataset.words!) as PhoebeWords;
   const say = (key: Saying, values: Values, aloud: boolean): void => {
     const counted = { ...values, up: words.count[values.up]!, all: words.count[values.all]! };
-    const [a, b] = words[key].map((text) => fill(text, counted)) as [string, string];
+    const [a, b = ""] = words[key].map((text) => fill(text!, counted)) as [string, string?];
     if (first.textContent !== a) {
       first.textContent = a;
       then.textContent = b;
       note.toggleAttribute("data-alert", key === "down" || key === "alone");
       settle(note);
     }
-    if (aloud) speak(`${a} ${b}`);
+    if (aloud) speak(`${a} ${b}`.trim());
   };
 
   let model!: Nodes;

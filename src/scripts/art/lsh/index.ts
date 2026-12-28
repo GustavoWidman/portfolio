@@ -5,7 +5,7 @@
  * hurries when the page scrolls on faster than it runs.
  */
 import { formatNumber } from "../../../data/format";
-import { manner, ranked, STREAMS } from "../../../data/lsh";
+import { manner, measured, ranked, STREAMS } from "../../../data/lsh";
 import { clamp, damp, smoothstep } from "../../clock";
 import type { MountArt } from "../art";
 import { monoReady, rgb, token } from "../ink";
@@ -42,6 +42,7 @@ export const mount: MountArt = async (root, env) => {
   const list = field.querySelector("ol")!;
   const canvas = field.querySelector("canvas")!;
   const cpus = [...root.querySelectorAll<HTMLButtonElement>("[data-cpu]")];
+  const caption = root.querySelector("figcaption")!;
   const family = await monoReady();
   const gl = webgl(canvas, { alpha: true, antialias: false, depth: false });
   if (!gl) throw new Error("no webgl2");
@@ -102,6 +103,7 @@ export const mount: MountArt = async (root, env) => {
     cpu = next;
     order = ranked(cpu);
     cpus.forEach((name, i) => name.setAttribute("aria-pressed", String(i === cpu)));
+    caption.textContent = measured(cpu)[env.lang];
     rows.forEach(({ element, manner: how }, i) => {
       element.hidden = !flowOf(i);
       how.textContent = manner(STREAMS[i]!, cpu)?.[env.lang] ?? "";

@@ -1,7 +1,7 @@
 import type { Localized } from "./types";
 
-/** A message in two parts. `{dead}`, `{teller}`, `{up}` and `{all}` are filled in by the script. */
-export type Note = [first: string, then: string];
+/** A message in one or two parts. `{dead}`, `{teller}`, `{up}` and `{all}` are filled in by the script. */
+export type Note = [first: string, then?: string];
 
 export interface PhoebeWords {
   whole: Note;
@@ -22,7 +22,7 @@ export const PHOEBE: Localized<{ about: string; node: string; live: PhoebeWords 
       "a model of the nodes. every one of them shows the same cpu chart, because each keeps a full copy. when one goes down, another one tells.",
     node: "node",
     live: {
-      whole: ["the same cpu chart on every node.", "each one keeps a full copy."],
+      whole: ["the same cpu chart on every node."],
       some: ["{up} of {all} left.", "nothing is lost."],
       one: ["one of {all} left.", "the chart is still here."],
       down: ["node {dead} is down.", "told by node {teller}."],
@@ -38,7 +38,7 @@ export const PHOEBE: Localized<{ about: string; node: string; live: PhoebeWords 
       "um modelo dos nós. todos mostram o mesmo gráfico de cpu, porque cada um guarda uma cópia completa. quando um cai, outro avisa.",
     node: "nó",
     live: {
-      whole: ["o mesmo gráfico de cpu em todos os nós.", "cada um guarda uma cópia completa."],
+      whole: ["o mesmo gráfico de cpu em todos os nós."],
       some: ["sobraram {up} de {all}.", "nada se perdeu."],
       one: ["sobrou um de {all}.", "o gráfico continua aqui."],
       down: ["o nó {dead} caiu.", "quem avisou foi o nó {teller}."],

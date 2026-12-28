@@ -28,7 +28,7 @@ export const home = {
     },
     adopt: {
       title: "anything here for you?",
-      lead: "give this to your agent. it reads what i've built and how, looks at what you have, and tells you what is worth taking.",
+      lead: "give this to your agent.",
       prompt: `read ${SITE_URL}/llms.txt and open the projects listed under "work" in it: the readmes, the docs, the tests, the benchmarks. then get to know what i have here: the code, the infrastructure, the tools i use and the way i work.
 
 then tell me two things.
