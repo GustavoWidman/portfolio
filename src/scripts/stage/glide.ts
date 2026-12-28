@@ -104,6 +104,8 @@ export class Glide {
     this.#gone += elapsed;
     this.#off *= Math.exp(-elapsed / FORGIVES);
     this.#step = step;
+    // Past the last stop nothing holds the page any more, wherever it was on its way to.
+    if (!step) this.#loose = false;
     const way = told - this.#told;
     if (way !== 0) this.#hear(told, Math.abs(way) < (step || innerHeight));
     else if (this.#since > PATIENCE) {
