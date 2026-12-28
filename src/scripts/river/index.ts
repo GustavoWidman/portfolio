@@ -244,7 +244,7 @@ async function start(
   /** Tells the water where the body is. */
   const embody = (shift: number): void => {
     const { segments, radii, box } = scene;
-    const { spine, away } = fish;
+    const { spine, away, above } = fish;
     const length = fish.length * (away?.grown ?? 1);
     let left = Infinity;
     let high = Infinity;
@@ -271,7 +271,7 @@ async function start(
     // The water closes over what is under it.
     for (let i = 0; i < SEGMENTS * 2; i++) {
       const node = (i + 1) >> 1;
-      const left = fish.light * (away ? visible(node / SEGMENTS, away.above) : 1);
+      const left = fish.light * (above ? visible(node / SEGMENTS, above) : 1);
       if (left < 1) radii[i] = Math.max(0.5, radii[i]! * left);
     }
   };
@@ -298,7 +298,7 @@ async function start(
       sea,
       from: sea ? flow.plan.height + rise : -flow.shift,
       grown: away?.grown ?? 1,
-      above: away?.above,
+      above: fish.above,
     });
     tide.guest = sea ? guest : undefined;
     guest.light = light;
