@@ -8,7 +8,7 @@
     "build": "ASTRO_TELEMETRY_DISABLED=1 astro build",
     "check": "ASTRO_TELEMETRY_DISABLED=1 astro check",
     "check:glide": "bun scripts/check-glide.ts",
-    "check:leap": "bun scripts/check-leap.ts",
+    "check:salmon": "bun scripts/check-salmon.ts",
     "check:headings": "bun scripts/check-heading-ids.ts",
     "check:dates": "bun scripts/check-publication-dates.ts && TZ=UTC bun scripts/check-publication-dates.ts",
     "check:meta": "bun scripts/check-metadata.ts",
