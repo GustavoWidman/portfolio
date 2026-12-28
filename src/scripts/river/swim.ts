@@ -14,8 +14,10 @@ import { clamp, damp, mix, smoothstep } from "../clock";
 import { between, Chain, LEAD } from "./chain";
 import { NODES } from "./fish";
 import { PATH_STEP } from "./format";
+import { Surface } from "./surface";
 import { tide } from "./tide";
 import { Voyage } from "./voyage";
+import type { Above } from "./fish";
 import type { Passage } from "./voyage";
 
 interface Bed {
@@ -427,11 +429,17 @@ const BEHIND = 0.7;
 const SOON = 0.2;
 /** Where it has no room, or after a fright, it turns for less. */
 const CRAMPED = 0.3;
-/** Where the stream is narrower to each side than this, in body lengths, it dives to turn. */
-const TIGHT = 0.42;
-/** Seconds such a dive takes, and how long the salmon looks at its deepest. */
-const DIVE = 0.46;
-const STEEP = 0.5;
+/**
+ * Turning round it bends into a half circle that reaches this far aside, in body lengths, over the
+ * banks of a brook if it has to, and its head comes round so fast, in radians per second.
+ */
+const SWEEP = 0.5;
+const AGILE = 7;
+/** A way out of the window is near within so many body lengths, and one it has to turn round for seems so much further. */
+const NEAR = 2.5;
+const TURNED = 0.8;
+/** Through the surface it goes at least so fast, in body lengths per second. */
+const PLUNGE = 2.6;
 /** It does not come back for a page that goes faster than this share of its best speed. */
 const CALLED = 0.8;
 /** Swimming in, it is cut by the side of the window for this much of its way at most, in body lengths. */
@@ -447,7 +455,7 @@ export class Swimmer {
   effort = 0.2;
   /** 1 in open water, less where the stream is thin. */
   room = 1;
-  /** How much of it is seen: less while it goes under. */
+  /** How much of it is seen: nothing while it waits, and less as the rapids let go of it. */
   light = 1;
   /** Turned by half a circle every stroke of the tail. */
   beat = 0;
@@ -459,19 +467,18 @@ export class Swimmer {
   /** Aside from the middle of the stream. */
   #n = 0;
   #nv = 0;
-  /** Down the river or up, whether it is turning round, and how firmly it lies in the stream after that. */
+  /** Down the river or up, whether it is turning round and by which side, and how firmly it lies in the stream after that. */
   #facing = 1;
   #turning = false;
+  #side = 1;
   #grip = 1;
   /** Out of the river: in the rapids, or on its way under because the river itself is another. */
   #adrift = false;
   /** Where it hangs on the page. */
   #x = 0;
   #y = 0;
-  /** How much of a dive is over, whether it has turned in it, and whether it stays down there. */
-  #dive: number | undefined;
-  #turned = false;
-  #sinks = false;
+  /** Where it goes under or comes up in the river. */
+  readonly #surface = new Surface();
   /** For how long nobody has seen it, whether it waits out of sight for a way back in, and is still where it was seen. */
   #hidden = 0;
   #waits = false;
@@ -507,6 +514,12 @@ export class Swimmer {
     return this.#away;
   }
 
+  /** The part of it that is above the water, unless that is all of it. */
+  get above(): Above | undefined {
+    if (this.#away) return this.#away.above;
+    return this.#surface.going && this.#surface.above;
+  }
+
   /** Puts the fish at rest where the visitor is. */
   place(route: Route, top: number): void {
     this.#route = route;
@@ -526,8 +539,8 @@ export class Swimmer {
     this.#s = s;
     this.#facing = facing;
     this.#v = this.#n = this.#nv = this.#offX = this.#offY = 0;
-    this.#adrift = this.#turning = this.#waits = this.#stays = this.#sinks = false;
-    this.#dive = undefined;
+    this.#adrift = this.#turning = this.#waits = this.#stays = false;
+    this.#surface.clear();
     this.#grip = this.light = 1;
     route.at(s, 0, here);
     this.#body.straighten(Math.atan2(here[3]! * facing, here[2]! * facing));
@@ -551,8 +564,7 @@ export class Swimmer {
   }
 
   #hang(): void {
-    const dive = this.#dive === undefined ? 0 : Math.sin(this.#dive * Math.PI);
-    const length = this.length * (1 - (1 - STEEP) * dive);
+    const { length } = this;
     this.#body.hang(this.#x, this.#y, length);
     if (this.#grip < 1 && !this.#adrift && !this.#away) this.#squeeze(this.#route!);
     // the tail steers while it turns
@@ -560,12 +572,12 @@ export class Swimmer {
     this.#body.stroke(length, beating, this.beat);
   }
 
-  /** A fish that turns round is longer than a brook is wide: seen from above it shortens. */
+  /** A fish that turns round takes no more room than it has to: seen from above it shortens. */
   #squeeze(route: Route): void {
     const { rope } = this.#body;
     route.at(this.#s, 0, here);
     const [x, y, tx, ty] = here as unknown as [number, number, number, number];
-    const banks = Math.max(here[4]!, this.length * 0.09);
+    const banks = Math.max(here[4]!, this.length * SWEEP);
     for (let i = 0; i < NODES * 2; i += 2) {
       const along = (rope[i]! - x) * tx + (rope[i + 1]! - y) * ty;
       route.at(this.#s, along, part);
@@ -622,7 +634,7 @@ export class Swimmer {
         this.#body.straighten((Math.PI / 2) * rapids.way);
       }
       this.#adrift = true;
-      this.#dive = undefined;
+      this.#surface.clear();
     }
     if (this.#away) this.#roam(this.#away, route, water);
     else if (this.#adrift) this.#drift(route, water);
@@ -758,7 +770,7 @@ export class Swimmer {
   /**
    * Comes back into the window: from beyond its edge along the river, the way the page goes, or
    * from the side it was left on if the page rests and that way is as good. Where the river runs
-   * along the edge, or begins in the window, it comes up from under the water. The mark that
+   * along the edge, or begins in the window, it comes up through the surface. The mark that
    * follows the page may be ahead of it, and what is beyond the one can be in sight on the other.
    */
   #enter(route: Route, top: number, page: number): void {
@@ -781,14 +793,33 @@ export class Swimmer {
       [least, at, facing] = [cut, s, way];
     }
     if (at === undefined) {
-      this.#lie(route, route.keep(route.goal(this.#noticed), before, top), before);
-      this.#dive = 0.5;
-      this.#turned = true;
-      this.light = 0;
+      const goal = route.keep(route.goal(this.#noticed), before, top);
+      this.#lie(route, clamp(goal - before * length * 0.5, ...route.ends(goal)), before);
+      this.#surface.pierce("out");
+      this.#v = before * length * PLUNGE;
       return;
     }
     this.#lie(route, at, facing);
     this.#v = facing * length * SPEED * 0.5;
+  }
+
+  /** The nearest place up or down the river where nobody sees it, if there is one near. */
+  #out(route: Route, top: number, page: number): number | undefined {
+    const [from, to] = route.ends(this.#s);
+    const far = this.length * NEAR;
+    let best: number | undefined;
+    let least = far;
+    for (const way of [this.#facing, -this.#facing]) {
+      const more = way === this.#facing ? 0 : this.length * TURNED;
+      for (let by = 0; by + more < least; by += PATH_STEP) {
+        const s = this.#s + by * way;
+        if (s < from || s > to) break;
+        if (route.shows(s, way, top) || route.shows(s, way, page)) continue;
+        least = by + more;
+        best = s + way * this.length * 0.5;
+      }
+    }
+    return best;
   }
 
   /** In the river. */
@@ -805,10 +836,7 @@ export class Swimmer {
       if (route.shows(this.#s, this.#facing, page)) this.#hidden = 0;
       else this.#hidden += step;
       this.#waits = this.#stays = this.#hidden > 0.12;
-      if (this.#waits) {
-        this.#dive = undefined;
-        this.#sinks = false;
-      }
+      if (this.#waits) this.#surface.clear();
     }
     const rests = route.rests(top);
     if (this.#waits) {
@@ -823,16 +851,15 @@ export class Swimmer {
         this.light = this.#stays && route.roomy(this.#s, this.#facing) ? 1 : 0;
         return;
       }
-      if (this.#dive === undefined) this.light = 1;
+      this.light = 1;
     }
 
-    // Where the window has no room for all of it, it stays where it is, and goes with its water,
-    // or under it when the side of the window cuts it.
-    if (!rests && !this.#sinks && !route.roomy(this.#s, this.#facing)) {
-      this.#sinks = true;
-      this.#dive ??= 0;
-      this.#turned = false;
-    }
+    // Where the window has no room for all of it, it stays where it is, and goes with its water.
+    // When the side of the window cuts it, it swims out of there, or goes under if that is far.
+    const leaves = !rests && !route.roomy(this.#s, this.#facing);
+    const out = leaves ? this.#out(route, top, page) : undefined;
+    const surface = this.#surface;
+    if (leaves && out === undefined && !surface.going) surface.pierce("in");
     const at = (seconds: number): number =>
       route.keep(
         route.goal(this.#noticed + ((top - this.#noticed) / NOTICE) * seconds),
@@ -846,7 +873,9 @@ export class Swimmer {
     const arrives = rests && route.sea && passage !== undefined && page >= passage.there;
     const target = arrives
       ? route.end + length * (this.#facing > 0 ? 0.35 : 1.3)
-      : goal + this.#flight + (rests ? sway : 0);
+      : surface.going === "in"
+        ? this.#s + length * this.#facing
+        : (out ?? goal + this.#flight + (rests ? sway : 0));
     // How fast its place goes along the river, and the ends of its room. It goes the way of the
     // page, or of what is noticed of it; where the window has more room all at once, it does not.
     const goes = rests ? (at(0.015) - at(-0.015)) / 0.03 : 0;
@@ -871,30 +900,18 @@ export class Swimmer {
       // A little behind its place it stays where it is; to go anywhere it turns round.
       const eased = this.#dash < 0.5 && this.#s > least - 1 && this.#s < most + 1;
       const behind = -left * this.#facing;
-      const leaves = Math.max(0, -pace * this.#facing) * SOON;
+      const goesOn = Math.max(0, -pace * this.#facing) * SOON;
       if (
         !this.#turning &&
-        this.#dive === undefined &&
+        !surface.going &&
         behind > length * 0.1 &&
-        behind + leaves > length * (eased ? BEHIND : CRAMPED)
-      ) {
-        route.at(this.#s, 0, here);
-        if (here[4]! < length * TIGHT) {
-          if (this.#grip === 1) this.#dive = 0;
-          this.#turned = false;
-        } else {
-          this.#facing = -this.#facing;
-          this.#turning = true;
-          this.#grip = 0;
-        }
-      }
-      if (this.#dive !== undefined) this.#under(route, dt);
-      if (this.#waits) return;
+        behind + goesOn > length * (eased ? BEHIND : CRAMPED)
+      )
+        this.#turn(route);
       // It goes where it points.
       route.at(this.#s, 0, here);
       const points = Math.cos(body.middle) * here[2]! + Math.sin(body.middle) * here[3]!;
-      const free = this.#dive === undefined ? 1 : Math.abs(1 - 2 * this.#dive);
-      let v = clamp(want, Math.min(-slip, best * points), Math.max(slip, best * points)) * free;
+      let v = clamp(want, Math.min(-slip, best * points), Math.max(slip, best * points));
       // it can stop before the side of the window cuts it
       if (this.#s > least)
         v = Math.max(v, Math.min(pace, 0) - Math.sqrt((this.#s - least) * brake));
@@ -917,33 +934,28 @@ export class Swimmer {
       0.13,
     );
     this.effort = damp(this.effort, work, work > this.effort ? 9 : 2.2, step);
+    if (surface.going && surface.pass(Math.max(Math.abs(this.#v) / length, PLUNGE) * step)) {
+      this.#waits = surface.going === "in";
+      if (this.#waits) this.light = 0;
+      surface.clear();
+    }
     if (!arrives || this.#s < route.end - length * 0.7) return;
-    if (this.#facing < 0 || this.#turning || this.#dive !== undefined) return;
+    if (this.#facing < 0 || this.#turning || surface.going) return;
     const place = { x: this.#x, y: this.#y };
     this.#away = new Voyage(body, length, place, passage, Math.max(0, this.#v));
     this.#flight = this.#nv = this.#dash = 0;
   }
 
-  /** Turns round where the stream has no room for it: down, and up again the other way. Or down only. */
-  #under(route: Route, dt: number): void {
-    this.#dive! += dt / DIVE;
-    if (this.#sinks && this.#dive! >= 0.5) {
-      this.#dive = undefined;
-      this.#sinks = false;
-      this.#waits = true;
-      this.light = 0;
-      return;
-    }
-    if (!this.#turned && this.#dive! >= 0.5) {
-      this.#turned = true;
-      this.#facing = -this.#facing;
-      const { way } = this.#body;
-      for (let i = 0; i < NODES - 1; i++) way[i] = this.#lies(route, i);
-      this.#body.spin = 0;
-      this.#grip = 1;
-    }
-    if (this.#dive! >= 1) this.#dive = undefined;
-    this.light = this.#dive === undefined ? 1 : smoothstep(0.12, 0.8, Math.abs(1 - 2 * this.#dive));
+  /** Turns round: by the side it hangs on, or in a brook by the one where the window has more room. */
+  #turn(route: Route): void {
+    route.at(this.#s, 0, here);
+    const [x, , , , half] = here as unknown as [number, number, number, number, number];
+    const brook = half < this.length * SWEEP;
+    const right = Math.sin(this.#body.heading) * (x - route.width / 2);
+    this.#side = (brook ? right : this.#n * this.#facing) > 0 ? 1 : -1;
+    this.#facing = -this.#facing;
+    this.#turning = true;
+    this.#grip = 0;
   }
 
   /** The body lies along the stream. When it turns round the head goes first and the rest follows. */
@@ -953,14 +965,14 @@ export class Swimmer {
     const speed = Math.abs(this.#v) / this.length;
     if (this.#turning) {
       const to = this.#lies(route, 0);
-      body.steer(to, 6.4, this.#n * this.#facing > 0 ? 1 : -1, dt);
+      body.steer(to, AGILE, this.#side, dt);
       body.follow(Math.max(speed, 1.2), dt);
       if (Math.abs(between(body.heading, to)) < 0.4) this.#turning = false;
       return;
     }
     if (this.#grip < 1) {
       this.#grip = Math.min(1, this.#grip + dt / 0.55);
-      body.steer(this.#lies(route, 0), 6.4, 1, dt);
+      body.steer(this.#lies(route, 0), AGILE, this.#side, dt);
       body.follow(Math.max(speed, 1.2), dt);
     } else body.spin = damp(body.spin, 0, 12, dt);
     const firm = this.#grip ** 2;

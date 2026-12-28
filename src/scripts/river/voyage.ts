@@ -7,8 +7,8 @@
  */
 import { clamp, damp, mix, smoothstep } from "../clock";
 import { between, LEAD } from "./chain";
-import { SOFT } from "./fish";
 import { PATH_STEP } from "./format";
+import { Surface } from "./surface";
 import { tide } from "./tide";
 import type { Light } from "../sea/light";
 import type { Chain } from "./chain";
@@ -151,7 +151,6 @@ export function passage(
 }
 
 type Phase = "round" | "home";
-type Dip = "in" | "below" | "out";
 
 export class Voyage {
   /** Where it hangs, on the page. */
@@ -161,17 +160,14 @@ export class Voyage {
   light = 1;
   grown = 1;
   effort = 0.5;
-  /** The part of the body that is above the water, from the nose (0) to the tail (1). */
-  readonly above: Above = [-1, 2];
   phase: Phase = "round";
   readonly #body: Chain;
   readonly #length: number;
   #way: Passage;
   #speed: number;
-  #dip: Dip | undefined;
-  /** Seconds it has been under, and how much of its body is through the surface. */
-  #since = 0;
-  #through = 0;
+  readonly #surface = new Surface();
+  /** Seconds it has been under, while it is. */
+  #under: number | undefined;
   /** Seconds left until it goes under by itself, once. */
   #greets = GREETS;
 
@@ -185,6 +181,15 @@ export class Voyage {
     this.y = at.y;
   }
 
+  /** The part of it that is above the water, unless that is all of it. */
+  get above(): Above | undefined {
+    return this.#surface.going && this.#surface.above;
+  }
+
+  get #dips(): boolean {
+    return this.#surface.going !== undefined || this.#under !== undefined;
+  }
+
   /** The page has another shape: the sea is somewhere else, and the salmon with it. */
   move(way: Passage): void {
     this.x += way.round.x - this.#way.round.x;
@@ -195,24 +200,22 @@ export class Voyage {
 
   /** Under and up again, a little further on its round. */
   dip(): void {
-    if (this.phase !== "round" || this.#dip) return;
+    if (this.phase !== "round" || this.#dips) return;
     this.#greets = 0;
     this.#pierce("in");
   }
 
   /** Its nose goes through the surface. */
-  #pierce(dip: "in" | "out"): void {
-    this.#dip = dip;
-    this.#through = 0;
+  #pierce(way: "in" | "out"): void {
+    this.#surface.pierce(way);
     const { spine } = this.#body;
-    tide.sea?.splash(dip, spine[0]!, spine[1]!, Math.sign(Math.cos(this.#body.heading)) || 1);
+    tide.sea?.splash(way, spine[0]!, spine[1]!, Math.sign(Math.cos(this.#body.heading)) || 1);
   }
 
   #emerge(): void {
-    this.#dip = undefined;
+    this.#surface.clear();
+    this.#under = undefined;
     this.light = this.grown = 1;
-    this.above[0] = -1;
-    this.above[1] = 2;
   }
 
   /** One frame, with the page at `top`. Says whether it is still at sea. */
@@ -224,14 +227,15 @@ export class Voyage {
       this.#greets -= step;
       if (this.#greets <= 0) this.dip();
     }
-    if (this.#dip) this.#pass(step);
-    const homeward = this.phase === "home" && !this.#dip;
+    if (this.#dips) this.#pass(step);
+    const dips = this.#dips;
+    const homeward = this.phase === "home" && !dips;
     const sees = (y: number): boolean => Math.abs(y - top - screen / 2) < screen / 2 + length * 0.6;
     // Nobody sees where it is, nor the end of the lane that it makes for.
     if (homeward && !sees(this.y) && !sees(lane.at(-2)!)) return false;
     const to = homeward ? this.#home(lane) : this.#ahead();
     if (to === undefined) return false;
-    const [speed, soon] = this.#dip ? [PLUNGE, 9] : homeward ? [HASTE, 3.5] : [EASE, 3.6];
+    const [speed, soon] = dips ? [PLUNGE, 9] : homeward ? [HASTE, 3.5] : [EASE, 3.6];
     this.#speed = damp(this.#speed, length * speed, soon, step);
     const pace = this.#speed / length;
     const { turn } = this.#way;
@@ -245,27 +249,22 @@ export class Voyage {
 
   /** Through the surface nose first, on under it, and up through it again. */
   #pass(step: number): void {
-    if (this.#dip === "below") {
-      this.#since += step;
-      if (this.#since < BELOW) return;
+    const surface = this.#surface;
+    if (this.#under !== undefined) {
+      this.#under += step;
+      if (this.#under < BELOW) return;
+      this.#under = undefined;
       this.light = 1;
       this.#pierce("out");
     }
-    this.#through = Math.min(1, this.#through + (this.#speed * step) / this.#length);
-    const through = this.#through;
-    const dives = this.#dip === "in";
-    this.above[0] = dives ? through * (1 + SOFT) - SOFT / 2 : -1;
-    this.above[1] = dives ? 2 : through * (1 + SOFT) - SOFT / 2;
+    const dives = surface.going === "in";
+    const wholly = surface.pass((this.#speed * step) / this.#length);
     this.grown = dives
-      ? 1 - NEARER * smoothstep(0, 1, through)
-      : 1 + NEARER * Math.sin(through * Math.PI);
-    if (through < 1) return;
-    if (!dives) {
-      this.#emerge();
-      return;
-    }
-    this.#dip = "below";
-    this.#since = this.light = 0;
+      ? 1 - NEARER * smoothstep(0, 1, surface.through)
+      : 1 + NEARER * Math.sin(surface.through * Math.PI);
+    if (!wholly) return;
+    this.#emerge();
+    if (dives) this.light = this.#under = 0;
   }
 
   /** The direction of the round where the head is, and back onto it. */

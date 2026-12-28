@@ -4,9 +4,10 @@
  *
  * On the way down the page they swipe to and fro, read, and rush on, in browsers that tell the
  * script of the scroll in every frame or only nine times a second. The salmon lies in its river
- * all the while, swims nose first, turns round no more than once a swipe and not for a page that
- * only trembles, does not linger where the side of the window cuts it, is never there or gone
- * from one frame to the next, and is there when the visitor rests.
+ * all the while, but for the moment it takes to turn round in a brook. It swims nose first, turns
+ * round no more than once a swipe, in sight, and not for a page that only trembles, does not
+ * linger where the side of the window cuts it, is never there or gone from one frame to the next,
+ * and is there when the visitor rests.
  *
  * At the end they come down slowly, at once or in steps, turn round, go back and forth, and copy
  * the address. The salmon does not turn round before they do. Whatever they do, it keeps its
@@ -219,6 +220,11 @@ function winding(bends: Bends, width: number, screen: number) {
   return { route, line, length };
 }
 
+/** How much of the salmon is above the water. */
+function afloat({ light, above }: Swimmer): number {
+  return above ? light * Math.max(0, Math.min(1, above[1]) - Math.max(0, above[0])) : light;
+}
+
 /** The place on a line nearest to a point, and how far beyond the bank that point is. */
 function nearest(line: Float32Array, x: number, y: number): [at: number, out: number] {
   let from = 0;
@@ -249,6 +255,10 @@ const SWIPES = {
   "slowly down": { from: 0, far: 7, seconds: 14, times: 1 },
   "slowly up": { from: 7, far: -7, seconds: 14, times: 1 },
 };
+
+/** Turning round it reaches this far over the bank, in body lengths, for so many seconds. */
+const OVER = 0.55;
+const TURNS = 0.8;
 
 /** Tail first it goes no further than this at a time, in body lengths, and only if it is faster than the water. */
 const BACK = 0.3;
@@ -295,6 +305,8 @@ for (const [river, bends] of Object.entries(RIVERS))
     let turned = 0;
     let cut = 0;
     let back = 0;
+    let over = 0;
+    let under = 0;
     let lit = 1;
     const was = [0, 0];
     for (let i = 0; i < Math.round((seconds * times + 3) / STEP); i++) {
@@ -318,16 +330,18 @@ for (const [river, bends] of Object.entries(RIVERS))
       const tail = nearest(line, spine.at(-2)!, spine.at(-1)!)[0];
       const looked = looks;
       if (Math.abs(nose - tail) * PATH_STEP > length * 0.4) looks = Math.sign(nose - tail);
-      if (inside === 0 || fish.light < 0.12) looks = 0; // whichever way it comes back is no turn
+      const light = afloat(fish);
+      if (inside === 0 || light < 0.12) looks = 0; // whichever way it comes back is no turn
       followed++;
-      const seen = inside > 0 && fish.light > 0.12;
+      const seen = inside > 0 && light > 0.12;
       // It swims in or comes up. It is never there, or gone, from one frame to the next.
-      const sudden = i > 0 && Math.abs(fish.light - lit) > 0.5;
+      const sudden = i > 0 && Math.abs(light - lit) > 0.5;
       assert.ok(
         !sudden || inside <= NODES * ALREADY,
         `${label}: is suddenly ${lit < 0.5 ? "there" : "gone"} at ${time.toFixed(2)} s`,
       );
-      lit = fish.light;
+      if (inside > NODES * 0.8 && lit > 0.5 && light <= 0.5) under++;
+      lit = light;
       if (looks * looked < 0) turned++;
       // How fast its middle goes the way its nose points, in body lengths per second.
       const middle = (NODES >> 1) * 2;
@@ -345,14 +359,16 @@ for (const [river, bends] of Object.entries(RIVERS))
       if (seen) {
         widest = Math.max(widest, out);
         assert.ok(whole(spine, length), `${label}: breaks at ${time.toFixed(2)} s`);
+        over = out > length * 0.12 ? over + STEP : 0;
         assert.ok(
-          out < length * 0.12,
+          out < length * OVER && over < TURNS,
           `${label}: ${out.toFixed(0)} px out of the river at ${time.toFixed(2)} s`,
         );
       }
       if (time > seconds * times + 2.8 && route.rests(top))
-        assert.ok(inside > NODES * 0.8 && fish.light === 1, `${label}: is not there at the end`);
+        assert.ok(inside > NODES * 0.8 && light === 1, `${label}: is not there at the end`);
     }
+    assert.equal(under, 0, `${label}: goes under in the middle of its river`);
     assert.ok(
       turned <= (far < 0.1 && far > 0 ? 0 : times),
       `${label}: turns round ${turned} times`,
