@@ -106,16 +106,26 @@ export class Route {
     const second = this.#cover && this.#starts.length > 2 ? this.#starts[1]! : end;
     let past = second; // the first point that is wholly out from under the work
     while (past < end - 1 && p[past * 3 + 1]! < edge) past++;
+    const whole = this.#whole(second);
     for (let k = 0; k < rows; k++) {
       const top = k * ROW;
-      const from = top + screen * UPPER;
-      const to = top + screen * mix(opening + 0.04, LOWER, smoothstep(0, screen, top));
-      for (let i = 0; i < end; i++) {
-        const x = p[i * 3]!;
-        const y = p[i * 3 + 1]!;
-        if (y < from || y > to || x < 0 || x > width) continue;
-        if (low[k]! < 0) low[k] = i;
-        high[k] = passage ? Math.min(i, Math.max(low[k]!, brink)) : i;
+      const opened = smoothstep(0, screen, top);
+      const down = mix(opening + 0.04, LOWER, opened);
+      // where all of it is in the window, a little higher up if need be, or else its middle
+      for (const [from, to, all] of [
+        [UPPER, down, true],
+        [HIGHEST, down, true],
+        [UPPER, down, false],
+      ] as const) {
+        for (let i = 0; i < end; i++) {
+          const x = p[i * 3]!;
+          const y = p[i * 3 + 1]! - top;
+          if (y < screen * from || y > screen * to) continue;
+          if (all ? !whole[i] : x < 0 || x > width) continue;
+          if (low[k]! < 0) low[k] = i;
+          high[k] = passage ? Math.min(i, Math.max(low[k]!, brink)) : i;
+        }
+        if (low[k]! >= 0) break;
       }
       // it does not wait half under the edge of the work
       if (this.#cover && low[k]! >= 0 && high[k]! >= second && top + screen > edge) {
@@ -125,7 +135,9 @@ export class Route {
     }
     // The place it has before the page scrolls: at the height it likes, or else in the middle
     // of what there is of the river.
-    const nearest = (cost: (x: number, y: number) => number): [at: number, cost: number] => {
+    const nearest = (
+      cost: (x: number, y: number, whole: boolean) => number,
+    ): [at: number, cost: number] => {
       let best = Infinity;
       let at = 0;
       for (let i = 0; i < end; i++) {
@@ -133,7 +145,7 @@ export class Route {
         const y = p[i * 3 + 1]!;
         // where none of it is in the window, the nearest to it
         const out = Math.max(-x, x - width, -y, y - screen);
-        const off = (out > 0 ? 1e4 + out * 10 : 0) + cost(x, y);
+        const off = (out > 0 ? 1e4 + out * 10 : 0) + cost(x, y, whole[i] === 1);
         if (off < best) {
           best = off;
           at = i;
@@ -142,7 +154,10 @@ export class Route {
       return [at, best];
     };
     let [first, off] = nearest(
-      (x, y) => Math.abs(y - screen * opening) + (x < 30 || x > width - 30 ? 240 : 0),
+      (x, y, whole) =>
+        Math.abs(y - screen * opening) +
+        (x < 30 || x > width - 30 ? 240 : 0) +
+        (whole ? 0 : screen * 0.12),
     );
     if (off > screen * 0.25) [first] = nearest((x) => Math.abs(x - width / 2));
     low[0] = high[0] = first;
@@ -171,6 +186,24 @@ export class Route {
       }
     }
     return places;
+  }
+
+  /** Which points have room for all of a fish: between the sides of the window, and out from under the work. */
+  #whole(second: number): Uint8Array {
+    const p = this.#points;
+    const whole = new Uint8Array(this.#starts.at(-1)!);
+    const nose = Math.round((LEAD * this.#body) / PATH_STEP);
+    const tail = Math.round(((1 - LEAD) * this.#body) / PATH_STEP);
+    const edge = this.#cover?.[1] ?? 0;
+    for (let i = 0; i < whole.length; i++) {
+      const [from, to] = [i < second ? 0 : second, i < second ? second : whole.length];
+      const [a, b] = [Math.max(from, i - tail), Math.min(to - 1, i + nose)];
+      whole[i] = Number(
+        [a, i, b].every((k) => p[k * 3]! >= 0 && p[k * 3]! <= this.width) &&
+          (i < second || p[a * 3 + 1]! >= edge),
+      );
+    }
+    return whole;
   }
 
   /** Finds how much of the river around each place is in the window without a gap. */
