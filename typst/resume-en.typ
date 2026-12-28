@@ -60,14 +60,14 @@ _Software Engineer_ #h(1fr) Jan 2021 – Apr 2025
 - Boots NixOS to a running nginx in *156 ms, against 483 ms for Linux* on the same VM, and nginx proxies 62% more requests per second on it. Ahead of Linux in 351 of 667 measurements, behind in 211.
 
 #gap
+*surtr*, a UEFI bootloader in Rust #h(1fr) #link("https://crates.io/crates/surtr")[Crate] · #repo("surtr")
+- Starts Linux, Windows and macOS, and reads the same configuration as systemd-boot. Adds *5.8 ms* to a boot, against 13.0 for systemd-boot and 87.7 for GRUB.
+
+#gap
 *coeus, phoebe and norn*, the tools that run my six NixOS and macOS machines #h(1fr) #repo("coeus", label: "coeus") · #repo("phoebe", label: "phoebe") · #repo("norn", label: "norn")
 - *coeus* deploys: every machine updates itself, a canary first, and rolls back when it loses its network.
 - *phoebe* monitors with no central server: every node keeps all metrics, logs and alerts, so any one can go down.
 - *norn* keeps Cloudflare DNS next to the services that need it, with no state file.
-
-#gap
-*caissa*, a chess site that runs entirely in the browser #h(1fr) #link("https://caissa.r3dlust.com")[Play] · #repo("caissa")
-- Game review, a coach, puzzles and 49 bots, all of it offline.
 
 #v(6pt)
 
