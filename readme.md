@@ -63,21 +63,22 @@ light and in dark, and can be read without any javascript at all.
 ```text
 $ curl -L guswid.com
 
-                                                                        || |
-  gustavo widman                                                        || |
-  systems engineer obsessed with rebuilding the wheel.                 ||| |
-  because why not?                                                       | |
-  software engineer @ azion, an edge computing platform.              //
-                                                                      /  | |
-  work                                                                 /\
-  upstreamer  a really fast reverse proxy in rust.                    /||\
-  epitaph     a kernel in rust that runs linux programs faster        ||||
-              than linux itself.                                     '||||'  \
-  coeus       deployment for a fleet of machines.                  |  \|||\  \
-  phoebe      monitoring with no central server.                   |   \|||
-  norn        dns that lives next to the service that needs it.   |     \|/   \
-  shimeji     korea's standard hash functions, in pure rust.      |      |    \|
-  caissa      a chess site that runs entirely on your device.    //     /|\    |
+                                                                        | ||
+  gustavo widman                                                        | ||
+  systems engineer obsessed with rebuilding the wheel.                  | ||
+  because why not?                                                        |||
+  software engineer @ azion, an edge computing platform.               |
+                                                                      //  | |
+  work                                                                  /\
+  upstreamer  a really fast reverse proxy in rust.                     /||\
+  epitaph     a kernel in rust that runs linux programs faster         ||||
+              than linux itself.                                      '||||'  \
+  surtr       a bootloader that's nice to look at.                  |  \|||\  \
+  bifrost     one command makes a local port public. for a while.   |   \|||
+  coeus       deployment for a fleet of machines.                  /|    \|/   \
+  phoebe      monitoring with no central server.                   /      |    |
+  norn        dns that lives next to the service that needs it.   / /    /|\   |
+  shimeji     korea's standard hash functions, in pure rust.          | /|||   |
 ```
 
 that goes on down to the sea, in color. agents get their own version too: there's
