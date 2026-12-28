@@ -3,12 +3,16 @@
  * middle of the stream, and a body that lies along the bends. So wherever it is, it is in the
  * water. It keeps near the part of the page the visitor looks at, as fast as it can swim. When
  * the page goes faster than that, the salmon goes out of sight with the water around it, and
- * swims back in along the river as soon as it can keep up.
+ * swims back in along the river as soon as it can keep up. At the end of the page it leaves the
+ * river for the sea (`leap.ts`).
  */
 import { clamp, damp, mix, smoothstep } from "../clock";
 import { between, Chain, LEAD } from "./chain";
 import { NODES } from "./fish";
 import { PATH_STEP } from "./format";
+import { Voyage } from "./leap";
+import { tide } from "./tide";
+import type { Passage } from "./leap";
 
 interface Bed {
   /** The work covers the river between these heights of the page, after the first reach. */
@@ -20,6 +24,8 @@ interface Bed {
   opening: number;
   /** Length of the fish. */
   body: number;
+  /** The way out to sea, where a page ends in one. */
+  passage?: Passage | undefined;
 }
 
 /** Pixels of scroll between two entries of the table of places. */
@@ -29,6 +35,8 @@ const UPPER = 0.26;
 const LOWER = 0.76;
 /** Points on each side that even out the line, twice, so that a body can lie along it. */
 const EVEN = 4;
+/** The run the fish takes before it leaps, in body lengths. */
+const RUN = 0.6;
 /** Places along the body that are looked at to tell whether any of it is in sight. */
 const LOOKS = [-0.36, 0, 0.32, 0.64];
 
@@ -38,6 +46,7 @@ const spot = new Float32Array(5);
 export class Route {
   readonly width: number;
   readonly screen: number;
+  readonly passage: Passage | undefined;
   readonly #body: number;
   readonly #cover: readonly [number, number] | undefined;
   readonly #points: Float32Array;
@@ -45,9 +54,13 @@ export class Route {
   readonly #starts: number[] = [0];
   readonly #places: Float32Array;
 
-  constructor(paths: Float32Array[], { cover, width, height, screen, opening, body }: Bed) {
+  constructor(
+    paths: Float32Array[],
+    { cover, width, height, screen, opening, body, passage }: Bed,
+  ) {
     this.width = width;
     this.screen = screen;
+    this.passage = passage;
     this.#body = body;
     this.#cover = cover;
     let lines = paths.filter((path) => path.length >= 6);
@@ -68,9 +81,11 @@ export class Route {
    * asks for the least speed: it starts early into a bend and is late out of it.
    */
   #lay(height: number, opening: number): Float32Array {
-    const { width, screen } = this;
+    const { width, screen, passage } = this;
     const p = this.#points;
     const end = this.#starts.at(-1)!;
+    // it waits for the visitor a run away from the edge of the sea
+    const brink = end - 1 - Math.ceil((RUN * this.#body) / PATH_STEP);
     const rows = Math.ceil(height / ROW) + 1;
     const low = new Float32Array(rows).fill(-1);
     const high = new Float32Array(rows).fill(-1);
@@ -87,7 +102,7 @@ export class Route {
         const y = p[i * 3 + 1]!;
         if (y < from || y > to || x < 0 || x > width) continue;
         if (low[k]! < 0) low[k] = i;
-        high[k] = i;
+        high[k] = passage ? Math.min(i, Math.max(low[k]!, brink)) : i;
       }
       // it does not wait half under the edge of the work
       if (this.#cover && low[k]! >= 0 && high[k]! >= second && top + screen > edge) {
@@ -153,6 +168,11 @@ export class Route {
   ends(s: number): [from: number, to: number] {
     const reach = this.#reach(s / PATH_STEP);
     return [this.#starts[reach]! * PATH_STEP, (this.#starts[reach + 1]! - 1.001) * PATH_STEP];
+  }
+
+  /** The end of the river, in pixels along the route. */
+  get end(): number {
+    return (this.#starts.at(-1)! - 1.001) * PATH_STEP;
   }
 
   /** Where the fish belongs when the page is scrolled to `top`, in pixels along the route. */
@@ -243,6 +263,8 @@ export interface Water {
 /** Its best speed through the water in body lengths per second, and how soon it gets there. */
 const SPEED = 11;
 const PUSH = 46;
+/** Its speed when it runs for the leap. */
+const RUNNING = 8;
 /** How fast it is set back when it does not look where it is taken. */
 const SLIP = 0.55;
 /** The longest step it is moved by at once. */
@@ -287,6 +309,8 @@ export class Swimmer {
   #flow = 0;
   #dash = 0;
   #startled = false;
+  /** Away from the river, at sea or on its way. */
+  #away: Voyage | undefined;
   /** How far it went when it was startled, and where the page was. */
   #flight = 0;
   #flightTop = 0;
@@ -300,9 +324,15 @@ export class Swimmer {
     return this.#body.spine;
   }
 
+  /** Where it is while it is not in the river. */
+  get away(): Voyage | undefined {
+    return this.#away;
+  }
+
   /** Puts the fish at rest where the visitor is. */
   place(route: Route, top: number): void {
     this.#route = route;
+    this.#away = undefined;
     this.#top = top;
     this.#flow = this.#flight = this.#dash = 0;
     this.#startled = false;
@@ -342,7 +372,7 @@ export class Swimmer {
   #hang(page: number): void {
     const { length } = this;
     this.#body.hang(this.#x, this.#y, length);
-    if (this.#grip < 1 && !this.#adrift) this.#squeeze(this.#route!);
+    if (this.#grip < 1 && !this.#adrift && !this.#away) this.#squeeze(this.#route!);
     // the tail steers while it turns
     const beating = this.effort * (1 - 0.55 * smoothstep(1.5, 5, Math.abs(this.#body.spin)));
     this.#body.stroke(length, beating, this.beat, page);
@@ -378,6 +408,10 @@ export class Swimmer {
 
   /** Off it goes, the way it is heading, and waits there. */
   dart(top: number): void {
+    if (this.#away) {
+      this.#away.hop(top);
+      return;
+    }
     this.#dash = 1;
     this.#startled = true;
     this.#flightTop = top;
@@ -390,15 +424,20 @@ export class Swimmer {
     this.#track(Math.max(0, page), route.screen, step);
     if (route !== this.#route) this.#change(route);
     if (rapids?.on && !this.#adrift) {
+      const seen = this.#away
+        ? this.#away.y - page < route.screen
+        : route.shows(this.#s, this.#facing, this.#top);
+      this.#away = undefined;
       // One that is out of sight comes from behind.
-      if (!route.shows(this.#s, this.#facing, this.#top)) {
+      if (!seen) {
         this.#x = rapids.x;
         this.#y = rapids.way > 0 ? -this.length : route.screen + this.length;
         this.#body.straighten((Math.PI / 2) * rapids.way);
       }
       this.#adrift = true;
     }
-    if (this.#adrift) this.#drift(route, water);
+    if (this.#away) this.#roam(this.#away, route, water);
+    else if (this.#adrift) this.#drift(route, water);
     else this.#hold(route, water);
     this.beat += step * (2.3 + 17 * this.effort);
     this.#hang(page);
@@ -411,8 +450,45 @@ export class Swimmer {
     this.#hang(this.#top);
   }
 
+  /** At sea, or on its way there or back. */
+  #roam(away: Voyage, route: Route, { step, top: page }: Water): void {
+    const here = away.step(page, innerHeight, step);
+    this.#x = away.x;
+    this.#y = away.y - page;
+    this.effort = away.effort;
+    this.light = away.light;
+    if (here) return;
+    this.#away = undefined;
+    this.#top = page;
+    const { way } = this.#body;
+    const shape = way.slice();
+    const { from } = route.passage!;
+    const landed = Math.hypot(away.x - from.x, away.y - from.y) < 2;
+    this.#lie(route, landed ? route.end : route.goal(page), landed ? -1 : 1);
+    if (!landed) {
+      if (route.shows(this.#s, 1, page)) this.#enter(route, route.goal(page), -1);
+      return;
+    }
+    way.set(shape);
+    this.#grip = 0.2;
+    this.#v = -this.length * 2.4;
+  }
+
   /** Another river: it goes on in it if that runs where the fish is, and under if not. */
   #change(route: Route, by = 0): void {
+    if (this.#away) {
+      this.#route = route;
+      this.#top += by;
+      if (route.passage) {
+        this.#away.move(route.passage);
+        this.#x = this.#away.x;
+        this.#y = this.#away.y - this.#top;
+        return;
+      }
+      this.#away = undefined;
+      this.#lie(route, route.goal(this.#top), 1);
+      return;
+    }
     const seen = this.#route!.shows(this.#s, this.#facing, this.#top) || this.#adrift;
     this.#route = route;
     this.#flight = 0;
@@ -481,13 +557,15 @@ export class Swimmer {
   }
 
   /** In the river. */
-  #hold(route: Route, { time, step, hand }: Water): void {
+  #hold(route: Route, { time, step, top: page, hand }: Water): void {
     const { length } = this;
     const body = this.#body;
     const top = this.#top;
     this.#dash *= Math.exp(-1.7 * step);
     const goal = route.goal(top);
     this.#flee(route, goal, top);
+    const { passage } = route;
+    const leaves = passage !== undefined && page >= passage.leave && tide.sea?.ready() === true;
 
     if (route.shows(this.#s, this.#facing, top)) this.#hidden = 0;
     else {
@@ -495,6 +573,12 @@ export class Swimmer {
       this.#hidden += step;
       if (this.#hidden < 0.12) {
         this.#seat(route);
+        return;
+      }
+      if (leaves) {
+        // it was left behind, and catches up from beyond the edge of the window
+        this.#lie(route, route.end, 1);
+        this.#leave(passage);
         return;
       }
       const way = goal < this.#s ? -1 : 1;
@@ -516,11 +600,11 @@ export class Swimmer {
     }
 
     const sway = Math.sin(time * 0.37) * length * 0.05 + Math.sin(time * 0.23) * length * 0.04;
-    const target = goal + this.#flight + sway;
+    const target = leaves ? route.end + length : goal + this.#flight + sway;
     // How fast its place goes along the river with the page.
     const pace = clamp((route.goal(top + 12) - route.goal(top - 12)) / 24, 0, 12) * this.#flow;
     const [from, to] = route.ends(this.#s);
-    const best = length * SPEED;
+    const best = length * (leaves ? RUNNING : SPEED);
     const slip = length * SLIP;
     const before = this.#v;
     const count = Math.ceil(step / SLICE - 1e-6);
@@ -563,6 +647,15 @@ export class Swimmer {
       0.13,
     );
     this.effort = damp(this.effort, work, work > this.effort ? 9 : 2.2, step);
+    if (leaves && this.#facing > 0 && this.#s >= to - 1) this.#leave(passage);
+  }
+
+  /** Out of the river. */
+  #leave(way: Passage): void {
+    const here = { x: this.#x, y: this.#y + this.#top };
+    this.#away = new Voyage(this.#body, this.length, here, way, this.#top, this.#flow);
+    this.#flight = this.#nv = 0;
+    this.#dash = 0;
   }
 
   /** The body lies along the stream. When it turns round the head goes first and the rest follows. */

@@ -7,6 +7,8 @@
  * break it into slivers, and very large ones scatter it over the whole sea. `uScatter`
  * goes from 1 (scattered) to 0 (gathered).
  */
+import { SEGMENTS } from "../river/water";
+
 export const RINGS = 12;
 export const CLEAR = 6;
 /** The river's flat characters, which turn with the line, then what thickens with the light. */
@@ -20,6 +22,12 @@ uniform vec4 uRing[${RINGS}]; // centre, radius, strength
 uniform vec4 uClear[${CLEAR}]; // left, top, right, bottom of the text
 uniform float uTime, uScatter, uUnit, uFade;
 uniform sampler2D uSky;
+// The salmon, as the river tells of it, on the page; this water begins at uTop.
+uniform vec4 uSeg[${SEGMENTS}]; // both ends of its parts
+uniform vec2 uRad[${SEGMENTS}]; // the room they take
+uniform vec4 uBody; // a box around it
+uniform vec3 uShade; // its shadow: how far off, and how dark
+uniform float uTop, uGuest;
 
 // direction, wavelength, reach of its push at rest
 const int SWELL = 3;
@@ -95,6 +103,26 @@ float sky(vec2 p, float lod) {
   return textureLod(uSky, d * .47 + .5, lod).r;
 }
 
+/** How far a point is from the salmon, 1 where the room it takes ends. */
+float away(vec2 p) {
+  if (any(lessThan(p, uBody.xy)) || any(greaterThan(p, uBody.zw))) return 9.;
+  float best = 9.;
+  for (int i = 0; i < ${SEGMENTS}; i++) {
+    vec2 a = uSeg[i].xy, d = uSeg[i].zw - a;
+    float u = clamp(dot(p - a, d) / max(dot(d, d), 1e-3), 0., 1.);
+    best = min(best, length(p - a - d * u) / mix(uRad[i].x, uRad[i].y, u));
+  }
+  return best;
+}
+/** What is left of the water at a point, which is nothing under the salmon, and how deep in its shadow it is. */
+vec2 under(vec2 p) {
+  if (uGuest < .01) return vec2(1., 0.);
+  p.y += uTop;
+  return vec2(
+    mix(1., smoothstep(.35, 1., away(p)), uGuest),
+    uShade.z * (1. - smoothstep(.3, 1.5, away(p - uShade.xy))));
+}
+
 /** Light at a point: the reflection, thinner on the faces that turn away, and loose glitter around it. */
 float light(vec2 p, Water w) {
   float whole = sky(p + w.push, 1. + uScatter);
@@ -112,15 +140,16 @@ void main() {
 export const GROUND_FRAGMENT = `#version 300 es
 precision highp float;
 ${FIELD}
-uniform vec3 uGround, uDeep, uWashed;
+uniform vec3 uGround, uDeep, uWashed, uShadow;
 uniform float uDpr, uWash;
 out vec4 color;
 void main() {
   vec2 p = vec2(gl_FragCoord.x, uSize.y * uDpr - gl_FragCoord.y) / uDpr;
   Water w = water(p);
-  float lit = light(p, w) * open(p);
+  vec2 left = under(p);
+  float lit = light(p, w) * open(p) * left.x * (1. - left.y);
   vec3 c = mix(uGround, uDeep, clamp(.5 - w.swell * .5, 0., 1.));
-  c = mix(c, uWashed, lit * uWash);
+  c = mix(mix(c, uWashed, lit * uWash), uShadow, left.y * .8);
   float a = smoothstep(0., uFade, p.y);
   color = vec4(c * a, a);
 }`;
@@ -143,16 +172,17 @@ void main() {
   float k = float(row);
   Water w = water(p);
   p.y += w.rise;
-  float free = open(p);
-  float lit = light(p, water(p)) * free;
+  vec2 below = under(p);
+  float bare = open(p), left = below.x * (1. - below.y);
+  float lit = light(p, water(p)) * bare * left;
   lit = lit * (1. + .35 * uScatter);
 
   float run = sin(p.x * .012 / uUnit - uTime * (.34 + .05 * sin(k * 1.7)) + k * 2.4)
     + .6 * sin(p.x * .031 / uUnit + uTime * .23 + k * 1.1);
   float crest = clamp(.5 + w.swell * .75, 0., 1.);
-  float line = between ? 0. : clamp(run * 1.1 + .1 + crest * 1.1 - (1. - free) * 2.6, 0., 1.);
-  line *= mix(.34, 1., crest * crest) * free;
-  line = max(line, between ? 0. : min(1., w.ring * 1.3) * free);
+  float line = between ? 0. : clamp(run * 1.1 + .1 + crest * 1.1 - (1. - bare) * 2.6, 0., 1.);
+  line *= mix(.34, 1., crest * crest) * bare;
+  line = max(line, between ? 0. : min(1., w.ring * 1.3) * bare) * left;
 
   float glyph;
   if (lit > .07) {
@@ -185,57 +215,8 @@ void main() {
   color = vec4(vInk.rgb * a, a);
 }`;
 
-/** Columns and rows of the salmon's own small grid. */
-export const FISH = [32, 7] as const;
 /** Drops thrown up where the salmon leaves the water, and where it comes back to it. */
 export const DROPS = [30, 96] as const;
-
-/**
- * The salmon in the air: a spindle that follows its nose along the curve of a leap, drawn in
- * characters that sit on the body instead of on the water. `uNose` is how far its nose is on
- * the curve, which is out of the water between 0 and 1; what is under it is not seen.
- */
-export const FISH_VERTEX = `#version 300 es
-precision highp float;
-uniform vec2 uSize, uFrom, uBend, uTo;
-uniform float uNose, uLength, uTime, uBox;
-uniform vec3 uSalmon;
-out vec2 vAt;
-out vec4 vInk;
-flat out float vGlyph;
-vec2 path(float t) { return mix(mix(uFrom, uBend, t), mix(uBend, uTo, t), t); }
-vec2 way(float t) { return 2. * mix(uBend - uFrom, uTo - uBend, t); }
-void main() {
-  float u = (float(gl_InstanceID % ${FISH[0]}) + .5) / ${FISH[0]}.;
-  float v = float(gl_InstanceID / ${FISH[0]}) - ${(FISH[1] - 1) / 2}.;
-  // The curve is quicker at its ends than at its top, and the body as long everywhere.
-  float back = u * uLength;
-  float t = uNose - back / length(way(uNose));
-  t = uNose - back / length(way((uNose + t) * .5));
-  vec2 ahead = normalize(way(t));
-  vec2 side = vec2(-ahead.y, ahead.x);
-  float swing = sin(u * 5. - uTime * 15.) * (.008 + .07 * u * u) * uLength;
-  vec2 spine = path(t) + side * swing;
-
-  // Half width along the body: a blunt head, the back, a thin stalk, the open tail.
-  float body = .085 * sin(3.1416 * pow(min(u / .9, 1.), .64));
-  float tail = .085 * smoothstep(.86, 1., u);
-  float fins = .06 * smoothstep(.27, .3, u) * (1. - smoothstep(.31, .4, u));
-  float across = v * uBox * .56;
-  float wide = max(max(body, .012), tail) * uLength;
-  float inside = wide - abs(across);
-  float fin = wide + fins * uLength - abs(across);
-  bool solid = inside > -uBox * .2;
-  float deep = clamp(inside / (wide + .01), 0., 1.);
-  vInk = vec4(uSalmon, solid ? mix(.78, 1., deep) : fin > 0. && fins > .004 ? .6 : 0.);
-  vInk.a *= smoothstep(-.01, .015, t) * (1. - smoothstep(.985, 1.01, t));
-  vGlyph = solid ? ${WATER_GLYPHS.length}. + (deep > .8 ? 8. : deep > .3 ? 7. : 5.) : 1.;
-  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
-  vAt = corner;
-  vec2 off = (corner - .5) * uBox;
-  vec2 at = (spine + side * across + ahead * off.x + side * off.y) / uSize * 2. - 1.;
-  gl_Position = vInk.a < .03 ? vec4(2., 2., 2., 1.) : vec4(at.x, -at.y, 0., 1.);
-}`;
 
 /**
  * The water it throws up. Every drop is a character that flies on its own and turns as it

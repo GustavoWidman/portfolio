@@ -14,9 +14,11 @@ import { clamp, damp, mix, onFrame, smoothstep } from "../clock";
 import { DUSK_MS } from "../dusk";
 import { calm, onCalm } from "../motion";
 import { currentPage, onPage } from "../page";
+import { lightOf } from "../sea/light";
 import { onSight } from "../sight";
 import { Body } from "./body";
 import { NODES, room } from "./fish";
+import { passage } from "./leap";
 import { onDrift } from "./drift";
 import { cell, inks, NARROW } from "./look";
 import { Reckoner } from "./reckon";
@@ -24,6 +26,7 @@ import { Stir } from "./stir";
 import { onSurge } from "./surge";
 import { survey } from "./survey";
 import { Route, Swimmer } from "./swim";
+import { tide } from "./tide";
 import { SEGMENTS, Water } from "./water";
 import type { Build } from "./fish";
 import type { Inks } from "./look";
@@ -105,7 +108,7 @@ interface Flow {
   shift: number;
 }
 
-/** The part of a path above a height of the page: the fish does not follow the river out to sea. */
+/** The part of a path above a height of the page: where the river thins out the fish leaves it. */
 function before(path: Float32Array, y: number): Float32Array {
   let end = path.length;
   while (end > 30 && path[end - 2]! > y) end -= 3;
@@ -144,7 +147,7 @@ function lines(plan: Survey, reaches: Reach[]): Float32Array[] {
     }
     return all;
   };
-  const paths = reaches.map(({ path }) => before(path, plan.fade[0] - 20));
+  const paths = reaches.map(({ path }) => before(path, plan.fade[0]));
   for (let i = plan.cover ? 2 : 1; i < paths.length; i++)
     [paths[i - 1], paths[i]] = meet(paths[i - 1]!, paths[i]!, plan.width) as [
       Float32Array<ArrayBuffer>,
@@ -177,10 +180,11 @@ const salmon = (width: number): Build =>
 async function start(
   holder: HTMLElement,
   canvas: HTMLCanvasElement,
-  layer: HTMLCanvasElement,
+  layers: readonly [HTMLCanvasElement, HTMLCanvasElement],
+  foot: HTMLElement,
 ): Promise<void> {
   let water = new Water(canvas);
-  const body = new Body(layer);
+  const body = new Body(...layers);
   // The workers come in while the fonts do.
   Promise.resolve()
     .then(solvers)
@@ -226,6 +230,15 @@ async function start(
     radii: new Float32Array(SEGMENTS * 2),
     box: new Float32Array(4),
   };
+  /** The salmon as the sea has to know it, while it is there. */
+  const guest = {
+    segments: scene.segments,
+    radii: scene.radii,
+    box: scene.box,
+    shade: new Float32Array(3),
+    light: 1,
+    aloft: false,
+  };
 
   const place = (force = false): void => {
     if (!stop) here = scrollY;
@@ -244,7 +257,8 @@ async function start(
   /** Tells the water where the body is. */
   const embody = (shift: number): void => {
     const { segments, radii, box } = scene;
-    const { spine, length } = fish;
+    const { spine, away } = fish;
+    const length = fish.length * (away?.grown ?? 1);
     let left = Infinity;
     let high = Infinity;
     let right = -Infinity;
@@ -267,6 +281,15 @@ async function start(
       radii[i * 2] = room(i / SEGMENTS) * length;
       radii[i * 2 + 1] = room((i + 1) / SEGMENTS) * length;
     }
+    const surface = away?.surface;
+    if (!surface) return;
+    // The water has closed over what is past its surface.
+    const [x, y, dx, dy] = surface;
+    for (let i = 0; i < SEGMENTS * 2; i++) {
+      const node = ((i + 1) >> 1) * 2;
+      const past = (spine[node]! - x) * dx + (spine[node + 1]! - y) * dy;
+      radii[i] = Math.max(0.5, radii[i]! * clamp(0.5 - past / 24));
+    }
   };
 
   const draw = (): void => {
@@ -280,9 +303,21 @@ async function start(
       here > cover[0] + flow.shift + 8 &&
       here + screen < cover[1] + flow.shift - 8 &&
       !rush.alpha;
-    layer.style.visibility = covered ? "hidden" : "";
+    body.hide(Boolean(covered));
     if (covered) return;
-    body.draw(fish.spine, here - flow.shift, fish.light);
+    const { away } = fish;
+    body.draw(fish.spine, here - flow.shift, fish.light, {
+      sea: away !== undefined,
+      foot: away && !away.aloft ? flow.plan.height : undefined,
+      grown: away?.grown ?? 1,
+      surface: away?.surface,
+    });
+    tide.guest = away && guest;
+    if (away) {
+      guest.light = away.light;
+      guest.aloft = away.aloft;
+      guest.shade.set(away.shade);
+    }
     scene.top = top;
     scene.hand = stir.hand;
     scene.eddies = stir.eddies;
@@ -354,7 +389,7 @@ async function start(
     const beat = Math.floor(fish.beat / Math.PI);
     if (beat !== stroke) {
       stroke = beat;
-      if (fish.effort > 0.42) {
+      if (fish.effort > 0.42 && !fish.away) {
         const { spine, length, effort } = fish;
         stir.shed(
           spine[NODES * 2 - 2]!,
@@ -452,7 +487,20 @@ async function start(
     }
     words?.light(lit);
     const loads = reaches.map((reach, i) => water.load(!i && words ? words.rest : reach));
-    const route = new Route(lines(plan, reaches), {
+    const paths = lines(plan, reaches);
+    const [x, y] = paths.at(-1)!.subarray(-3);
+    const { height, width: across } = plan;
+    const route = new Route(paths, {
+      passage:
+        x === undefined || y === undefined
+          ? undefined
+          : passage({ x, y }, lightOf(foot), {
+              foot: height,
+              tall: foot.offsetHeight,
+              width: across,
+              screen,
+              length: fish.length,
+            }),
       cover: plan.cover,
       width: plan.width,
       height: plan.height,
@@ -592,6 +640,8 @@ async function start(
     { passive: true },
   );
   document.documentElement.addEventListener("pointerleave", () => stir.leave());
+  // It leaps for whoever copies the address.
+  document.addEventListener("mailcopied", () => stop && fish.away?.hop(scrollY));
   for (const type of ["touchstart", "touchmove"] as const) {
     addEventListener(
       type,
@@ -653,7 +703,8 @@ function dry(error: unknown): void {
 
 const holder = document.querySelector<HTMLElement>("[data-river]");
 const canvas = holder?.querySelector<HTMLCanvasElement>("canvas");
-const layer = document.querySelector<HTMLCanvasElement>("[data-salmon]");
-if (holder && canvas && layer) {
-  start(holder, canvas, layer).catch(dry);
+const layers = document.querySelectorAll<HTMLCanvasElement>("[data-salmon]");
+const foot = document.querySelector<HTMLElement>("#contact");
+if (holder && canvas && layers[0] && layers[1] && foot) {
+  start(holder, canvas, [layers[0], layers[1]], foot).catch(dry);
 }
