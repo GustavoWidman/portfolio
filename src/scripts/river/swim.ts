@@ -330,6 +330,11 @@ const NOTICE = 0.42;
 /** Behind by this much, in body lengths, it turns round; a fright makes it turn sooner. */
 const BEHIND = 0.95;
 const SCARED = 0.4;
+/** Where the stream is narrower to each side than this, in body lengths, it dives to turn. */
+const TIGHT = 0.42;
+/** Seconds such a dive takes, and how long the salmon looks at its deepest. */
+const DIVE = 0.46;
+const STEEP = 0.5;
 /** The longest step it is moved by at once. */
 const SLICE = 1 / 110;
 
@@ -362,6 +367,9 @@ export class Swimmer {
   /** Where it hangs on the page. */
   #x = 0;
   #y = 0;
+  /** How much of a dive is over, while it turns in one, and whether it has turned. */
+  #dive: number | undefined;
+  #turned = false;
   /** For how long nobody has seen it. */
   #hidden = 0;
   /** What is left of a small step from one river to the next. */
@@ -413,6 +421,7 @@ export class Swimmer {
     this.#facing = facing;
     this.#v = this.#n = this.#nv = this.#offX = this.#offY = 0;
     this.#adrift = this.#turning = false;
+    this.#dive = undefined;
     this.#grip = this.light = 1;
     route.at(s, 0, here);
     this.#body.straighten(Math.atan2(here[3]! * facing, here[2]! * facing));
@@ -436,7 +445,8 @@ export class Swimmer {
   }
 
   #hang(): void {
-    const { length } = this;
+    const dive = this.#dive === undefined ? 0 : Math.sin(this.#dive * Math.PI);
+    const length = this.length * (1 - (1 - STEEP) * dive);
     this.#body.hang(this.#x, this.#y, length);
     if (this.#grip < 1 && !this.#adrift && !this.#away) this.#squeeze(this.#route!);
     // the tail steers while it turns
@@ -505,6 +515,7 @@ export class Swimmer {
         this.#body.straighten((Math.PI / 2) * rapids.way);
       }
       this.#adrift = true;
+      this.#dive = undefined;
     }
     if (this.#away) this.#roam(this.#away, route, water);
     else if (this.#adrift) this.#drift(route, water);
@@ -697,17 +708,26 @@ export class Swimmer {
       // Set back a little it lets the water take it; to go anywhere it turns round.
       if (
         !this.#turning &&
+        this.#dive === undefined &&
         want * this.#facing < -length * 0.9 &&
         left * this.#facing < -length * (this.#dash > 0.5 ? SCARED : BEHIND)
       ) {
-        this.#facing = -this.#facing;
-        this.#turning = true;
-        this.#grip = 0;
+        route.at(this.#s, 0, here);
+        if (here[4]! < length * TIGHT) {
+          if (this.#grip === 1) this.#dive = 0;
+          this.#turned = false;
+        } else {
+          this.#facing = -this.#facing;
+          this.#turning = true;
+          this.#grip = 0;
+        }
       }
+      if (this.#dive !== undefined) this.#under(route, dt);
       // It goes where it points.
       route.at(this.#s, 0, here);
       const points = Math.cos(body.middle) * here[2]! + Math.sin(body.middle) * here[3]!;
-      const v = clamp(want, Math.min(-slip, best * points), Math.max(slip, best * points));
+      const free = this.#dive === undefined ? 1 : Math.abs(1 - 2 * this.#dive);
+      const v = clamp(want, Math.min(-slip, best * points), Math.max(slip, best * points)) * free;
       const push = length * PUSH * dt;
       this.#v += clamp((v - this.#v) * (1 - Math.exp(-13 * dt)), -push, push);
       this.#s = clamp(this.#s + this.#v * dt, from, to);
@@ -735,6 +755,23 @@ export class Swimmer {
     this.#away = new Voyage(this.#body, this.length, here, way, this.#top, this.#flow);
     this.#flight = this.#nv = 0;
     this.#dash = 0;
+    this.#dive = undefined;
+    this.light = 1;
+  }
+
+  /** Turns round where the stream has no room for it: down, and up again the other way. */
+  #under(route: Route, dt: number): void {
+    this.#dive! += dt / DIVE;
+    if (!this.#turned && this.#dive! >= 0.5) {
+      this.#turned = true;
+      this.#facing = -this.#facing;
+      const { way } = this.#body;
+      for (let i = 0; i < NODES - 1; i++) way[i] = this.#lies(route, i);
+      this.#body.spin = 0;
+      this.#grip = 1;
+    }
+    if (this.#dive! >= 1) this.#dive = undefined;
+    this.light = this.#dive === undefined ? 1 : smoothstep(0.12, 0.8, Math.abs(1 - 2 * this.#dive));
   }
 
   /** The body lies along the stream. When it turns round the head goes first and the rest follows. */
