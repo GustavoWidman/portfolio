@@ -469,16 +469,19 @@ const STAYS = 0.5;
 /** On its way out of the window, or back into its room, it goes at least so fast, in body lengths per second. */
 const HASTE = 3;
 /**
- * Turning round it bends into a half circle that reaches this far aside, in body lengths, over the
- * banks of a brook if it has to, and its head comes round so fast, in radians per second.
+ * It turns round in a hairpin. The head bends back along the body, and every part behind it goes
+ * the way of the one before it, round the same bend. The bend is so long, in body lengths, and
+ * the fish goes through it so fast, in body lengths per second, and at least so fast out of it.
  */
-const SWEEP = 0.5;
-const AGILE = 11;
-/** The rest of its body comes round after the head at this pace at least, in body lengths per second. */
-const SUPPLE = 2.4;
+const HAIRPIN = 0.58;
+const BURST = 5;
+const LEAVES = 2.8;
 /** It turns no nearer to the side of the window than this. */
-const SIDE = 6;
-/** How far it has to be laid into the stream again before it turns once more. */
+const SIDE = 12;
+/** Laid into another stream its head comes round so fast, in radians per second, and the body after it. */
+const AGILE = 11;
+const SUPPLE = 2.4;
+/** How far it has to lie in the stream again before it turns. */
 const SETTLED = 0.6;
 /** A way out of the window is near within so many body lengths. */
 const NEAR = 4;
@@ -495,6 +498,29 @@ const SLICE = 1 / 110;
 
 const here = new Float32Array(5);
 const part = new Float32Array(5);
+
+/** For every step through the hairpin: how far round it is, and how far ahead and aside, in body lengths. */
+const STEPS = 48;
+const round = new Float32Array(STEPS + 1);
+const ahead = new Float32Array(STEPS + 1);
+const aside = new Float32Array(STEPS + 1);
+const turned = (way: number): number => Math.PI * mix(way, smoothstep(0, 1, way), 0.55);
+for (let k = 0; k < STEPS; k++) {
+  const middle = turned((k + 0.5) / STEPS);
+  round[k + 1] = turned((k + 1) / STEPS);
+  ahead[k + 1] = ahead[k]! + (Math.cos(middle) * HAIRPIN) / STEPS;
+  aside[k + 1] = aside[k]! + (Math.sin(middle) * HAIRPIN) / STEPS;
+}
+const WIDE = aside[STEPS]!;
+
+/** What a table says `gone` body lengths into the hairpin. Before it the way is straight, and behind it too. */
+function bent(table: Float32Array, gone: number): number {
+  const k = clamp((gone / HAIRPIN) * STEPS, 0, STEPS);
+  const i = Math.min(STEPS - 1, k | 0);
+  return mix(table[i]!, table[i + 1]!, k - i);
+}
+const reaches = (gone: number): number =>
+  bent(ahead, gone) + Math.min(gone, 0) - Math.max(0, gone - HAIRPIN);
 
 export class Swimmer {
   readonly length: number;
@@ -516,13 +542,20 @@ export class Swimmer {
   /** Down the river (1) or up (-1): the way it is to swim, and how far the page has gone that way. */
   #way = 1;
   #mark = 0;
-  /** The way it looks, whether it is turning round and by which side, and how firmly it lies in the stream after that. */
+  /** The way it looks, and how firmly it lies in the stream. */
   #facing = 1;
-  #turning = false;
-  #side = 1;
   #grip = 1;
-  /** All of it was between the sides of the window as it began to turn. */
-  #inside = false;
+  /** Turning round: how far its nose is into the hairpin, in body lengths, and how fast it goes through it. */
+  #turning = false;
+  #gone = 0;
+  #pace = 0;
+  /** Where on the line the hairpin begins, by which side it goes, and how far aside that began and will be moved. */
+  #bend = 0;
+  #side = 1;
+  #began = 0;
+  #moves = 0;
+  /** What its body was off the line as it began. */
+  readonly #slack = new Float64Array(NODES - 1);
   /** Out of the river: in the rapids, or on its way under because the river itself is another. */
   #adrift = false;
   /** Where it hangs on the page. */
@@ -631,39 +664,12 @@ export class Swimmer {
   #hang(): void {
     const { length } = this;
     this.#body.hang(this.#x, this.#y, length);
-    if (this.#grip < 1 && !this.#adrift && !this.#away) this.#squeeze(this.#route!);
     // the tail steers while it turns
-    const beating = this.effort * (1 - 0.55 * smoothstep(1.5, 5, Math.abs(this.#body.spin)));
+    const bends = this.#turning
+      ? 0.7 * Math.sin((Math.PI * this.#gone) / (1 + HAIRPIN))
+      : 0.55 * smoothstep(1.5, 5, Math.abs(this.#body.spin));
+    const beating = this.effort * (1 - bends);
     this.#body.stroke(length, beating, this.beat);
-  }
-
-  /**
-   * A fish that turns round takes no more room than it has to: seen from above it shortens. Where
-   * the river runs along the side of the window it turns to the inside.
-   */
-  #squeeze(route: Route): void {
-    const { rope } = this.#body;
-    route.at(this.#s, 0, here);
-    const [x, y, tx, ty] = here as unknown as [number, number, number, number];
-    const banks = Math.max(here[4]!, this.length * SWEEP);
-    for (let i = 0; i < NODES * 2; i += 2) {
-      const along = (rope[i]! - x) * tx + (rope[i + 1]! - y) * ty;
-      route.at(this.#s, along, part);
-      const dx = rope[i]! - part[0]!;
-      const dy = rope[i + 1]! - part[1]!;
-      const aside = dy * part[2]! - dx * part[3]!;
-      const back = (banks * Math.tanh(aside / banks) - aside) * (1 - this.#grip ** 2);
-      rope[i] = rope[i]! - part[3]! * back;
-      rope[i + 1] = rope[i + 1]! + part[2]! * back;
-    }
-    if (!this.#inside) return;
-    let left = 0;
-    let right = 0;
-    for (let i = 0; i < NODES * 2; i += 2) {
-      left = Math.max(left, SIDE - rope[i]!);
-      right = Math.max(right, rope[i]! - route.width + SIDE);
-    }
-    for (let i = 0; i < NODES * 2; i += 2) rope[i]! += (left - right) * (1 - this.#grip ** 2);
   }
 
   /** Nearest distance from the body to a point. */
@@ -770,6 +776,7 @@ export class Swimmer {
   /** Goes on along the route from a point beside its place there. */
   #join(route: Route, x: number, y: number): void {
     route.at(this.#s, 0, here);
+    this.#began -= this.#n;
     this.#n = this.#nv = 0;
     this.#offX = x - here[0]!;
     this.#offY = y - here[1]!;
@@ -814,6 +821,7 @@ export class Swimmer {
       this.#adrift = true;
       return;
     }
+    this.#bend += at - this.#s;
     this.#s = at;
     this.#join(route, this.#x, this.#y);
   }
@@ -1042,11 +1050,15 @@ export class Swimmer {
           Math.max(flood, 0) + Math.sqrt(Math.max(0, most - this.#s - coasts) * brake),
         );
       const push = length * PUSH * dt;
+      if (this.#turning) {
+        this.#hairpin(route, Math.max(0, want) / length, dt);
+        continue;
+      }
       this.#v += clamp((v - this.#v) * (1 - Math.exp(-dt / SLOW)), -push, push);
       this.#s = clamp(this.#s + this.#v * dt, from, to);
-      this.#bend(route, dt);
+      this.#settle(route, dt);
     }
-    this.#shy(time, step, hand);
+    if (!this.#turning) this.#shy(time, step, hand);
     this.#offX = damp(this.#offX, 0, 5, step);
     this.#offY = damp(this.#offY, 0, 5, step);
     this.#seat(route);
@@ -1071,31 +1083,78 @@ export class Swimmer {
     this.#flight = this.#nv = this.#dash = 0;
   }
 
-  /** Turns round: by the side it hangs on, or in a brook by the one where the window has more room. */
+  /** Begins to turn round: into the window if it is near a side of it, or else over the middle of the stream. */
   #turn(route: Route): void {
+    const { length } = this;
+    const { way } = this.#body;
+    const before = this.#facing;
     route.at(this.#s, 0, here);
-    const [x, , , , half] = here as unknown as [number, number, number, number, number];
-    const brook = half < this.length * SWEEP;
-    const right = Math.sin(this.#body.heading) * (x - route.width / 2);
-    this.#side = (brook ? right : this.#n * this.#facing) > 0 ? 1 : -1;
-    this.#inside = route.roomy(this.#s, this.#facing);
-    this.#facing = -this.#facing;
+    const [x, , , ty] = here as unknown as [number, number, number, number];
+    const beside = Math.min(x, route.width - x) < length * WIDE && Math.abs(ty) > 0.4;
+    const inward = (x < route.width / 2 ? -1 : 1) * Math.sign(ty);
+    const over = beside ? inward : this.#n > 0 ? -1 : 1;
+    this.#side = over * before;
+    this.#bend = this.#s + before * LEAD * length;
+    this.#began = this.#n;
+    // Both arms of the hairpin lie as far from the middle, if the side of the window leaves the room.
+    const out = over * ty;
+    const room = (out > 0 ? x : route.width - x) - SIDE - Math.abs(this.#n);
+    this.#moves = clamp(room / Math.max(0.01, Math.abs(out)), 0, length * WIDE * 0.5) * -over;
+    for (let i = 0; i < NODES - 1; i++) this.#slack[i] = between(this.#lies(route, i), way[i]!);
+    this.#gone = 0;
+    this.#pace = Math.max(Math.abs(this.#v) / length, BURST * 0.6);
+    this.#facing = -before;
     this.#turning = true;
-    this.#grip = 0;
+    this.#grip = 1;
   }
 
-  /** The body lies along the stream. When it turns round the head goes first and the rest follows. */
-  #bend(route: Route, dt: number): void {
+  /** Through the hairpin: every part of the body lies where the way through it leads, along the stream. */
+  #hairpin(route: Route, wanted: number, dt: number): void {
+    const { length } = this;
+    const body = this.#body;
+    const before = -this.#facing;
+    const whole = 1 + HAIRPIN;
+    const leaves = this.#gone > whole * 0.55;
+    this.#pace = damp(this.#pace, leaves ? Math.max(LEAVES, wanted) : BURST, 14, dt);
+    this.#gone = Math.min(whole, this.#gone + this.#pace * dt);
+    const middle = this.#gone - LEAD;
+    this.#s = this.#bend + before * reaches(middle) * length;
+    // The bend is moved over the middle of the stream, and the fish makes for that on its way out.
+    const wide = this.#side * before * WIDE * length;
+    const back = -0.9 * (this.#began + wide + this.#moves);
+    const from = (LEAD + HAIRPIN) * 0.9;
+    this.#n =
+      this.#began +
+      wide * (bent(aside, middle) / WIDE) +
+      this.#moves * smoothstep(0, HAIRPIN * 1.4, this.#gone) +
+      back * smoothstep(from, whole, this.#gone);
+    const along = clamp((this.#gone - from) / (whole - from), 0, 1);
+    const lean =
+      this.#facing * Math.atan((back * 6 * along * (1 - along)) / (whole - from) / length);
+    this.#v = this.#facing * this.#pace * length * smoothstep(HAIRPIN * 0.5, HAIRPIN, middle);
+    this.#nv = 0;
+    const heading = body.heading;
+    const fades = Math.exp(-16 * dt);
+    for (let i = 0; i < NODES - 1; i++) {
+      const at = this.#gone - (i + 0.5) / (NODES - 1);
+      route.at(this.#bend, before * reaches(at) * length, part);
+      this.#slack[i] = this.#slack[i]! * fades;
+      const to =
+        Math.atan2(part[3]! * before, part[2]! * before) +
+        this.#side * bent(round, at) +
+        lean * smoothstep(HAIRPIN * 0.7, HAIRPIN * 1.3, at) +
+        this.#slack[i]!;
+      body.way[i] = body.way[i]! + between(body.way[i]!, to);
+    }
+    body.spin = (body.heading - heading) / dt;
+    this.#turning = this.#gone < whole;
+  }
+
+  /** The body lies along the stream, or comes to do so with its head first. */
+  #settle(route: Route, dt: number): void {
     const body = this.#body;
     const { way } = body;
     const speed = Math.abs(this.#v) / this.length;
-    if (this.#turning) {
-      const to = this.#lies(route, 0);
-      body.steer(to, AGILE, this.#side, dt);
-      body.follow(Math.max(speed, SUPPLE), dt);
-      if (Math.abs(between(body.heading, to)) < 0.4) this.#turning = false;
-      return;
-    }
     if (this.#grip < 1) {
       this.#grip = Math.min(1, this.#grip + dt / 0.55);
       body.steer(this.#lies(route, 0), AGILE, this.#side, dt);
@@ -1179,10 +1238,14 @@ export class Swimmer {
     }
     const banks = Math.max(4, here[4]! * 0.72 - length * 0.05);
     away = clamp(away, -banks, banks);
+    // out of a turn it may be over them, and makes for the middle
+    const most = Math.max(banks, Math.abs(this.#n));
+    const pull = hand || most > banks ? 26 : 9;
+    const drag = hand || most > banks ? 8.5 : 5.2;
     for (let left = step; left > 1e-6; left -= SLICE) {
       const dt = Math.min(left, SLICE);
-      this.#nv += ((away - this.#n) * (hand ? 26 : 9) - this.#nv * (hand ? 8.5 : 5.2)) * dt;
-      this.#n = clamp(this.#n + this.#nv * dt, -banks, banks);
+      this.#nv += ((away - this.#n) * pull - this.#nv * drag) * dt;
+      this.#n = clamp(this.#n + this.#nv * dt, -most, most);
     }
   }
 }
