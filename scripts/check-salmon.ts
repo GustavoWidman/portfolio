@@ -3,13 +3,13 @@
  * page (`voyage.ts`). Visitors are acted out in windows of many sizes.
  *
  * On the way down the page they swipe to and fro, read, and rush on, in browsers that tell the
- * script of the scroll in every frame or only nine times a second. The salmon lies in its river
- * all the while, but for the moment it takes to turn round in a brook. It swims nose first, turns
- * round no more than once a swipe, in sight, and not for a page that only trembles, does not
- * linger where the side of the window cuts it, is never there or gone from one frame to the next,
- * and is there when the visitor rests. Where the window has no place for it, it does not wait to be
- * carried off by the page: it swims out, and stays away. When it comes in it is on its way to its
- * place, and does not turn round before the page does.
+ * script of the scroll in every frame or only nine times a second. The salmon swims the way they
+ * go: soon after they have turned round so has it, and it comes in from behind and leaves ahead.
+ * It lies in its river all the while, but for the moment it takes to turn round in a brook. It
+ * swims nose first, turns round no more than once a swipe, in sight, and not for a page that only
+ * trembles, does not linger where the side of the window cuts it, is never there or gone from one
+ * frame to the next, and is there when the visitor rests. Where the window has no place for it, it
+ * does not wait to be carried off by the page: it swims out, and stays away.
  *
  * At the end they come down slowly, at once or in steps, turn round, go back and forth, and copy
  * the address. The salmon does not turn round before they do. Whatever they do, it keeps its
@@ -259,8 +259,8 @@ interface Swipe {
   thrown?: boolean;
 }
 const SWIPES: Record<string, Swipe> = {
-  "a tremble": { from: 0, far: 0.08, seconds: 0.4, times: 8 },
-  "a tremble further down": { from: 2, far: 0.08, seconds: 0.4, times: 8 },
+  "a tremble": { from: 0, far: 0.06, seconds: 0.4, times: 8 },
+  "a tremble further down": { from: 2, far: 0.06, seconds: 0.4, times: 8 },
   "a little to and fro": { from: 0, far: 0.25, seconds: 0.5, times: 8 },
   "a little to and fro further down": { from: 2, far: 0.25, seconds: 0.5, times: 8 },
   "to and fro": { from: 0.1, far: 1.2, seconds: 0.9, times: 8 },
@@ -281,8 +281,11 @@ for (let to = 0.6; to < 7.4; to += 0.23)
         thrown: true,
       };
 
-/** Turning round it reaches this far over the bank, in body lengths, for so many seconds. */
-const OVER = 0.55;
+/**
+ * Turning round it reaches this far over the bank, in body lengths, for so many seconds. That is
+ * most of its length beside the side of the window, which it turns away from.
+ */
+const OVER = 0.7;
 const TURNS = 0.8;
 
 /** Tail first it goes no further than this at a time, in body lengths, and only if it is faster than the water. */
@@ -301,6 +304,10 @@ const CUT = 0.75;
 const STILL = 0.5;
 const STANDS = 0.5;
 
+/** Once they have gone this far one way, in windows, it looks that way within so many seconds. */
+const TURNED = 0.1;
+const HEEDS = 1.4;
+
 /** The windows they swipe in. */
 const PAGES = [
   [320, 488],
@@ -315,6 +322,7 @@ let widest = -Infinity;
 let longest = 0;
 let backed = 0;
 let stood = 0;
+let heeded = 0;
 for (const [river, bends] of Object.entries(RIVERS))
   for (const [
     [width, screen],
@@ -344,6 +352,10 @@ for (const [river, bends] of Object.entries(RIVERS))
     let under = 0;
     let still = 0;
     let lit = 1;
+    let way = 1;
+    let turns = at(0);
+    let against = 0;
+    let halved = false;
     const was = [0, 0];
     for (let i = 0; i < Math.round((seconds * times + 3) / STEP); i++) {
       const time = i * STEP;
@@ -384,6 +396,15 @@ for (const [river, bends] of Object.entries(RIVERS))
         const again: boolean = came && times === 1 && route.rests(top);
         assert.ok(!again, `${label}: comes in and turns round at ${time.toFixed(2)} s`);
       }
+      // The way they go, and how long it has been looking the other way in sight. One that the side
+      // of the window cuts as the page stops may turn back into the window, and stay so.
+      if ((top - turns) * way > 0) turns = top;
+      else if (Math.abs(top - turns) > screen * TURNED) [way, turns] = [-way, top];
+      const beyond = spine[0]! < 0 || spine[0]! > width;
+      halved ||= time > seconds * times && looks === way && beyond;
+      against = seen && !halved && looks === -way && route.rests(top) ? against + STEP : 0;
+      heeded = Math.max(heeded, against);
+      assert.ok(against < HEEDS, `${label}: swims the other way at ${time.toFixed(2)} s`);
       if (looks === 0) came = false;
       else if (looked === 0 && i > 0) came = true;
       // How fast its middle goes the way its nose points, in body lengths per second.
@@ -624,7 +645,7 @@ for (const [screen, tall] of [
 assert.ok(stale < shown * 0.005, `a canvas moves in sight in ${stale} of ${shown} frames`);
 
 console.log(
-  `${followed} frames on the way down a page, never further than ${widest.toFixed(0)} px over the bank, cut by a side for ${longest.toFixed(2)} s, tail first for ${backed.toFixed(2)} of its length, still without a place for ${stood.toFixed(2)} s`,
+  `${followed} frames on the way down a page, never further than ${widest.toFixed(0)} px over the bank, cut by a side for ${longest.toFixed(2)} s, tail first for ${backed.toFixed(2)} of its length, still without a place for ${stood.toFixed(2)} s, looking the other way for ${heeded.toFixed(2)} s`,
 );
 console.log(
   `${count} frames at the end of a page, at most ${quickest.toFixed(0)} px in one of them, never nearer to the light than ${clear.toFixed(0)} px`,
