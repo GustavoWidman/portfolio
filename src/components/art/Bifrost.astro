@@ -1,0 +1,29 @@
+---
+import { BIFROST, COMMANDS, FIRST, HOURS, ZONE } from "../../data/bifrost";
+import { pick } from "../../data/types";
+import type { Language } from "../../lib/config";
+import still from "../../scripts/art/bifrost/still.txt?raw";
+
+interface Props {
+  lang: Language;
+}
+
+const { lang } = Astro.props;
+---
+
+<div class="bifrost" data-art="bifrost">
+  <div class="bifrost__scene" role="img" aria-label={pick(BIFROST.figure, lang)}>
+    <pre class="bifrost__still" aria-hidden="true" set:text={still} />
+    <canvas data-blank aria-hidden="true"></canvas>
+  </div>
+  <div class="bifrost__shell">
+    <button type="button">
+      <span aria-hidden="true">$ </span><span class="ul" data-command>{COMMANDS.close(FIRST)}</span>
+    </button>
+    <p aria-hidden="true">
+      <span data-answer>{FIRST}.{ZONE}</span>
+      <span data-left>{pick(BIFROST.left, lang).replace("{h}", String(HOURS))}</span>
+    </p>
+    <p class="visually-hidden" role="status"></p>
+  </div>
+</div>

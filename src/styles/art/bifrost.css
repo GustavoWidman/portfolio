@@ -1,0 +1,98 @@
+/* A beam that lands on its mark, and the two lines of a terminal that call it. */
+.bifrost {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  /* How far the beam reaches above the picture. */
+  --sky: 0px;
+}
+
+.bifrost__scene {
+  position: absolute;
+  inset: 0 0 74px;
+  container-type: size;
+}
+
+.bifrost__scene canvas {
+  position: absolute;
+  top: calc(-1 * var(--sky));
+  left: 0;
+  width: 100%;
+  height: calc(100% + var(--sky));
+  pointer-events: none;
+}
+
+.bifrost__still {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  margin: 0;
+  color: var(--water);
+  font-size: min(calc(100cqw / 46.2), calc(100cqh / 40));
+  line-height: 1;
+  font-variant-ligatures: none;
+  transform: translateX(-50%);
+}
+
+.bifrost[data-live] .bifrost__still {
+  display: none;
+}
+
+.bifrost__shell {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  font: 400 var(--fs-ui) / 24px var(--mono);
+  font-variant-ligatures: none;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.bifrost__shell button {
+  height: 44px;
+  padding: 0;
+  color: var(--fg);
+  font: inherit;
+}
+
+.bifrost__shell button > [aria-hidden] {
+  color: var(--fg-3);
+}
+
+.bifrost__shell button:active {
+  color: var(--salmon);
+}
+
+.bifrost__shell p {
+  margin: 0;
+  color: var(--fg-2);
+}
+
+.bifrost__shell [data-left]:not(:empty) {
+  margin-left: 1ch;
+  color: var(--salmon);
+}
+
+.bifrost:not([data-live]) button {
+  pointer-events: none;
+}
+
+@container (max-width: 560px) {
+  .bifrost__scene {
+    bottom: 66px;
+  }
+
+  .bifrost__shell {
+    font-size: 13px;
+    line-height: 20px;
+    text-align: left;
+  }
+}
+
+/* The address and its time side by side, down to the narrowest phones. */
+@container (max-width: 340px) {
+  .bifrost__shell {
+    font-size: 11px;
+  }
+}

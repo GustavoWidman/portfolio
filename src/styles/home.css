@@ -213,6 +213,10 @@
   --hue: 25;
 }
 
+#bifrost {
+  --hue: 330;
+}
+
 #caissa {
   --hue: 15;
 }

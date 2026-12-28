@@ -61,6 +61,18 @@ export const PROJECTS: Project[] = [
     ],
   },
   {
+    id: "bifrost",
+    line: both(
+      "one command makes a local port public. for a while.",
+      "um comando deixa uma porta local pública. por um tempo.",
+    ),
+    more: both(
+      "it does the job of a cloudflare tunnel with parts i already run: my tailnet, my domain and upstreamer. every bridge *closes itself* within two days.",
+      "faz o trabalho de um túnel da cloudflare com peças que eu já rodo: minha tailnet, meu domínio e o upstreamer. cada ponte *se fecha sozinha* em até dois dias.",
+    ),
+    links: [{ label: source, href: repo("bifrost") }],
+  },
+  {
     id: "coeus",
     line: both("deployment for a fleet of machines.", "deploy para uma frota de máquinas."),
     more: both(
