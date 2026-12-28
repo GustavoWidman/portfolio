@@ -111,6 +111,7 @@
               bun run check:dates
               bun run check:replays
               bun run check:glide
+              bun run check:leap
               bun run check:search
               runHook postCheck
             '';
