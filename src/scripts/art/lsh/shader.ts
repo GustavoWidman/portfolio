@@ -31,7 +31,7 @@ float away=abs(line)*uCell.y,own=uArm.w;
 float weight=clamp(.5+(uArm.x*.5-away)/uCell.y,0.,1.)*uArm.z;
 float place=slot-floor(uRun),late=h2(vec2(line+40.,uArm.y));
 float x=(slot-1.+fract(uRun)+late)*uCell.x;
-weight*=(1.-smoothstep(uView.x-84.,uView.x-4.,x))*(1.-smoothstep(uFront-110.,uFront,x));
+weight*=(1.-smoothstep(uView.x-min(84.,uView.x*.24),uView.x-4.,x))*(1.-smoothstep(uFront-110.,uFront,x));
 if(weight<.03)return;
 vec2 water=vec2(place*.13,line*.37+uArm.y*9.);
 float tone=clamp(.1+1.05*smoothstep(.2,.82,ns(water))+.25*(ns(water*.31+7.)-.5),0.,1.);
