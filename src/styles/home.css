@@ -217,10 +217,6 @@
   --hue: 330;
 }
 
-#caissa {
-  --hue: 15;
-}
-
 .panel__in {
   display: grid;
   grid-template: auto minmax(0, 1fr) / minmax(0, 0.66fr) minmax(0, 1fr);

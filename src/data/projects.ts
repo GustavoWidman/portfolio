@@ -118,19 +118,4 @@ export const PROJECTS: Project[] = [
       { label: "crate", href: "https://crates.io/crates/shimeji" },
     ],
   },
-  {
-    id: "caissa",
-    line: both(
-      "a chess site that runs entirely on your device.",
-      "um site de xadrez que roda inteiro no seu aparelho.",
-    ),
-    more: both(
-      "game review, a coach, puzzles and 49 bots, all of it *offline in the browser*.",
-      "análise de partidas, um treinador, problemas e 49 bots, tudo *offline no navegador*.",
-    ),
-    links: [
-      { label: both("play", "jogar"), href: "https://caissa.r3dlust.com" },
-      { label: source, href: repo("caissa") },
-    ],
-  },
 ];
