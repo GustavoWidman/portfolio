@@ -1,0 +1,91 @@
+/* A small chart of bars, in the pictures that have one. */
+.bars {
+  width: 100%;
+  margin: 0;
+  font-size: var(--fs-label);
+}
+
+.bars ul {
+  padding: 0;
+  list-style: none;
+}
+
+.bars li {
+  display: grid;
+  grid-template-columns: var(--names, 116px) minmax(0, 1fr);
+  align-items: center;
+  height: 18px;
+  color: var(--fg-2);
+  line-height: 18px;
+}
+
+.bars__name {
+  white-space: nowrap;
+}
+
+.bars__name small {
+  color: var(--fg-3);
+  font-size: inherit;
+}
+
+.bars__track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* One scale from zero; the longest bar leaves room for its number. */
+.bars__bar {
+  width: calc((100% - var(--number, 34px)) * var(--w) * var(--grown, 1));
+  height: 6px;
+  background: var(--water-2);
+}
+
+.bars__value {
+  font-variant-numeric: tabular-nums;
+}
+
+.bars .bars__own {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.bars__own small {
+  font-weight: 400;
+}
+
+.bars__own .bars__bar {
+  background: var(--salmon);
+}
+
+.bars figcaption {
+  margin-top: 8px;
+  color: var(--fg-2);
+  line-height: 18px;
+}
+
+.bars__short {
+  display: none;
+}
+
+@container (max-width: 560px) {
+  .bars__long,
+  .bars .bars__extra {
+    display: none;
+  }
+
+  .bars__short {
+    display: inline;
+  }
+
+  .bars li {
+    height: 17px;
+    line-height: 17px;
+  }
+
+  .bars figcaption {
+    margin-top: 4px;
+    font-size: 12px;
+    line-height: 16px;
+  }
+}

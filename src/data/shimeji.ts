@@ -10,7 +10,7 @@ export interface Speed {
   /** What it is written in. */
   by: string;
   /** CPU cycles per byte: LSH-256-256, one message of 1 MiB at a time, on an Apple M6. */
-  cycles: number;
+  value: number;
   /** Left out where there is little room. */
   extra?: boolean;
 }
@@ -21,12 +21,12 @@ export interface Speed {
  * https://github.com/GustavoWidman/shimeji. In Rust that is the fastest after shimeji.
  */
 export const SPEEDS: Speed[] = [
-  { name: "shimeji", by: "rust", cycles: 2.4273 },
-  { name: "kisa", by: "c", cycles: 3.01165 },
-  { name: "digestpp", by: "c++", cycles: 3.83215 },
-  { name: "allcrypt", by: "rust", cycles: 4.0303, extra: true },
-  { name: "mcrypto", by: "mojo", cycles: 5.16255, extra: true },
-  { name: "go-krypto", by: "go", cycles: 5.6707 },
+  { name: "shimeji", by: "rust", value: 2.4273 },
+  { name: "kisa", by: "c", value: 3.01165 },
+  { name: "digestpp", by: "c++", value: 3.83215 },
+  { name: "allcrypt", by: "rust", value: 4.0303, extra: true },
+  { name: "mcrypto", by: "mojo", value: 5.16255, extra: true },
+  { name: "go-krypto", by: "go", value: 5.6707 },
 ];
 
 export const SHIMEJI_TEXT = {

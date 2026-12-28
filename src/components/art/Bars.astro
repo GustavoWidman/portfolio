@@ -1,0 +1,47 @@
+---
+import { formatNumber } from "../../data/format";
+import type { Language } from "../../lib/config";
+
+interface Bar {
+  name: string;
+  /** Said beside the name, softer. */
+  by?: string;
+  value: number;
+  /** Left out where there is little room. */
+  extra?: boolean;
+}
+
+/** Bars from zero on one scale. The first one is the project's own. */
+interface Props {
+  bars: readonly Bar[];
+  caption: string;
+  /** The caption where there is little room. */
+  short: string;
+  lang: Language;
+}
+
+const { bars, caption, short, lang } = Astro.props;
+const longest = Math.max(...bars.map(({ value }) => value));
+---
+
+<figure class="bars">
+  <ul>
+    {
+      bars.map(({ name, by, value, extra }, k) => (
+        <li class:list={[{ bars__own: k === 0, bars__extra: extra }]}>
+          <span class="bars__name">
+            {name}{by && " "}{by && <small>{by}</small>}
+          </span>
+          <span class="bars__track">
+            <span class="bars__bar" style={`--w:${(value / longest).toFixed(4)}`} />
+            <span class="bars__value">{formatNumber(value, lang, 1)}</span>
+          </span>
+        </li>
+      ))
+    }
+  </ul>
+  <figcaption>
+    <span class="bars__long">{caption}</span>
+    <span class="bars__short">{short}</span>
+  </figcaption>
+</figure>

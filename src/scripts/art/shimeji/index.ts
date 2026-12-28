@@ -77,7 +77,7 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
   const input = root.querySelector("input")!;
   const output = root.querySelector("output")!;
   const button = root.querySelector("button")!;
-  const chart = root.querySelector<HTMLElement>(".shimeji__chart")!;
+  const chart = root.querySelector<HTMLElement>(".bars")!;
   const pen = canvas.getContext("2d")!;
   const font = await monoReady();
   const encoder = new TextEncoder();
