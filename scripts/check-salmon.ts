@@ -282,11 +282,11 @@ for (let to = 0.6; to < 7.4; to += 0.23)
       };
 
 /**
- * Turning round it reaches this far over the bank, in body lengths, for so many seconds. That is
- * most of its length beside the side of the window, which it turns away from.
+ * Turning round it reaches this far over the bank at most, in body lengths, and is out of the river
+ * for no longer than so many seconds: it folds, and does not swing round.
  */
-const OVER = 0.7;
-const TURNS = 0.8;
+const OVER = 0.4;
+const TURNS = 0.4;
 
 /** Tail first it goes no further than this at a time, in body lengths, and only if it is faster than the water. */
 const BACK = 0.3;
@@ -306,7 +306,7 @@ const STANDS = 0.5;
 
 /** Once they have gone this far one way, in windows, it looks that way within so many seconds. */
 const TURNED = 0.1;
-const HEEDS = 1.4;
+const HEEDS = 0.6;
 
 /** The windows they swipe in. */
 const PAGES = [
