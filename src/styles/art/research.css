@@ -365,9 +365,9 @@ html:not(.js) .gungnir figcaption {
 }
 
 .lsh {
-  /* Width of an arm per gigabyte a second, and the room for a name above it. */
-  --gb: 30px;
-  --above: 0px;
+  /* Width of an arm per gigabyte a second, and from one line of its water to the next. */
+  --gb: 24px;
+  --line: 9px;
   --labels: 336px;
   margin-top: 34px;
 }
@@ -400,7 +400,7 @@ html:not(.js) .lsh__cpus {
 
 .lsh__water {
   position: relative;
-  height: 640px;
+  height: 480px;
 }
 
 /* The river comes in from the edge of the window. */
@@ -567,25 +567,23 @@ html:not(.js) .lsh__cpus {
     text-align: left;
   }
 
-  /* The name and the number are above their arm. */
   .lsh {
-    --gb: 22px;
-    --above: 22px;
-    --labels: 0px;
+    --gb: 12px;
+    --line: 6.8px;
+    --labels: 196px;
     margin-top: 18px;
   }
 
   .lsh__water {
-    height: 580px;
+    height: 304px;
   }
 
   .lsh li {
-    grid-template-columns: 43% minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) 150px 40px;
   }
 
   .lsh li > * {
     grid-row: 1;
-    line-height: 22px;
   }
 
   .lsh__name {
@@ -594,36 +592,31 @@ html:not(.js) .lsh__cpus {
 
   .lsh strong {
     grid-column: 3;
-  }
-
-  .lsh li i {
-    grid-row: 2;
-    grid-column: 1 / -1;
-  }
-
-  .lsh[data-live] li:not([hidden]) {
-    align-content: end;
-    padding-bottom: 2px;
-  }
-
-  .lsh[data-live] li i {
-    display: none;
-  }
-
-  /* The large number has a line of its own. */
-  .lsh .own--many strong {
-    grid-row: 1;
-    grid-column: 2 / -1;
     padding: 0;
-    line-height: 32px;
+    text-align: right;
+  }
+
+  /* The large number is above its name; the arm is as wide as the two are high. */
+  .lsh .own--many strong {
+    grid-column: 2 / -1;
+    line-height: 26px;
+    text-align: left;
   }
 
   .lsh .own--many .lsh__name {
     grid-row: 2;
   }
 
+  .lsh[data-live] li.own--many:not([hidden]) {
+    top: -4px;
+  }
+
+  .lsh li i {
+    margin-right: 14px;
+  }
+
   .lsh .own--many i {
-    grid-row: 3;
+    grid-row: 1 / 3;
   }
 
   .volund {

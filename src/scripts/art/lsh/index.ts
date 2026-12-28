@@ -21,11 +21,8 @@ const ARRIVE = 1.2;
 const NARROWER = 0.35;
 /** How many times as fast the water runs at most when it hurries. */
 const HURRY = 3.2;
-/** Room for the large number, where it stands above its arm. */
-const LARGE = 32;
-/** Where the arms part, as shares of the way, beside their names and under them. */
+/** Between which places the arms part, as shares of the way. */
 const PART = [0.1, 0.74] as const;
-const PART_NARROW = [0.02, 0.46] as const;
 
 interface Row {
   element: HTMLElement;
@@ -71,11 +68,10 @@ export const mount: MountArt = async (root, env) => {
   });
   let cpu = 0;
   let order = ranked(cpu);
-  /** Pixels per gigabyte a second, room for a name above an arm, and the size of the field. */
-  let scale = 30;
-  let above = 0;
+  /** Pixels per gigabyte a second, from one line of the water to the next, and the field's size. */
+  let scale = 24;
+  let gap = 8;
   let [width, height] = [1, 1];
-  let [cell, gap] = [9, 8];
   let run = 0;
   let since = 0;
   let haste = 1;
@@ -127,16 +123,14 @@ export const mount: MountArt = async (root, env) => {
     const to = (value: number, target: number, rate: number): number =>
       now ? target : damp(value, target, rate, step);
     const water = order.reduce((sum, i) => sum + flowOf(i) * scale, 0);
-    const large = above && LARGE;
-    const room = (height - water - large) / order.length - above;
+    const room = (height - water) / order.length;
     let y = room / 2;
     let from = (height - water) / 2;
     const middles = new Map<number, [from: number, to: number]>();
     for (const i of order) {
       const tall = flowOf(i) * scale;
-      if (STREAMS[i]!.own === "many") y += large;
-      middles.set(i, [from + tall / 2, y + above + tall / 2]);
-      y += above + tall + room;
+      middles.set(i, [from + tall / 2, y + tall / 2]);
+      y += tall + room;
       from += tall;
     }
     rows.forEach((row, i) => {
@@ -150,8 +144,7 @@ export const mount: MountArt = async (root, env) => {
       row.here = to(row.here, middle ? 1 : 0, 9);
       row.flow = to(row.flow, flowOf(i), rate);
       const { element, number } = row;
-      const top = above ? row.y - (row.flow * scale) / 2 : row.y;
-      element.style.translate = `0 ${top.toFixed(1)}px`;
+      element.style.translate = `0 ${row.y.toFixed(1)}px`;
       const said = formatNumber(
         Math.abs(row.flow - flowOf(i)) < 0.004 ? flowOf(i) : row.flow,
         env.lang,
@@ -178,18 +171,16 @@ export const mount: MountArt = async (root, env) => {
       [width, height] = [canvas.clientWidth, canvas.clientHeight];
       const style = getComputedStyle(field);
       scale = parseFloat(style.getPropertyValue("--gb"));
-      above = parseFloat(style.getPropertyValue("--above"));
-      const font = above ? 12 : 14.5;
-      [cell, gap] = above ? [8.2, 8.2] : [10, 10];
+      gap = parseFloat(style.getPropertyValue("--line"));
       const sharp = Math.min(dpr, 2);
       canvas.width = Math.round(width * sharp);
       canvas.height = Math.round(height * sharp);
       gl.viewport(0, 0, canvas.width, canvas.height);
-      const sprite = letters(gl, texture, CHARS, font, family, sharp);
+      const sprite = letters(gl, texture, CHARS, gap * 1.45, family, sharp);
       gl.uniform2f(stream.at("uView"), width, height);
-      gl.uniform2f(stream.at("uCell"), cell, gap);
+      gl.uniform2f(stream.at("uCell"), gap, gap);
       gl.uniform1f(stream.at("uSprite"), sprite);
-      gl.uniform1f(stream.at("uBend"), above ? 2.6 : 4.4);
+      gl.uniform1f(stream.at("uBend"), gap * 0.44);
       inks();
       placed = false;
     },
@@ -198,15 +189,14 @@ export const mount: MountArt = async (root, env) => {
       if (!worth(time, step, haste > 1.05)) return;
       const passed = Math.min(0.1, step);
       haste = damp(haste, hurry(), 9, passed);
-      run = (run + passed * SPEED * haste) % (cell * 4096);
+      run = (run + passed * SPEED * haste) % (gap * 4096);
       if (started) since += passed * haste;
       settle(passed);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.uniform1f(stream.at("uRun"), run / cell);
-      const columns = Math.ceil(width / cell) + 2;
+      gl.uniform1f(stream.at("uRun"), run / gap);
+      const columns = Math.ceil(width / gap) + 2;
       gl.uniform1i(stream.at("uColumns"), columns);
-      const part = above ? PART_NARROW : PART;
       rows.forEach((row, i) => {
         if (row.here < 0.02) return;
         const thick = row.flow * scale;
@@ -215,7 +205,7 @@ export const mount: MountArt = async (root, env) => {
         if (!front) return;
         const reach = Math.ceil(thick / 2 / gap + 0.5);
         gl.uniform4f(stream.at("uArm"), thick, i * 2.4, row.here, STREAMS[i]!.own ? 1 : 0);
-        gl.uniform4f(stream.at("uWay"), row.from, row.y, part[0] * width, part[1] * width);
+        gl.uniform4f(stream.at("uWay"), row.from, row.y, PART[0] * width, PART[1] * width);
         gl.uniform1f(stream.at("uFront"), (width + 110) * front);
         gl.uniform1i(stream.at("uReach"), reach);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, columns * (reach * 2 + 1));
