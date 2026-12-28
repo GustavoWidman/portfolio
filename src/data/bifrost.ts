@@ -1,8 +1,8 @@
 import { both } from "./types";
 
-/** The port of the picture, and the zone its bridges live under (the one in bifrost's readme). */
+/** The port of the picture, and the zone its bridges live under. */
 export const PORT = 3000;
-export const ZONE = "preview.example.com";
+export const ZONE = "example.com";
 /** The longest a bridge stands. The picture goes through an hour of it every second. */
 export const HOURS = 48;
 
