@@ -6,8 +6,7 @@ import type { Box, Ground, ReachPlan } from "../survey";
 export type Side = "left" | "right";
 
 export function mouthReach(ground: Ground, mouth: Box, side: Side): ReachPlan {
-  const { page, width, narrow } = ground;
-  const height = page.scrollHeight;
+  const { width, height, narrow } = ground;
   const course: Course = narrow
     ? [
         [-90, mouth.top - 300, 52],
