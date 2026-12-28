@@ -565,6 +565,7 @@ async function start(
   const anew = (): void => {
     here = scrollY;
     if (!calm()) place(true);
+    if (stop) draw(); // the window may show the page before the next frame of the river
     void layout();
   };
   let path = location.pathname;
