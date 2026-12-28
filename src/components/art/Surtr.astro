@@ -1,0 +1,49 @@
+---
+import { LOADERS, SURTR, SYSTEMS, WAIT } from "../../data/surtr";
+import { pick } from "../../data/types";
+import type { Language } from "../../lib/config";
+import fire from "../../scripts/art/surtr/still-fire.txt?raw";
+import sword from "../../scripts/art/surtr/still.txt?raw";
+import Bars from "./Bars.astro";
+
+interface Props {
+  lang: Language;
+}
+
+const { lang } = Astro.props;
+---
+
+<div class="surtr" data-art="surtr">
+  <div class="surtr__scene" role="img" aria-label={pick(SURTR.figure, lang)}>
+    <pre class="surtr__still" aria-hidden="true" set:text={sword} />
+    <pre class="surtr__still surtr__still--fire" aria-hidden="true" set:text={fire} />
+    <canvas data-blank aria-hidden="true"></canvas>
+  </div>
+  <div class="surtr__menu">
+    <ul aria-label={pick(SURTR.menu, lang)}>
+      {
+        SYSTEMS.map(({ name, kernel }, i) => (
+          <li>
+            <button type="button" data-system data-chosen={i === 0 ? "" : undefined}>
+              {name}{kernel && " "}{kernel && <small>{kernel}</small>}
+            </button>
+          </li>
+        ))
+      }
+    </ul>
+    <p class="surtr__wait" aria-hidden="true">
+      {pick(SURTR.wait, lang)} <span data-seconds>{WAIT}</span>
+    </p>
+    <div class="surtr__up">
+      <p data-up></p>
+      <button type="button" class="ul" data-again>{pick(SURTR.again, lang)}</button>
+    </div>
+    <p class="visually-hidden" role="status"></p>
+  </div>
+  <Bars
+    bars={LOADERS}
+    caption={pick(SURTR.caption, lang)}
+    short={pick(SURTR.short, lang)}
+    lang={lang}
+  />
+</div>

@@ -49,6 +49,18 @@ export const PROJECTS: Project[] = [
     links: [{ label: source, href: repo("epitaph-os") }],
   },
   {
+    id: "surtr",
+    line: both("a bootloader that's nice to look at.", "um bootloader bonito de se ver."),
+    more: both(
+      "it's the first thing my desktop runs, and the fire on the sword is the countdown. it adds *5.8 ms* to a boot. grub adds 87.7.",
+      "é a primeira coisa que o meu desktop roda, e o fogo na espada é a contagem regressiva. ele soma *5,8 ms* a uma inicialização. o grub soma 87,7.",
+    ),
+    links: [
+      { label: source, href: repo("surtr") },
+      { label: "crate", href: "https://crates.io/crates/surtr" },
+    ],
+  },
+  {
     id: "coeus",
     line: both("deployment for a fleet of machines.", "deploy para uma frota de máquinas."),
     more: both(
