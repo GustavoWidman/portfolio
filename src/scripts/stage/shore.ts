@@ -95,6 +95,10 @@ export class Shore {
   #edge = new Float32Array(0);
   #marks = new Float32Array(0);
   #count = 0;
+  /** How high the swell runs: 1 in open water, less where it waits. */
+  might = 1;
+  /** Keeps the characters of the water off a name that lies in it: left, top, right, bottom. */
+  readonly clear = new Float32Array(4);
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -246,15 +250,26 @@ export class Shore {
   #swell(x: number, time: number, depth: number): number {
     const calm = 1 - depth * 0.09;
     return (
-      1.7 * calm * Math.sin(x * WAVES[0] + time * 0.5 + depth * 0.22) +
-      0.95 * calm * Math.sin(x * WAVES[1] - time * 0.8 + 1.7 + depth * 0.5) +
-      0.42 * Math.sin(x * WAVES[2] + time * 1.5 + depth * 1.3)
+      this.might *
+      (1.7 * calm * Math.sin(x * WAVES[0] + time * 0.5 + depth * 0.22) +
+        0.95 * calm * Math.sin(x * WAVES[1] - time * 0.8 + 1.7 + depth * 0.5) +
+        0.42 * Math.sin(x * WAVES[2] + time * 1.5 + depth * 1.3))
     );
   }
 
+  #cleared(x: number, y: number): boolean {
+    const { clear } = this;
+    return x > clear[0]! && x < clear[2]! && y > clear[1]! && y < clear[3]!;
+  }
+
+  /** Where still water stands, from the top of the canvas. */
+  get level(): number {
+    return MIDDLE * this.#line;
+  }
+
   /** The surface of the water at `x`, `depth` lines down, from the top of the canvas. */
-  surface(x: number, time: number, depth: number): number {
-    return (MIDDLE + depth + this.#swell(x, time, depth)) * this.#line;
+  surface(x: number, time: number, depth: number, might = 1): number {
+    return (MIDDLE + depth + this.#swell(x, time, depth) * might) * this.#line;
   }
 
   /** Draws the shore, with `salmon` crossing it. */
@@ -340,13 +355,14 @@ export class Shore {
     for (let k = 0; k < LINES.length; k++) {
       const { depth, ink: strength } = LINES[k]!;
       // `sin(x + phase)` taken apart: what belongs to the column is known, the rest is per line.
-      const calm = 1 - depth * 0.09;
+      const { might } = this;
+      const calm = (1 - depth * 0.09) * might;
       const p = time * 0.5 + depth * 0.22;
       const q = 1.7 - time * 0.8 + depth * 0.5;
       const r = time * 1.5 + depth * 1.3;
       const [p0, p1] = [1.7 * calm * Math.cos(p), 1.7 * calm * Math.sin(p)];
       const [q0, q1] = [0.95 * calm * Math.cos(q), 0.95 * calm * Math.sin(q)];
-      const [r0, r1] = [0.42 * Math.cos(r), 0.42 * Math.sin(r)];
+      const [r0, r1] = [0.42 * might * Math.cos(r), 0.42 * might * Math.sin(r)];
       const swell = (o: number): number =>
         waves[o]! * p0 +
         waves[o + 1]! * p1 +
@@ -366,7 +382,7 @@ export class Shore {
         if (alpha < 0.05) continue;
         const x = c * this.#cell;
         const y = (MIDDLE + depth + swell(o)) * line;
-        if (salmon?.covers(x, y)) continue;
+        if (salmon?.covers(x, y) || this.#cleared(x, y)) continue;
         const slope = ((swell(o + 2) - swell(o + 4)) * line) / (2 * REACH);
         const glyph =
           slope > 0.42
