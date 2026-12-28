@@ -5,8 +5,8 @@
  *
  * Everything is seen from above and a little from the side. A leap goes over the water in a
  * straight line at an even pace, and how high the salmon is moves it up the window and brings
- * it nearer to the eye; its shadow stays on the water under it. It leaps across the window and
- * not across the page, so a visitor who scrolls on meanwhile keeps it in sight.
+ * it nearer to the eye; its shadow stays on the water under it. It begins where the river ends
+ * in the window and not on the page, so a visitor who scrolls on meanwhile keeps it in sight.
  */
 import { clamp, damp, mix, smoothstep } from "../clock";
 import { between, LEAD } from "./chain";
@@ -181,9 +181,13 @@ export class Voyage {
     tide.sea?.splash("out", this.x, this.y, Math.sign(to.x - this.x) || 1);
   }
 
-  /** One frame. Says whether it is still away; when not, it is back at the end of the river. */
-  step(top: number, screen: number, step: number): boolean {
-    if (this.phase === "air") this.#fly(top, step);
+  /**
+   * One frame, with the page at `top`. A leap goes by `even`, the same without the uneven steps
+   * a script hears of it in. Says whether it is still away; when not, it is back at the end of
+   * the river.
+   */
+  step(top: number, even: number, screen: number, step: number): boolean {
+    if (this.phase === "air") this.#fly(even, step);
     else if (this.phase === "under") this.#dive(step);
     else this.#swim(top, screen, step);
     return this.phase !== "home";

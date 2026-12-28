@@ -1,7 +1,7 @@
 /**
- * Draws the salmon on a small canvas of its own that stays with the window. The water lies on
- * the page, and a phone scrolls the page a frame or two ahead of the script: a fish drawn in
- * the water would tremble by that much whenever it keeps its place in the window.
+ * Draws the salmon on a small canvas of its own that lies on the page, as the water does. A phone
+ * scrolls the page by itself and tells the script late, at times only nine times a second, so a
+ * fish that was given a place in the window would hang beside its river until then.
  */
 import { clamp } from "../clock";
 import { MARK, MARKS, NODES, paintFish } from "./fish";
@@ -15,8 +15,8 @@ export type Surface = readonly [x: number, y: number, dx: number, dy: number];
 interface Place {
   /** Out at sea, or on its way: above that water. */
   sea: boolean;
-  /** The top of the footer on the page, for a salmon that lies on it and not on the window. */
-  foot: number | undefined;
+  /** Where the page that holds this layer begins, from the first point of the river. */
+  from: number;
   /** How much larger it is drawn. */
   grown: number;
   surface: Surface | undefined;
@@ -108,18 +108,17 @@ export class Body {
   }
 
   /**
-   * `spine` in the coordinates of the page, which is scrolled to `top` in the window. `light`
-   * is how much of the fish is seen.
+   * `spine` on the page, which is scrolled to `top` in the window. `light` is how much of the
+   * fish is seen.
    */
   draw(
     spine: Float32Array,
     top: number,
     light: number,
-    { sea, foot, grown, surface }: Place,
+    { sea, from, grown, surface }: Place,
   ): void {
     this.#take(sea ? 1 : 0);
     const to = this.#pens[this.#on]!;
-    const from = foot ?? top;
     const side = this.#side;
     const cell = this.#cell;
     const dpr = this.#dpr;
@@ -127,9 +126,10 @@ export class Body {
     const left = Math.round(spine[middle]! - side / 2);
     const up = Math.round(spine[middle + 1]! - from - side / 2);
     this.#layers[this.#on]!.style.transform = `translate3d(${left}px,${up}px,0)`;
-    if (sea) this.#layers[1]!.style.position = foot === undefined ? "fixed" : "absolute";
+    // the page may be further on than the script knows
     const y = up + from - top;
-    if (left > innerWidth || left < -side || y > innerHeight || y < -side) return;
+    const spare = innerHeight / 2;
+    if (left > innerWidth || left < -side || y > innerHeight + spare || y < -side - spare) return;
     const marks = this.#marks;
     const count = paintFish(spine, this.#build, marks);
     to.setTransform(1, 0, 0, 1, 0, 0);
