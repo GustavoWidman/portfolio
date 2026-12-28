@@ -906,6 +906,11 @@ html:not(.js) .bar__search {
 
 /* On a phone the address takes the whole width and "copy" leads the row under it. */
 @media (max-width: 720px) {
+  /* As much room below the last row as beside it, 10px of which are the row's own. */
+  .foot__in {
+    padding-bottom: max(calc(var(--gx) - 10px), env(safe-area-inset-bottom));
+  }
+
   .foot__title {
     font-size: var(--fs-h3);
   }
