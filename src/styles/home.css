@@ -241,7 +241,8 @@
 }
 
 /* So close, the crossbars of its r and its t would touch. */
-#surtr .panel__name {
+#surtr .panel__name,
+.rider[data-rider="surtr"] {
   letter-spacing: -0.035em;
 }
 
@@ -354,6 +355,7 @@
 
 .track:not([data-on]) .shore,
 .track:not([data-on]) .names,
+.track:not([data-on]) .rider,
 .track:not([data-on]) .onward {
   display: none;
 }
@@ -366,11 +368,6 @@
   right: 0;
   max-width: calc(var(--maxw) + 2 * var(--gx));
   margin-inline: auto;
-}
-
-.names__strip {
-  position: relative;
-  width: max-content;
 }
 
 .names ul {
@@ -474,6 +471,31 @@
   .onward:hover {
     color: var(--fg);
   }
+}
+
+/* Where the river comes out from under the work. */
+.leave {
+  position: absolute;
+  bottom: 0;
+}
+
+/* The name of the next project, which lies in the water at the foot of a narrow window. */
+.rider {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  left: 0;
+  margin: 0;
+  color: var(--fg);
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  transform-origin: 0 0;
+  visibility: hidden;
+}
+
+.panel__name[data-afloat] {
+  opacity: 0;
 }
 
 /* Where a swipe comes to rest, while inside the stage. */
@@ -678,7 +700,7 @@ html[data-walk]:not([data-travel]) .stop {
 @media (max-width: 720px) {
   .panel__in {
     grid-template: auto auto minmax(150px, 1fr) auto auto / minmax(0, 1fr);
-    padding-block: calc(var(--bar) + 4px) calc(68px + var(--lift));
+    padding-block: calc(var(--bar) + 4px) 72px;
   }
 
   .panel__body {
@@ -689,32 +711,6 @@ html[data-walk]:not([data-travel]) .stop {
     margin-top: 6px;
     font-size: 21px;
     line-height: 1.3;
-  }
-
-  /* More of them than fit: the row slides, and keeps the one on stage in its middle. */
-  .names {
-    overflow: auto hidden;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-    mask-image: linear-gradient(
-      90deg,
-      transparent,
-      #000 var(--gx) calc(100% - var(--gx)),
-      transparent
-    );
-  }
-
-  .names::-webkit-scrollbar {
-    display: none;
-  }
-
-  .names ul {
-    padding-inline: calc(var(--gx) - 10px);
-  }
-
-  .names a {
-    padding-inline: 10px;
-    font-size: 15px;
   }
 
   .panel__art {
@@ -732,18 +728,43 @@ html[data-walk]:not([data-travel]) .stop {
     margin-top: 2px;
   }
 
-  /* The arrow has the last row to itself, as far as the height of the phone allows. */
-  .stage {
-    --lift: clamp(0px, 100svh - 610px, 20px);
-  }
-
-  .names {
-    top: calc(100svh - 62px - var(--lift));
+  /* The next project's water says that there is more, and pressing it leads there. */
+  .names,
+  .onward svg {
+    display: none;
   }
 
   .onward {
-    top: calc(100svh - 24px - var(--lift) * 0.8);
-    height: calc(24px + var(--lift) * 0.8);
+    top: calc(100svh - 58px);
+    left: 0;
+    width: 100%;
+    height: 58px;
+    margin: 0;
+    visibility: visible;
+    opacity: 1;
+  }
+
+  /* After the last project it is the page itself that shows at the foot of the window. */
+  .track[data-on] {
+    --foot: calc(100lvh - 100svh + 149px);
+    pointer-events: none;
+  }
+
+  .track[data-on] .leave {
+    bottom: var(--foot);
+  }
+
+  .track[data-on] .shore--out {
+    display: none;
+  }
+
+  .track[data-on] .panel,
+  .track[data-on] .onward {
+    pointer-events: auto;
+  }
+
+  .track[data-on] + .adopt {
+    margin-top: calc(100svh - 100lvh - 149px);
   }
 
   .adopt__in {

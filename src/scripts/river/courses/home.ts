@@ -17,10 +17,20 @@ export function home(ground: Ground): Plan | undefined {
     side: stop.hasAttribute("data-tributary"),
   }));
   const track = find(".track");
+  const leave = find("[data-leave]")?.top;
   const research = find(".research");
   const bend = find('.research [data-reach="bend"]');
   const mouth = find('[data-reach="mouth"]');
-  if (!hero || !about || stops.length < 2 || !track || !research || !bend || !mouth)
+  if (
+    !hero ||
+    !about ||
+    stops.length < 2 ||
+    !track ||
+    leave === undefined ||
+    !research ||
+    !bend ||
+    !mouth
+  )
     return undefined;
 
   const upper: Course = [];
@@ -74,10 +84,10 @@ export function home(ground: Ground): Plan | undefined {
     );
     const w = clamp(bend.height * 0.32, 60, 130);
     lower.push(
-      [width * 0.5, track.bottom - 170, width * 0.75],
-      [width * 0.54, track.bottom - 30, width * 0.7],
-      [width * 0.86, track.bottom + 64, width * 0.34],
-      [width + 60, track.bottom + 170, 52],
+      [width * 0.5, leave - 170, width * 0.75],
+      [width * 0.54, leave - 30, width * 0.7],
+      [width * 0.86, leave + 64, width * 0.34],
+      [width + 60, leave + 170, 52],
       [width + 90, bend.top - 160, 52],
       [width + w * 0.8, bend.top + 10, w],
       [width * 0.7, bend.y - 14, w],
@@ -139,10 +149,10 @@ export function home(ground: Ground): Plan | undefined {
     const h = clamp(bend.height * 0.32, 80, 140);
     rim = gutter * 0.4 + thin * 1.25 + 44;
     lower.push(
-      [width * 0.5, track.bottom - 170, width * 0.64],
-      [width * 0.54, track.bottom - 30, width * 0.58],
-      [width * 0.83, track.bottom + 90, width * 0.24],
-      [width - gutter * 0.44, track.bottom + 260, thin * 1.5],
+      [width * 0.5, leave - 170, width * 0.64],
+      [width * 0.54, leave - 30, width * 0.58],
+      [width * 0.83, leave + 90, width * 0.24],
+      [width - gutter * 0.44, leave + 260, thin * 1.5],
       [width - gutter * 0.4, bend.top - 60, thin],
       [width * 0.8, bend.top + bend.height * 0.38, h * 0.9],
       [width * 0.5, bend.y, h],
@@ -161,13 +171,13 @@ export function home(ground: Ground): Plan | undefined {
     reaches: [
       { top: -100, bottom: inset, course: upper, side },
       {
-        top: track.bottom - 150,
+        top: leave - 150,
         bottom: height + 60,
         course: lower,
         land: shore(ground, mouth, "left", rim, bend.bottom + 40),
       },
     ],
-    cover: [track.top, track.bottom],
+    cover: [track.top, leave],
     fade: mouthFade(mouth),
   };
 }

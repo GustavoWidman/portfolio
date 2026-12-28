@@ -9,7 +9,8 @@
  */
 import { hostArt, setShown } from "../art/art";
 import { token } from "../art/ink";
-import { clamp, onFrame, smoothstep } from "../clock";
+import { pace as sparing } from "../art/pace";
+import { clamp, mix, onFrame, smoothstep } from "../clock";
 import { nudge } from "../features/scroll";
 import { between as blend, claimGround } from "../ground";
 import { calm, onCalm } from "../motion";
@@ -29,6 +30,12 @@ const TOUCH = { step: 0.9, rest: 0.05, full: 0.86 };
 const BAR = 28; // the middle of the bar at the top
 /** Seconds a project is looked at before the arrow that leads on comes up. */
 const LOOKED = 2;
+/**
+ * In a narrow window the next project's water already stands at the foot of the last one: how much
+ * of it shows, the size of the name that lies in it, how high the swell runs there, and how far
+ * the water is lifted now and then.
+ */
+const WAITS = { depth: 54, name: 21, might: 0.2, lift: 9 };
 
 /** Where the reader is: at a position in projects, or some pixels past (or before) the end of the stage. */
 type Spot = { at: number } | { past: number } | undefined;
@@ -36,17 +43,28 @@ type Spot = { at: number } | { past: number } | undefined;
 const root = document.documentElement;
 /** A window this short (a phone on its side) cannot hold a project; they stay one below the other. */
 const tall = matchMedia("(min-height: 540px)");
+const narrow = matchMedia("(max-width: 720px)");
+
+/** Now and then the water that waits laps a little higher: 0 to 1, `time` since the first. */
+function lapping(time: number): number {
+  const into = time % 5;
+  return time > 0 && into < 1.5 ? Math.sin((into / 1.5) * Math.PI) ** 2 : 0;
+}
 
 function start(stage: HTMLElement, { signal }: Page): void {
   const track = stage.parentElement!;
   const section = track.closest("section")!;
   const panels = [...stage.querySelectorAll<HTMLElement>("[data-panel]")];
   const names = [...stage.querySelectorAll<HTMLAnchorElement>("[data-stage-name]")];
-  const row = stage.querySelector<HTMLElement>("[data-names]")!;
   const mark = stage.querySelector<HTMLElement>("[data-names-mark]")!;
   const touch = matchMedia("(pointer: coarse)").matches;
-  const pace = touch ? TOUCH : WHEEL;
+  let pace = touch ? TOUCH : WHEEL;
   const onward = stage.querySelector<HTMLElement>("[data-onward]")!;
+  /** The name of the next project, which rides on its water and grows into the title. */
+  const rider = stage.querySelector<HTMLElement>("[data-rider]")!;
+  const after = track.nextElementSibling?.querySelector("h3");
+  const pages = panels.map((panel) => panel.querySelector<HTMLElement>(".panel__in")!);
+  const titles = panels.map((panel) => panel.querySelector<HTMLElement>(".panel__name")!);
   const rising = new Shore(stage.querySelector("[data-shore=rise]")!);
   const salmon = new Crossing();
   const first = new Shore(track.querySelector("[data-shore=in]")!);
@@ -56,6 +74,11 @@ function start(stage: HTMLElement, { signal }: Page): void {
   let height = 0;
   let step = 1;
   let top = 0;
+  /** Height of the part of the window that no bar of the browser covers. */
+  let sill = 0;
+  /** Where the name of a project stands, its size, and how wide the one that rides is at that size. */
+  let title = { x: 0, y: 0, size: 1 };
+  let long = 0;
   let current = -1;
   let front = -1;
   let tints: string[] = [];
@@ -63,7 +86,8 @@ function start(stage: HTMLElement, { signal }: Page): void {
 
   const colours = (): void => {
     const line = token("--water");
-    tints = panels.map((panel) => token("--tint", panel));
+    // After the last project comes the ground of the page.
+    tints = [...panels.map((panel) => token("--tint", panel)), token("--bg")];
     first.colours(tints[0]!, line);
     last.colours(token("--bg"), line);
     front = -1;
@@ -108,7 +132,14 @@ function start(stage: HTMLElement, { signal }: Page): void {
     height = stage.offsetHeight;
     // Not `innerHeight`, which changes as a phone's browser folds its bars.
     const hem = parseFloat(getComputedStyle(stage).getPropertyValue("--hem"));
+    pace = touch ? TOUCH : narrow.matches ? { ...WHEEL, full: TOUCH.full } : WHEEL;
     step = (height - hem) * pace.step;
+    sill = narrow.matches ? pages[0]!.offsetHeight : 0;
+    title = {
+      x: titles[0]!.offsetLeft,
+      y: titles[0]!.offsetTop,
+      size: parseFloat(getComputedStyle(titles[0]!).fontSize),
+    };
     track.style.height = `${height + step * (panels.length - 1 + pace.rest * 0.5)}px`;
     rising.resize(width);
     salmon.resize(width);
@@ -116,30 +147,28 @@ function start(stage: HTMLElement, { signal }: Page): void {
     track.querySelectorAll<HTMLElement>("[data-stop]").forEach((mark, i) => {
       mark.style.top = `${(i - 1) * step}px`;
     });
-    point("instant");
+    point();
+    rider.dataset.rider = "";
     front = -1;
   };
 
-  /** Puts the mark under the name of the project on stage, and the name in the middle of its row. */
-  const point = (behavior: ScrollBehavior): void => {
+  /** Puts the mark under the name of the project on stage. */
+  const point = (): void => {
     const link = names[current];
     if (!link) return;
     const room = parseFloat(getComputedStyle(link).paddingLeft);
     mark.style.setProperty("--x", `${link.offsetLeft + room}px`);
     mark.style.setProperty("--w", `${link.offsetWidth - room * 2}`);
-    const left = link.offsetLeft - (row.clientWidth - link.offsetWidth) / 2;
-    row.scrollTo({ left, behavior });
   };
 
   const name = (i: number): void => {
     if (i === current) return;
-    const behavior = current < 0 ? "instant" : "smooth";
     current = i;
     names.forEach((link, j) => {
       if (i === j) link.setAttribute("aria-current", "true");
       else link.removeAttribute("aria-current");
     });
-    point(behavior);
+    point();
     stage.dataset.at = panels[i]?.id;
   };
 
@@ -153,7 +182,7 @@ function start(stage: HTMLElement, { signal }: Page): void {
   let still = 0;
   let lastY = 0;
   let back = false;
-  const settle = (elapsed: number, i: number, rise: number): void => {
+  const settle = (elapsed: number, i: number, share: number): void => {
     const moved = scrollY - lastY;
     lastY = scrollY;
     if (Math.abs(moved) < 0.5) still += elapsed;
@@ -161,7 +190,7 @@ function start(stage: HTMLElement, { signal }: Page): void {
       still = 0;
       back = moved < 0;
     }
-    if (!glides || touch || rise <= 0 || rise >= 1 || still < 0.3) return;
+    if (!glides || touch || share <= pace.rest || share >= 0.995 || still < 0.3) return;
     still = -1.5;
     nudge(top + (back ? i + pace.rest * 0.98 : i + 1) * step);
   };
@@ -176,10 +205,34 @@ function start(stage: HTMLElement, { signal }: Page): void {
     onward.toggleAttribute("data-shown", looked > LOOKED);
   };
 
+  /**
+   * Puts the name of project `j` in its water, whose edge lies at `line`: as deep as the water
+   * that waits at `low`, or as far on the way to the title as `rise`. Returns where it ends.
+   */
+  const ride = (j: number, rise: number, low: number, line: number, time: number): number => {
+    const { size } = title;
+    const scale = mix(WAITS.name / size, 1, rise);
+    const rest = low - rising.height + rising.level + (WAITS.depth - WAITS.name) / 2 + 2;
+    const bob = rising.surface(60, time, 1) - rising.surface(60, time, 1, 0);
+    const y = mix(rest + bob * 0.6, title.y, rise);
+    const x = title.x + 0.05 * size * (1 - scale);
+    const name = panels[j]?.id ?? after?.textContent ?? "";
+    if (rider.dataset.rider !== name) {
+      rider.dataset.rider = rider.textContent = name;
+      long = rider.offsetWidth;
+    }
+    rider.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`;
+    const from = rising.height - line;
+    rising.clear.set([x - 6, y + from - 2, x + long * scale + 8, y + from + size * scale * 1.1]);
+    return y + size * scale * 1.15;
+  };
+
+  const worth = sparing();
   const frame = (time: number, elapsed: number): void => {
     const into = scrollY - top;
     // The bar changes ground when the edge of the water passes its middle.
-    const under = into > -BAR && into < track.offsetHeight - last.height * 0.6 - BAR;
+    const tail = sill ? height - sill + WAITS.depth : last.height * 0.6;
+    const under = into > -BAR && into < track.offsetHeight - tail - BAR;
     if (!under) claimGround("stage", undefined);
     // The stops outside the first and the last project let a swipe leave; past them nothing snaps.
     root.toggleAttribute("data-walk", touch && into > 4 - step && into < step * panels.length - 4);
@@ -192,48 +245,73 @@ function start(stage: HTMLElement, { signal }: Page): void {
 
     const at = clamp(into / step, 0, panels.length - 1);
     const i = Math.min(Math.floor(at), panels.length - 2);
-    const rise = clamp((at - i - pace.rest) / (pace.full - pace.rest));
-    settle(elapsed, i, rise);
+    const share = at - i;
+    const rise = clamp((share - pace.rest) / (pace.full - pace.rest));
+    settle(elapsed, i, share);
     const pinned = into > -4 && into < track.offsetHeight - height + 4;
     lead(elapsed, pinned && (rise <= 0 || rise >= 1));
     const band = rising.height;
-    const line = Math.round((height + band) * (1 - rise)); // where the next ground starts being whole
+    // In a narrow window the water of the one after comes in as soon as the next one is up.
+    const waits = sill > 0 && rise >= 1;
+    const j = waits ? i + 1 : i; // the one that this water washes over
+    // Where the next ground starts being whole: before it moves, and now.
+    const lifted = WAITS.lift * lapping(looked - LOOKED);
+    const low = sill ? sill - WAITS.depth - lifted + band - rising.level : height + band;
+    const come = smoothstep(pace.full, 1, share);
+    const line = waits ? mix(height, low, come) : mix(low, 0, rise);
     name(rise > 0.5 ? i + 1 : i);
-    panels.forEach((panel, j) => {
-      const arrived = j === 0 ? smoothstep(-0.75, -0.1, into / height) : 1;
+    panels.forEach((panel, k) => {
+      const arrived = k === 0 ? smoothstep(-0.75, -0.1, into / height) : 1;
       const shown =
-        j === i
+        k === i
           ? arrived - smoothstep(0.35, 1, rise)
-          : j === i + 1
+          : k === i + 1
             ? smoothstep(0.1, 0.95, rise)
             : 0;
       setShown(panel, shown);
+      const edge = Math.floor(line) - 1; // under the last row of the water
       const cut =
-        j === i && rise < 1
-          ? `inset(0 0 ${Math.max(0, height - line)}px 0)`
-          : j === i + 1 && rise > 0
-            ? `inset(${Math.max(0, line)}px 0 0 0)`
+        k === j && (waits || rise < 1)
+          ? `inset(0 0 ${Math.max(0, height - edge)}px 0)`
+          : k === j + 1 && (sill || rise > 0)
+            ? `inset(${Math.max(0, edge)}px 0 0 0)`
             : "inset(100% 0 0 0)";
       if (panel.style.clipPath !== cut) panel.style.clipPath = cut;
     });
     if (under) {
       // The ends of the window change with the water: the lower one as it comes in, the upper
       // one as it arrives.
-      const [low, high] = [tints[i]!, tints[i + 1]!];
-      const top = blend(low, high, smoothstep(height * 0.34, -band * 0.4, line));
-      claimGround("stage", top, blend(low, high, smoothstep(0.01, 0.2, rise)));
+      const [now, next] = [tints[j]!, tints[j + 1]!];
+      const top = blend(now, next, smoothstep(height * 0.34, -band * 0.4, line));
+      const wet = sill ? smoothstep(height, low, line) : smoothstep(0.01, 0.2, rise);
+      claimGround("stage", top, blend(now, next, wet));
     }
-    const between = rise > 0 && rise < 1;
+    const between = waits || (rise < 1 && (rise > 0 || sill > 0));
     rising.canvas.style.visibility = between ? "visible" : "hidden";
+    rider.style.visibility = between && sill ? "visible" : "hidden";
+    // The title that follows the last project comes up with the page.
+    const past = into - (panels.length - 1) * step;
+    rider.style.opacity = past > 20 ? String(1 - smoothstep(20, 130, past)) : "";
+    let named = 0;
     if (between) {
-      if (front !== i) {
-        rising.colours(tints[i + 1]!, token("--water"));
-        front = i;
+      const moves = !waits && rise > 0;
+      rising.might = sill ? mix(WAITS.might, 1, moves ? smoothstep(0, 0.3, rise) : 0) : 1;
+      if (front !== j) {
+        rising.colours(tints[j + 1]!, token("--water"));
+        front = j;
       }
       rising.canvas.style.transform = `translate3d(0, ${line - band}px, 0)`;
-      salmon.swim(i, rise, rising, time, elapsed);
-      rising.draw(time, salmon);
+      if (sill) named = ride(j + 1, waits ? 0 : rise, waits ? line : low, line, time);
+      if (moves) salmon.swim(i, rise, rising, time, elapsed);
+      if (worth(time, elapsed, moves)) rising.draw(time, moves ? salmon : undefined);
     }
+    // The name uncovers its page on the way up, and stands for the title until it is there.
+    pages.forEach((page, k) => {
+      const afloat = named > 0 && !waits && k === i + 1;
+      const cut = afloat ? `inset(${Math.round(named)}px 0 0 0)` : "";
+      if (page.style.clipPath !== cut) page.style.clipPath = cut;
+      titles[k]!.toggleAttribute("data-afloat", afloat);
+    });
   };
 
   /**
@@ -261,6 +339,8 @@ function start(stage: HTMLElement, { signal }: Page): void {
         panel.style.clipPath = "";
         setShown(panel, 1);
       }
+      for (const page of pages) page.style.clipPath = "";
+      for (const one of titles) one.removeAttribute("data-afloat");
       aim();
       keep();
       return;
