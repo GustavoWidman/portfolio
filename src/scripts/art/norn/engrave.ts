@@ -43,13 +43,14 @@ const INK =
 /** The strokes of the engraving: marks, not words. */
 export const MARKS = ` .,:;'"\`^~-_=+*!|/\\()[]{}<>?#%xvo`;
 
-interface Glyph {
+export interface Glyph {
   code: number;
   ink: Float32Array;
   mean: number;
 }
 
-const GLYPHS: Glyph[] = [];
+/** Every stroke, from the blank to the heaviest. */
+export const GLYPHS: Glyph[] = [];
 for (let code = 32; code < 127; code++) {
   if (!MARKS.includes(String.fromCharCode(code))) continue;
   const ink = Float32Array.from(
@@ -61,9 +62,9 @@ for (let code = 32; code < 127; code++) {
 GLYPHS.sort((a, b) => a.mean - b.mean);
 
 /** The heaviest character covers this much of its cell. */
-const HEAVIEST = GLYPHS.at(-1)!.mean;
+export const HEAVIEST = GLYPHS.at(-1)!.mean;
 /** How much the weight of a character counts against its shape. */
-const WEIGHT = 14;
+export const WEIGHT = 14;
 
 const cell = new Float32Array(N);
 
