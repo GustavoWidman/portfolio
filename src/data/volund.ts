@@ -61,8 +61,8 @@ export const MINUTE_TICKS = [0, 20, 40, 60, 80];
 
 export const VOLUND_WORDS = {
   caption: both(
-    "each step is a version the reviewer accepted. the numbers are the final test, on inputs the agents never saw.",
-    "cada degrau é uma versão que o revisor aceitou. os números são do teste final, com entradas que os agentes nunca viram.",
+    "the numbers come from a final test on inputs the agents never saw",
+    "os números são de um teste final, com entradas que os agentes nunca viram",
   ),
   runs: [
     both("first run", "primeira rodada"),

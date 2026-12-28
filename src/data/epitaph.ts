@@ -33,9 +33,8 @@ interface Copy {
   end: string;
   again: string;
   slow: string;
-  machine: string;
-  worse: string;
-  /** Both of these in a few words, for a phone. */
+  note: string;
+  /** The same in a line of a phone. */
   short: string;
   source: string;
   picture: string;
@@ -46,9 +45,7 @@ export const COPY: Record<Language, Copy> = {
     end: "nginx is up",
     again: "boot again",
     slow: "ten times slower",
-    machine:
-      "the same nixos in the same vm, four cpus of an apple m6. the log is drawn, the times are measured.",
-    worse: "not everything is faster: linux still wins 211 of 667 measurements.",
+    note: "same vm, apple m6. linux still wins 211 of 667 measurements.",
     short: "same vm, apple m6. linux still wins some.",
     source: "more numbers",
     picture:
@@ -58,9 +55,7 @@ export const COPY: Record<Language, Copy> = {
     end: "nginx no ar",
     again: "iniciar de novo",
     slow: "dez vezes mais devagar",
-    machine:
-      "o mesmo nixos na mesma vm, quatro cpus de um apple m6. o log é desenhado, os tempos são medidos.",
-    worse: "nem tudo é mais rápido: o linux ainda ganha em 211 de 667 medições.",
+    note: "mesma vm, apple m6. o linux ainda ganha em 211 de 667 medições.",
     short: "mesma vm, apple m6. o linux ainda ganha umas.",
     source: "mais números",
     picture: "a mesma máquina nixos iniciando no linux e no epitaph, até o nginx aceitar conexões",

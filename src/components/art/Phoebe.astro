@@ -14,7 +14,7 @@ const words = PHOEBE[lang];
 const [WIDTH, HEIGHT] = [704, 608];
 const { moons, size } = ring(WIDTH, HEIGHT);
 const [DEAD, TELLER] = [2, 3];
-const note = words.live.down.map((text) => fill(text, { dead: DEAD + 1, teller: TELLER + 1 }));
+const note = words.live.down.map((text) => fill(text!, { dead: DEAD + 1, teller: TELLER + 1 }));
 const EM = 9.4;
 const WIDE = EM * 0.6;
 const RAMP = " .'-:=+*o##";

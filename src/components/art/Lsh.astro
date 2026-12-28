@@ -1,6 +1,6 @@
 ---
 import { formatNumber } from "../../data/format";
-import { CPUS, LSH_WORDS, manner, ranked, STREAMS } from "../../data/lsh";
+import { CPUS, manner, measured, ranked, STREAMS } from "../../data/lsh";
 import { pick } from "../../data/types";
 import type { Language } from "../../lib/config";
 
@@ -14,9 +14,9 @@ const rest = STREAMS.map((_, i) => i).filter((i) => !order.includes(i));
 ---
 
 <figure class="lsh" data-art="lsh">
-  <div class="lsh__cpus" role="group" aria-label={pick(LSH_WORDS.cpu, lang)}>
+  <div class="lsh__cpus" role="group" aria-label="cpu">
       {
-        CPUS.map((name, i) => (
+        CPUS.map(({ name }, i) => (
           <button type="button" data-cpu aria-pressed={i === 0 ? "true" : "false"}>
             {name}
           </button>
@@ -48,5 +48,5 @@ const rest = STREAMS.map((_, i) => i).filter((i) => !order.includes(i));
       }
     </ol>
   </div>
-  <figcaption>{pick(LSH_WORDS.caption, lang)}</figcaption>
+  <figcaption>{pick(measured(0), lang)}</figcaption>
 </figure>

@@ -51,9 +51,5 @@ export const SURTR = {
   menu: both("systems to start", "sistemas para iniciar"),
   wait: both("starts in", "inicia em"),
   again: both("restart", "reiniciar"),
-  caption: both(
-    "milliseconds a bootloader adds to a boot. shorter is faster.",
-    "milissegundos que um bootloader soma à inicialização. menor é mais rápido.",
-  ),
-  short: both("ms added to a boot", "ms a mais por boot"),
+  caption: both("ms added to a boot", "ms a mais por boot"),
 };
