@@ -3,7 +3,7 @@
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template: minmax(0, 1fr) repeat(3, auto) / minmax(0, 1fr);
+  grid-template: minmax(0, 1fr) repeat(2, auto) / minmax(0, 1fr);
   container-type: size;
 }
 
@@ -39,8 +39,7 @@
   display: none;
 }
 
-/* The line the mushrooms stand on: the hash itself, all of it in a narrow picture. */
-.shimeji__soil,
+/* The line the mushrooms stand on: the hash itself. */
 .shimeji__best {
   display: none;
 }
@@ -117,24 +116,14 @@
 }
 
 @container (max-width: 560px) {
-  .shimeji__soil {
-    display: block;
-    margin: 0;
-    color: var(--water);
-    /* 64 characters, each 0.6 em wide */
-    font: 400 calc(100cqw / 38.41) / 1.25 var(--mono);
-    font-variant-ligatures: none;
-    white-space: nowrap;
-  }
-
-  .shimeji__is,
   .shimeji__hash output {
-    display: none;
+    overflow: hidden;
+    width: 6ch;
   }
 
   .shimeji__hash {
     justify-content: flex-start;
-    font-size: 14px;
+    font-size: 13px;
   }
 
   .shimeji__hash button {
@@ -170,8 +159,20 @@
 }
 
 @container (max-width: 340px) {
+  .shimeji__hash output {
+    width: 4ch;
+  }
+
   .shimeji__hash button {
     font-size: var(--fs-label);
+  }
+}
+
+/* On the narrowest phones the button matters more than the digest. */
+@container (max-width: 310px) {
+  .shimeji__hash > span,
+  .shimeji__hash output {
+    display: none;
   }
 }
 
