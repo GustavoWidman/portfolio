@@ -598,6 +598,9 @@ html:not(.js) .bar {
   display: flex;
   align-items: center;
   height: 100%;
+  /* When a phone is turned upright, Safari goes on counting the mark where it was, and the
+     page would be wider than its window. */
+  overflow-x: clip;
 }
 
 .bar a,
