@@ -8,8 +8,7 @@ import type { Box, Ground, Plan } from "../survey";
 import { mouthFade, shore } from "./mouth";
 
 export function home(ground: Ground): Plan | undefined {
-  const { page, width, screen, narrow, find, box } = ground;
-  const height = page.scrollHeight;
+  const { page, width, height, screen, narrow, find, box } = ground;
   const hero = find('[data-reach="hero"]');
   const about = find(".about .bank");
   const stops = [...page.querySelectorAll("[data-stop-card]")].map((stop) => ({

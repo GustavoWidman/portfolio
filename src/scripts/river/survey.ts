@@ -19,8 +19,11 @@ export interface Box extends Stone {
 
 /** What a course is laid on. Boxes are in the coordinates of the page. */
 export interface Ground {
+  /** The page itself, without the copy of it that lies above while its language changes. */
   page: HTMLElement;
   width: number;
+  /** Down to the footer. */
+  height: number;
   /** Height of the window. */
   screen: number;
   narrow: boolean;
@@ -97,9 +100,9 @@ function textStones(page: HTMLElement, home: DOMRect): Stone[] {
 }
 
 export function survey(holder: HTMLElement, kind: PageKind): Survey | undefined {
-  const page = holder.parentElement!;
+  const page = holder.parentElement!.querySelector<HTMLElement>("#content")!;
   const home = holder.getBoundingClientRect();
-  const width = home.width;
+  const { width, height } = home;
   const narrow = width < NARROW;
   const box = (element: Element): Box => {
     const r = element.getBoundingClientRect();
@@ -119,7 +122,7 @@ export function survey(holder: HTMLElement, kind: PageKind): Survey | undefined 
     const element = page.querySelector(selector);
     return element ? box(element) : undefined;
   };
-  const plan = COURSES[kind]?.({ page, width, screen: innerHeight, narrow, box, find });
+  const plan = COURSES[kind]?.({ page, width, height, screen: innerHeight, narrow, box, find });
   if (!plan) return undefined;
 
   const stones = [...textStones(page, home), ...(plan.stones ?? [])];
@@ -154,7 +157,7 @@ export function survey(holder: HTMLElement, kind: PageKind): Survey | undefined 
   }));
   return {
     width,
-    height: page.scrollHeight,
+    height,
     jobs,
     cover: plan.cover,
     fade: plan.fade,
