@@ -10,12 +10,6 @@
   letter-spacing: -0.05em;
 }
 
-.nf__lead {
-  margin-top: 26px;
-  color: var(--fg-2);
-  font-size: var(--fs-lead);
-}
-
 .nf dl {
   display: grid;
   gap: 20px;
