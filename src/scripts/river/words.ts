@@ -80,18 +80,38 @@ interface Row {
   owners: number[];
 }
 
-let program: { of: Water; built: Program } | undefined;
+const programs = new WeakMap<Water, Program>();
+
+/** What a canvas of the river needs to draw the titles. */
+interface Print {
+  water: Water;
+  load: Load;
+  atlas: WebGLTexture;
+  text: WebGLTexture;
+}
+
+/** A texture for one of the units that the water leaves free. */
+function texture({ gl }: Water, unit: number, filter: number): WebGLTexture {
+  const made = gl.createTexture()!;
+  gl.activeTexture(gl.TEXTURE0 + unit);
+  gl.bindTexture(gl.TEXTURE_2D, made);
+  for (const [name, value] of [
+    [gl.TEXTURE_MIN_FILTER, filter],
+    [gl.TEXTURE_MAG_FILTER, filter],
+    [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+    [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+  ] as const)
+    gl.texParameteri(gl.TEXTURE_2D, name, value);
+  return made;
+}
 
 export class Words {
   /** The reach without the lines that carry titles and the ones beside them. */
   readonly rest: Reach;
-  readonly #water: Water;
   readonly #titles: readonly Title[];
   readonly #lines: Float32Array;
-  readonly #load: Load;
+  readonly #prints: readonly Print[];
   readonly #rows: Row[];
-  readonly #atlas: WebGLTexture;
-  readonly #text: WebGLTexture;
   readonly #pace = new Float32Array(ROWS);
   readonly #length = new Float32Array(ROWS);
   readonly #lit = new Float32Array(TITLES);
@@ -103,18 +123,15 @@ export class Words {
   #side = 1;
 
   constructor(
-    water: Water,
+    waters: readonly Water[],
     reach: Reach,
     titles: readonly Title[],
     cell: Cell,
     family: string,
     dpr: number,
   ) {
-    this.#water = water;
     this.#titles = titles.slice(0, TITLES);
-    const { gl } = water;
-    if (program?.of !== water || !gl.isProgram(program.built.program))
-      program = { of: water, built: water.build(VERTEX) };
+    for (const water of waters) if (!programs.has(water)) programs.set(water, water.build(VERTEX));
 
     // Which lines carry a title is known by their number alone.
     const own: number[] = [];
@@ -127,7 +144,6 @@ export class Words {
     }
     this.rest = { ...reach, data };
     this.#lines = new Float32Array(own);
-    this.#load = water.load({ ...reach, data: this.#lines as Float32Array<ArrayBuffer> });
 
     const chars = [...new Set([...PLAIN, " ", ...this.#titles.map(({ text }) => text).join("")])];
     this.#rows = Array.from({ length: ROWS }, () => ({ glyphs: [], owners: [] }));
@@ -146,28 +162,19 @@ export class Words {
       this.#length[i] = glyphs.length || 1;
       this.#pace[i] = 0.62 + 0.5 * ((i * 0.618) % 1);
     });
-    this.#text = this.#write();
-    this.#atlas = this.#cut(chars, cell, family, dpr);
-  }
-
-  #texture(unit: number, filter: number): WebGLTexture {
-    const { gl } = this.#water;
-    const texture = gl.createTexture()!;
-    gl.activeTexture(gl.TEXTURE0 + unit);
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    for (const [name, value] of [
-      [gl.TEXTURE_MIN_FILTER, filter],
-      [gl.TEXTURE_MAG_FILTER, filter],
-      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
-      [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
-    ] as const)
-      gl.texParameteri(gl.TEXTURE_2D, name, value);
-    return texture;
+    const letters = this.#cut(chars, cell, family, dpr);
+    const carrying = { ...reach, data: this.#lines as Float32Array<ArrayBuffer> };
+    this.#prints = waters.map((water) => ({
+      water,
+      load: water.load(carrying),
+      text: this.#write(water),
+      atlas: atlas(water, letters),
+    }));
   }
 
   /** The rows as a picture of numbers, one pixel per character. */
-  #write(): WebGLTexture {
-    const { gl } = this.#water;
+  #write(water: Water): WebGLTexture {
+    const { gl } = water;
     const width = Math.max(...this.#length);
     const cells = new Uint8Array(width * ROWS * 2);
     this.#rows.forEach(({ glyphs, owners }, row) =>
@@ -176,7 +183,7 @@ export class Words {
         cells[(row * width + i) * 2 + 1] = owners[i]!;
       }),
     );
-    const texture = this.#texture(2, gl.NEAREST);
+    const made = texture(water, 2, gl.NEAREST);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texImage2D(
       gl.TEXTURE_2D,
@@ -190,12 +197,11 @@ export class Words {
       cells,
     );
     gl.activeTexture(gl.TEXTURE0);
-    return texture;
+    return made;
   }
 
   /** The letters on one base line and the water on its own middle, regular and bold in two channels. */
-  #cut(chars: string[], { step, font: plain }: Cell, family: string, dpr: number): WebGLTexture {
-    const { gl } = this.#water;
+  #cut(chars: string[], { step, font: plain }: Cell, family: string, dpr: number): ImageData {
     const font = step / 0.6; // the width of a character of the font
     const side = Math.ceil(font * 1.6 * dpr);
     const sheet = document.createElement("canvas");
@@ -217,28 +223,16 @@ export class Words {
         ink.fillText(char, (i + 0.5) * side, side / 2 + (water ? middle : font * 0.3 * dpr));
       });
     }
-    const { data } = ink.getImageData(0, 0, sheet.width, side);
+    const image = ink.getImageData(0, 0, sheet.width, side);
+    const { data } = image;
     for (let i = 0; i < data.length; i += 4) {
       data[i] = (data[i]! * data[i + 3]!) / 255;
       data[i + 1] = (data[i + 1]! * data[i + 3]!) / 255;
       data[i + 3] = 255;
     }
-    const texture = this.#texture(1, gl.LINEAR);
-    gl.texImage2D(
-      gl.TEXTURE_2D,
-      0,
-      gl.RGBA8,
-      sheet.width,
-      side,
-      0,
-      gl.RGBA,
-      gl.UNSIGNED_BYTE,
-      data,
-    );
-    gl.activeTexture(gl.TEXTURE0);
     this.#glyphs = chars.length;
     this.#side = side / dpr;
-    return texture;
+    return image;
   }
 
   /** `slugs` come out in salmon and the others go pale; without them all are as dark as the water. */
@@ -320,11 +314,13 @@ export class Words {
     return moving;
   }
 
-  draw(scene: Scene, shift: number, alpha: number): void {
-    const { gl, inks } = this.#water;
-    const { built } = program!;
+  /** Draws them on one of the canvases. */
+  draw(sheet: number, scene: Scene, shift: number, alpha: number): void {
+    const { water, load, atlas, text } = this.#prints[sheet]!;
+    const { gl, inks } = water;
+    const built = programs.get(water)!;
     // The titles keep still under the hand, so that they can be pressed.
-    this.#water.common(built, { ...scene, hand: this.#still });
+    water.common(built, { ...scene, hand: this.#still });
     const { at } = built;
     gl.uniform1f(at.uTime!, scene.time);
     gl.uniform1f(at.uSlots!, scene.slots);
@@ -343,22 +339,42 @@ export class Words {
     gl.uniform1i(at.uAtlas!, 1);
     gl.uniform1i(at.uText!, 2);
     gl.activeTexture(gl.TEXTURE1);
-    gl.bindTexture(gl.TEXTURE_2D, this.#atlas);
+    gl.bindTexture(gl.TEXTURE_2D, atlas);
     gl.activeTexture(gl.TEXTURE2);
-    gl.bindTexture(gl.TEXTURE_2D, this.#text);
+    gl.bindTexture(gl.TEXTURE_2D, text);
     gl.activeTexture(gl.TEXTURE0);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.#load.buffer);
-    this.#water.pointers(0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, load.buffer);
+    water.pointers(0);
     // the last character of all has no next one
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.#lines.length / STRIDE - 1);
   }
 
   drop(): void {
-    const { gl } = this.#water;
-    this.#water.drop(this.#load);
-    gl.deleteTexture(this.#atlas);
-    gl.deleteTexture(this.#text);
+    for (const { water, load, atlas, text } of this.#prints) {
+      water.drop(load);
+      water.gl.deleteTexture(atlas);
+      water.gl.deleteTexture(text);
+    }
   }
+}
+
+/** The letters, on the graphics card. */
+function atlas(water: Water, { data, width, height }: ImageData): WebGLTexture {
+  const { gl } = water;
+  const made = texture(water, 1, gl.LINEAR);
+  gl.texImage2D(
+    gl.TEXTURE_2D,
+    0,
+    gl.RGBA8,
+    width,
+    height,
+    0,
+    gl.RGBA,
+    gl.UNSIGNED_BYTE,
+    new Uint8Array(data.buffer),
+  );
+  gl.activeTexture(gl.TEXTURE0);
+  return made;
 }
 
 const pressed = new WeakSet<AbortSignal>();
