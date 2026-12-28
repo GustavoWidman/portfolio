@@ -80,6 +80,7 @@ let trip = new AbortController();
 /** Ends the trip under way, if there is one, and starts another. */
 function depart(): AbortSignal {
   trip.abort();
+  delete root.dataset.travel;
   trip = new AbortController();
   return trip.signal;
 }
