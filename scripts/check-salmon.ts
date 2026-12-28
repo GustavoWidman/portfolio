@@ -8,7 +8,8 @@
  * round no more than once a swipe, in sight, and not for a page that only trembles, does not
  * linger where the side of the window cuts it, is never there or gone from one frame to the next,
  * and is there when the visitor rests. Where the window has no place for it, it does not wait to be
- * carried off by the page: it swims out, and stays away.
+ * carried off by the page: it swims out, and stays away. When it comes in it is on its way to its
+ * place, and does not turn round before the page does.
  *
  * At the end they come down slowly, at once or in steps, turn round, go back and forth, and copy
  * the address. The salmon does not turn round before they do. Whatever they do, it keeps its
@@ -249,7 +250,15 @@ function nearest(line: Float32Array, x: number, y: number): [at: number, out: nu
 }
 
 /** Swipes: where on the page they begin and how far they go, in windows, and how often. */
-const SWIPES = {
+interface Swipe {
+  from: number;
+  far: number;
+  seconds: number;
+  times: number;
+  /** The page is thrown and runs out, instead of being taken along by a finger. */
+  thrown?: boolean;
+}
+const SWIPES: Record<string, Swipe> = {
   "a tremble": { from: 0, far: 0.08, seconds: 0.4, times: 8 },
   "a tremble further down": { from: 2, far: 0.08, seconds: 0.4, times: 8 },
   "a little to and fro": { from: 0, far: 0.25, seconds: 0.5, times: 8 },
@@ -259,9 +268,18 @@ const SWIPES = {
   "in a hurry": { from: 0, far: 7, seconds: 1.5, times: 3 },
   "slowly down": { from: 0, far: 7, seconds: 14, times: 1 },
   "slowly up": { from: 7, far: -7, seconds: 14, times: 1 },
-  "a little up": { from: 2.1, far: -0.45, seconds: 0.7, times: 1 },
-  "a little up further down": { from: 6.3, far: -0.45, seconds: 0.7, times: 1 },
 };
+// and one down and one up to anywhere on the page
+for (let to = 0.6; to < 7.4; to += 0.23)
+  for (const far of [0.9, -0.9])
+    if (to - far > 0 && to - far < 7.9)
+      SWIPES[`${far > 0 ? "down" : "up"} to ${to.toFixed(2)}`] = {
+        from: to - far,
+        far,
+        seconds: 0.8,
+        times: 1,
+        thrown: true,
+      };
 
 /** Turning round it reaches this far over the bank, in body lengths, for so many seconds. */
 const OVER = 0.55;
@@ -298,9 +316,12 @@ let longest = 0;
 let backed = 0;
 let stood = 0;
 for (const [river, bends] of Object.entries(RIVERS))
-  for (const [[width, screen], [name, { from, far, seconds, times }], late] of PAGES.flatMap(
-    (page) =>
-      Object.entries(SWIPES).flatMap((swipe) => [1, 7].map((n) => [page, swipe, n] as const)),
+  for (const [
+    [width, screen],
+    [name, { from, far, seconds, times, thrown }],
+    late,
+  ] of PAGES.flatMap((page) =>
+    Object.entries(SWIPES).flatMap((swipe) => [1, 7].map((n) => [page, swipe, n] as const)),
   )) {
     const label = `${river}, ${name}, ${width}x${screen}${late > 1 ? ", told late" : ""}`;
     Object.assign(globalThis, { innerWidth: width, innerHeight: screen });
@@ -308,13 +329,15 @@ for (const [river, bends] of Object.entries(RIVERS))
     const fish = new Swimmer(length);
     const at = (time: number): number => {
       const k = Math.min(times - 1e-9, time / seconds);
-      const there = (k % 1) ** 2 * (3 - 2 * (k % 1));
+      const t = k % 1;
+      const there = thrown ? 1 - (1 - t) ** 3 : t * t * (3 - 2 * t);
       return screen * (from + far * (k & 1 ? 1 - there : there));
     };
     fish.place(route, at(0));
     let told = at(0);
     let looks = 1;
     let turned = 0;
+    let came = false;
     let cut = 0;
     let back = 0;
     let over = 0;
@@ -353,9 +376,16 @@ for (const [river, bends] of Object.entries(RIVERS))
         !sudden || inside <= NODES * ALREADY,
         `${label}: is suddenly ${lit < 0.5 ? "there" : "gone"} at ${time.toFixed(2)} s`,
       );
-      if (i > 0 && inside > NODES * 0.8 && lit > 0.5 && light <= 0.5) under++;
+      const sinks = i > 0 && inside > NODES * 0.8 && lit > 0.5 && light <= 0.5;
+      if (sinks && route.rests(top)) under++;
       lit = light;
-      if (looks * looked < 0) turned++;
+      if (looks * looked < 0) {
+        turned++;
+        const again: boolean = came && times === 1 && route.rests(top);
+        assert.ok(!again, `${label}: comes in and turns round at ${time.toFixed(2)} s`);
+      }
+      if (looks === 0) came = false;
+      else if (looked === 0 && i > 0) came = true;
       // How fast its middle goes the way its nose points, in body lengths per second.
       const middle = (NODES >> 1) * 2;
       const [x, y] = [spine[middle]!, spine[middle + 1]!];
