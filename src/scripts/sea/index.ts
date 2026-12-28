@@ -385,11 +385,21 @@ export async function start(root: HTMLElement): Promise<void> {
   };
   tide.sea = { ready: () => stop !== undefined && inSight(), splash };
 
+  /**
+   * What a browser shows below the end of the page, behind its own bars or as it is pulled up, is
+   * the colour the water goes down into.
+   */
+  const claim = (): void => {
+    const { ground: top, deep } = PALETTE[resolveTheme()];
+    const over = scrollY + BAR >= bottom - height + FADE;
+    claimGround("sea", over ? top : undefined, deep);
+  };
+  addEventListener("scroll", () => ready && calm() && claim(), { passive: true, signal });
+
   const frame = (time: number, step: number): void => {
     const target = smoothstep(0, 1, 1 - (bottom - innerHeight - scrollY) / travel);
     gathered = damp(gathered, target, 6, step);
-    const over = scrollY + BAR >= bottom - height + FADE;
-    claimGround("sea", over ? PALETTE[resolveTheme()].ground : undefined);
+    claim();
     for (let i = rings.length - 1; i >= 0; i--) {
       const one = rings[i]!;
       one.age += step;
@@ -413,6 +423,7 @@ export async function start(root: HTMLElement): Promise<void> {
       stop = undefined;
       claimGround("sea", undefined);
       if (calm()) {
+        claim();
         gathered = 1;
         rings.length = 0;
         bursts[2] = bursts[6] = -1;

@@ -36,6 +36,9 @@ const vec4 WAVE[WAVES] = vec4[WAVES](
   vec4(.05, 1., 131., 12.), vec4(-.11, .99, 83., 11.), vec4(.16, .99, 57., 9.),
   vec4(-.08, 1., 39., 7.), vec4(.13, .99, 26., 5.));
 
+// How far the water has gone down into the deep that lies beyond the end of the page.
+float sunk(vec2 p) { return smoothstep(uSize.y - 120. * uUnit, uSize.y - 4., p.y); }
+
 struct Water { float rise; float slope; float swell; float ring; float dip; float face; vec2 push; vec2 chop; };
 
 Water water(vec2 p) {
@@ -144,7 +147,7 @@ void main() {
   Water w = water(p);
   float lit = light(p, w) * open(p) * under(p);
   vec3 c = mix(uGround, uDeep, clamp(.5 - w.swell * .5, 0., 1.));
-  c = mix(c, uWashed, lit * uWash);
+  c = mix(mix(c, uWashed, lit * uWash), uDeep, sunk(p));
   float a = smoothstep(0., uFade, p.y);
   color = vec4(c * a, a);
 }`;
@@ -186,7 +189,7 @@ void main() {
     glyph = line < .16 ? 0. : crest > .74 || w.ring > .3 ? 2. : run > 1.05 ? 3. : 1.;
     vInk = vec4(mix(uFaint, uLine, min(1., smoothstep(.35, .95, crest) + w.ring)), line);
   }
-  vInk.a *= smoothstep(0., uFade, p.y);
+  vInk.a *= smoothstep(0., uFade, p.y) * (1. - sunk(p));
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
   vGlyph = glyph;
   vAt = corner;
