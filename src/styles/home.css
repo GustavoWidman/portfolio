@@ -209,6 +209,10 @@
   --hue: 45;
 }
 
+#surtr {
+  --hue: 25;
+}
+
 #caissa {
   --hue: 15;
 }
@@ -234,6 +238,11 @@
   font-size: min(var(--fs-name), 19svh);
   line-height: 1;
   letter-spacing: -0.055em;
+}
+
+/* So close, the crossbars of its r and its t would touch. */
+#surtr .panel__name {
+  letter-spacing: -0.035em;
 }
 
 .panel__body {
