@@ -76,7 +76,6 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
   const canvas = root.querySelector("canvas")!;
   const input = root.querySelector("input")!;
   const output = root.querySelector("output")!;
-  const soil = root.querySelector(".shimeji__soil")!;
   const button = root.querySelector("button")!;
   const chart = root.querySelector<HTMLElement>(".bars")!;
   const pen = canvas.getContext("2d")!;
@@ -265,8 +264,7 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
 
   const grow = (word: string): void => {
     digest = lsh256(encoder.encode(word));
-    soil.textContent = hex(digest);
-    output.textContent = soil.textContent.slice(0, SHOWN);
+    output.textContent = hex(digest).slice(0, SHOWN);
     input.style.width = `${Math.max(1, word.length)}ch`;
     plants.forEach((plant, id) => {
       plant.from.set(plant.now);

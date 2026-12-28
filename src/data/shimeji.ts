@@ -48,7 +48,7 @@ export const SHIMEJI_TEXT = {
   /** In place of the chart, where there is no room for one. */
   best: both(
     `${formatNumber(own, "en", 1)} cycles a byte on an m6. the next best needs ${formatNumber(next, "en", 1)}.`,
-    `${formatNumber(own, "pt", 1)} ciclos por byte num m6. a segunda melhor usa ${formatNumber(next, "pt", 1)}.`,
+    `${formatNumber(own, "pt", 1)} ciclos por byte num m6. a segunda usa ${formatNumber(next, "pt", 1)}.`,
   ) as Localized,
   short: both(
     "cpu cycles per byte of lsh-256, apple m6. shorter is faster.",

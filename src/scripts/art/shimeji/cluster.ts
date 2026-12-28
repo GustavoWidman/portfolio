@@ -158,15 +158,19 @@ const ramp = (a: number, b: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-/** How the stems stand: how far apart their feet are, and how far up they melt into the ground. */
+/**
+ * How the stems stand: how far apart their feet are, how far up they melt into the ground, and
+ * how much higher than the middle one the outer ones do.
+ */
 interface Ground {
   apart: number;
   melt: number;
+  round: number;
 }
 
-/** In a wide picture they come out of one foot; in a narrow one each stands in the soil. */
-const FOOT: Ground = { apart: 0.2, melt: 0.17 };
-const SOIL: Ground = { apart: 0.62, melt: 0.03 };
+/** In a wide picture they come out of one foot; in a narrow one each has its own. */
+const FOOT: Ground = { apart: 0.2, melt: 0.17, round: 0 };
+const FEET: Ground = { apart: 0.5, melt: 0.1, round: 0.17 };
 
 /** `tall` is the height of the cluster, which stands at the foot of a picture of `w` by `h`. */
 function* grow(
@@ -365,8 +369,9 @@ function* grow(
     const fibre = 0.5 + 0.5 * Math.cos(Math.asin(t) * thick * 1.15 + Math.sin(n * 0.09 + id) * 0.9);
     mark[k] = 0.26 * fibre ** 5 + 0.95 * ramp(1 - 1.7 / thick, 1, Math.abs(t));
   }
+  const foot = ground.round * Math.abs(m.x) * tall;
   const fade = Float32Array.from({ length: size }, (_, k) =>
-    ramp(0, ground.melt * tall, h - row * SY - Math.floor(k / W)),
+    ramp(foot, foot + ground.melt * tall, h - row * SY - Math.floor(k / W)),
   );
 
   yield;
@@ -431,7 +436,7 @@ export function planCluster(cols: number, rows: number, wide: boolean): Work<Mus
       return loose < 1 ? (side - r) / Math.abs(x) : loose;
     }),
   );
-  const ground = wide ? FOOT : SOIL;
+  const ground = wide ? FOOT : FEET;
   return shapes.map((m, k) => grow({ ...m, x: m.x * spread }, k, w, h, tall, ground));
 }
 
