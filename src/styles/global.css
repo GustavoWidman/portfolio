@@ -911,6 +911,11 @@ html:not(.js) .bar__search {
     padding-bottom: max(calc(var(--gx) - 10px), env(safe-area-inset-bottom));
   }
 
+  /* An app's own window for links: the buttons of X lie over the last 63px of the page. */
+  [data-app] .foot__in {
+    padding-bottom: 68px;
+  }
+
   .foot__title {
     font-size: var(--fs-h3);
   }
