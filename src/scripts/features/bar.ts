@@ -1,9 +1,9 @@
 /**
- * The bar at the top. The opening of the home page and of the blog has the window to itself:
- * there the bar waits until the page moves, a pointer comes near the top edge, or the keyboard
- * reaches one of its links. On the home page the name appears once the large one has scrolled
- * away, and the mark under the links glides to the section being read. On other pages the mark
- * rests under the link that leads to where the page belongs.
+ * The bar at the top. The opening of the home page has the window to itself: there the bar waits
+ * until the page moves, a pointer comes near the top edge, or the keyboard reaches one of its
+ * links. The name appears once the large one has scrolled away, and the mark under the links
+ * glides to the section being read. On other pages the mark rests under the link that leads to
+ * where the page belongs.
  */
 import { onPage, currentPage } from "../page";
 import type { Page } from "../page";
@@ -50,9 +50,8 @@ export function init(): void {
     place();
   };
   const rest = (): void => {
-    const opens = page.kind === "home" || page.kind === "blog";
     const away = bar.hasAttribute("data-rest") ? scrollY < COME : scrollY < GO;
-    bar.toggleAttribute("data-rest", opens && away && !hovered);
+    bar.toggleAttribute("data-rest", page.kind === "home" && away && !hovered);
     bar.toggleAttribute("data-away", scrollY > 8);
   };
   const read = (): void => {
