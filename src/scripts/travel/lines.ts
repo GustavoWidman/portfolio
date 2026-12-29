@@ -8,7 +8,7 @@
 import { token } from "../art/ink";
 import { clamp, onFrame } from "../clock";
 
-interface Line {
+export interface Line {
   /** In the element. */
   x: number;
   y: number;
@@ -54,7 +54,7 @@ export function blocks(root: HTMLElement): Block[] {
         for (const child of element.children) if (child instanceof HTMLElement) walk(child);
       return;
     }
-    if (!near || !box.width || !element.checkVisibility({ visibilityProperty: true })) return;
+    if (!near || box.width < 2 || !element.checkVisibility({ visibilityProperty: true })) return;
     range.selectNodeContents(element);
     const size = parseFloat(getComputedStyle(element).fontSize);
     const lines: Line[] = [];
@@ -89,26 +89,32 @@ export function blocks(root: HTMLElement): Block[] {
   return found;
 }
 
-let sheet: HTMLCanvasElement | undefined;
-/** How many runs write on it. */
+let canvas: HTMLCanvasElement | undefined;
+/** How many write on it. */
 let writers = 0;
 
-/** A canvas over the window for the characters at the pens. */
-function water(): CanvasRenderingContext2D {
-  sheet ??= document.createElement("canvas");
-  const dpr = Math.min(devicePixelRatio || 1, 2);
-  sheet.className = "pens";
-  sheet.setAttribute("aria-hidden", "true");
-  sheet.width = Math.round(innerWidth * dpr);
-  sheet.height = Math.round(innerHeight * dpr);
-  document.body.append(sheet);
-  const to = sheet.getContext("2d")!;
-  to.setTransform(dpr, 0, 0, dpr, 0, 0);
-  to.textBaseline = "middle";
-  to.textAlign = "center";
-  to.fillStyle = token("--water");
-  return to;
-}
+/** A canvas over the window for the characters at the pens, there as long as anybody writes. */
+export const sheet = {
+  open(): CanvasRenderingContext2D {
+    writers++;
+    canvas ??= document.createElement("canvas");
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    canvas.className = "pens";
+    canvas.setAttribute("aria-hidden", "true");
+    canvas.width = Math.round(innerWidth * dpr);
+    canvas.height = Math.round(innerHeight * dpr);
+    document.body.append(canvas);
+    const to = canvas.getContext("2d")!;
+    to.setTransform(dpr, 0, 0, dpr, 0, 0);
+    to.textBaseline = "middle";
+    to.textAlign = "center";
+    to.fillStyle = token("--water");
+    return to;
+  },
+  close(): void {
+    if (!--writers) canvas?.remove();
+  },
+};
 
 type Way = "in" | "out";
 
@@ -154,12 +160,18 @@ export function uncover({ element }: Block): void {
   if (!element.getAttribute("style")) element.removeAttribute("style");
 }
 
-function pens(to: CanvasRenderingContext2D, lines: Iterable<Line>, time: number): void {
+/** Draws the water at the pens; `at` says how far along its line each of them is. */
+export function pens(
+  to: CanvasRenderingContext2D,
+  lines: Iterable<Line>,
+  time: number,
+  at: (line: Line) => number,
+): void {
   const tick = Math.floor(time * 22);
   let n = 0;
   for (const line of lines) {
     n++;
-    const run = (time - line.wait) * PEN - PAD;
+    const run = at(line);
     if (run < 0 || run > line.width + 40) continue;
     const step = line.size * 0.56;
     to.font = `400 ${line.size.toFixed(1)}px "Commit Mono", monospace`;
@@ -174,14 +186,14 @@ function pens(to: CanvasRenderingContext2D, lines: Iterable<Line>, time: number)
       );
     }
   }
+  to.globalAlpha = 1;
 }
 
 /** Runs the pens over `list` until every line is done. Text that went stays gone. */
 function run(list: Block[], way: Way, signal: AbortSignal): Promise<void> {
   const all = list.filter(({ lines }) => lines.length);
   if (!all.length) return Promise.resolve();
-  const to = water();
-  writers++;
+  const to = sheet.open();
   let time = 0;
   for (const block of all) {
     cover(block, way);
@@ -194,7 +206,7 @@ function run(list: Block[], way: Way, signal: AbortSignal): Promise<void> {
       stop();
       signal.removeEventListener("abort", end);
       if (way === "in") all.forEach(uncover);
-      if (!--writers) sheet?.remove();
+      sheet.close();
       resolve();
     };
     signal.addEventListener("abort", end, { once: true });
@@ -203,8 +215,7 @@ function run(list: Block[], way: Way, signal: AbortSignal): Promise<void> {
       to.clearRect(0, 0, innerWidth, innerHeight);
       let done = true;
       for (const block of all) if (!mask(block, way, time)) done = false;
-      pens(to, lines, time);
-      to.globalAlpha = 1;
+      pens(to, lines, time, ({ wait }) => (time - wait) * PEN - PAD);
       if (done) end();
     }, 4);
   });
