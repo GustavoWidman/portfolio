@@ -158,6 +158,7 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
       colours();
     },
     theme: colours,
+    slow: true,
     frame(_time, step, shown) {
       if (env.calm) now = BOOT.linux;
       else if (now === WAITING) {

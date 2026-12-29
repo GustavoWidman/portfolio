@@ -311,6 +311,7 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
   return {
     resize: () => void raise(),
     theme: () => void ink(),
+    slow: true,
     frame(time, step, shown) {
       if (!grid) return;
       const { ratio, cw, ch } = grid;

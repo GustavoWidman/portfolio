@@ -110,7 +110,7 @@ export const mount: MountArt = async (root, env) => {
       if (read >= 0) show(read);
     },
     theme() {
-      pen.colours();
+      pen.tint();
       dirty = true;
     },
     frame(_time, dt) {

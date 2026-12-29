@@ -293,6 +293,7 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
   return {
     resize: () => void grow(),
     theme: ink,
+    slow: true,
     retell() {
       if (told) line.textContent = pick(told, env.lang);
     },

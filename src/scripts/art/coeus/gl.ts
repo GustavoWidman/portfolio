@@ -1,7 +1,7 @@
-import { mix } from "../../clock";
 import { calm } from "../../motion";
 import { rgb, token } from "../ink";
 import { webgl } from "../link";
+import type { Colour } from "../ink";
 import type { Program, Source } from "../link";
 
 /** WebGL shared by the fleet and the moons: the sheet of characters, and strings of them. */
@@ -23,10 +23,6 @@ export const source = (vertex: string, fragment: string): Source => [
   HEAD + vertex,
   HEAD + fragment,
 ];
-
-export type Colour = readonly number[];
-
-export const blend = (a: Colour, b: Colour, t: number): Colour => a.map((x, i) => mix(x, b[i]!, t));
 
 /** The colours of the page both pictures are mixed from, as they apply at `root`. */
 export function inks(

@@ -257,6 +257,20 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
     return { cell: narrow ? 5 : 6, line, dpr, family, weight: 400 };
   };
 
+  /** Gives the sheets that are drawn already the colours of the page as they are now. */
+  const tint = (): void => {
+    for (const [one, name] of [
+      [salmon, "--salmon"],
+      [water, "--water"],
+    ] as const) {
+      const on = one.getContext("2d")!;
+      on.globalAlpha = 1;
+      on.globalCompositeOperation = "source-in";
+      on.fillStyle = token(name, root);
+      on.fillRect(0, 0, one.width, one.height);
+    }
+  };
+
   /** Draws the sheets a few rows at a time; until they are done the last ones serve. */
   const colours = async (breathe = brisk()): Promise<void> => {
     const mine = ++order;
@@ -276,6 +290,7 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
     }
     [salmon, water] = done as [HTMLCanvasElement, HTMLCanvasElement];
     made = next;
+    tint(); // the theme may have changed since
     env.redraw();
   };
 
@@ -323,7 +338,7 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
       if (!same) void colours();
       place(true);
     },
-    theme: () => void colours(),
+    theme: tint,
     retell() {
       copy = COPY[env.lang];
       say();

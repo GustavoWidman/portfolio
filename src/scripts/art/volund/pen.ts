@@ -50,6 +50,21 @@ export class Pen {
     });
   }
 
+  /** Gives the glyphs that are drawn already the colours of the page as they are now. */
+  tint(): void {
+    const pen = this.sheet.getContext("2d")!;
+    this.inks.forEach((ink, row) => {
+      pen.save();
+      pen.beginPath();
+      pen.rect(0, row * this.box, this.sheet.width, this.box);
+      pen.clip();
+      pen.globalCompositeOperation = "source-in";
+      pen.fillStyle = token(ink, this.canvas);
+      pen.fillRect(0, row * this.box, this.sheet.width, this.box);
+      pen.restore();
+    });
+  }
+
   clear(): void {
     this.context.setTransform(1, 0, 0, 1, 0, 0);
     this.context.clearRect(0, 0, this.canvas.width, this.canvas.height);

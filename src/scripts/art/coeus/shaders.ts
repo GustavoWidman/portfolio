@@ -62,13 +62,12 @@ void main(){
       if(i>=0.&&i<n)k=i<1.?118.:48.+mod(floor(v/pow(10.,n-1.-i)+.001),10.);
       vec2 w=dFdx(p)/(b-a)*vec2(n+1.,1.),z=dFdy(p)/(b-a)*vec2(n+1.,1.);
       float t=glyph(k,vec2(fract(s.x),s.y*1.02-.01),w,z);
-      c0=mix(deep,mix(paper,ink,dark),t*(1.-away*.55));c1=mix(hot,paper,t);
-      if(dark>.5)c1=mix(hot,deep,t);
+      c0=mix(deep,mix(paper,ink,dark),t*(1.-away*.55));c1=mix(hot,mix(paper,deep,dark),t);
     }else if(p.y<tall-.5&&p.y>.12&&p.x>.1&&p.x<span.x-.1){
       vec2 s=vec2((p.x-.1)/(span.x-.2)*4.,(p.y-.12)/.155),e=fract(s);float top=floor((tall-.62)/.155);
       if(s.y<top&&box(e,vec2(.07,.14),vec2(.93,.86))>0.){
         float last=step(3.,s.x),t=glyph(last>.5?61.:58.,vec2(fract(e.x*3.),e.y),dFdx(s)*vec2(3.,1.),dFdy(s)*vec2(3.,1.));
-        c0=mix(deep,ink,(dark>.5?.55:0.)*t);if(dark<.5)c0=mix(deep,mix(shade,paper,.5),t*.7);
+        c0=mix(deep,mix(mix(shade,paper,.5),ink,dark),mix(.7,.55,dark)*t);
         c1=mix(hot*.72,mix(hot,paper,.7),t*.9);
       }
     }
@@ -76,7 +75,7 @@ void main(){
   vec3 col=under?mix(c0,c1,heat):c0;
   // Edges catch the light.
   vec2 w=fwidth(uv)*1.1;float e=max(step(uv.y,w.y)*(lid?1.:0.),max(step(1.-uv.y,w.y),max(step(uv.x,w.x),step(1.-uv.x,w.x))));
-  col=mix(col,under?mix(col,hot,.3*heat):mix(ink,paper,dark>.5?.3:.55+light*.4),e*.7);
+  col=mix(col,under?mix(col,hot,.3*heat):mix(ink,paper,mix(.55+light*.4,.3,dark)),e*.7);
   col=mix(col,ground,away*.42);
   float a=1.;
   if(mirror<0.){a=.5*exp(-high*2.3)*(.78+.22*sin(high*70.+.8*sin(time*.6+uv.x*5.)));col=mix(col,ground,.2);}
