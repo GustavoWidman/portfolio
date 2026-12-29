@@ -1,4 +1,6 @@
 /** Colours and the font of the page for canvases: CSS values resolved to numbers. */
+import { mix } from "../clock";
+
 type Color = [r: number, g: number, b: number];
 
 const known = new Map<string, Color>();
@@ -7,7 +9,10 @@ let paint: CanvasRenderingContext2D | undefined;
 /** Any CSS colour as `[r, g, b]`, each 0 to 1. */
 export function rgb(color: string): Color {
   let found = known.get(color);
-  if (!found) known.set(color, (found = resolve(color)));
+  if (found) return found;
+  // A change of theme goes through many colours that never come again.
+  if (known.size > 200) known.clear();
+  known.set(color, (found = resolve(color)));
   return found;
 }
 
@@ -29,8 +34,18 @@ function resolve(color: string): Color {
   return [r / 255, g / 255, b / 255];
 }
 
+/** A colour as numbers, for a shader. */
+export type Colour = readonly number[];
+
+/** `t` of the way from one colour to the other. */
+export const blend = (a: Colour, b: Colour, t: number): Colour => a.map((x, i) => mix(x, b[i]!, t));
+
+/** The same colour for a style, or for a 2D canvas. */
+export const css = (color: Colour): string =>
+  `rgb(${color.map((v) => Math.round(v * 255)).join(" ")})`;
+
 /** The value of a colour token (`--fg`, `--water`, `--tint`, …) as it applies at `element`. */
-export function token(name: string, element: Element = document.documentElement): string {
+export function token(name: string, element: Element = document.body): string {
   return getComputedStyle(element).getPropertyValue(name).trim();
 }
 

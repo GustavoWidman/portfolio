@@ -27,7 +27,7 @@ export interface Inks {
   salmon: [number, number, number];
 }
 
-/** The colours of the current theme. Read again on `themechange`. */
+/** The colours of the current theme. Read again on `light`. */
 export function inks(): Inks {
   return {
     deep: rgb(token("--water")),

@@ -108,7 +108,7 @@ export class Palette {
       claimGround("search", token("--bg"), token("--find-ground", dialog));
     };
     addEventListener("resize", () => this.#surface?.resize(), { signal });
-    document.addEventListener("themechange", colours, { signal });
+    document.addEventListener("light", colours, { signal });
     this.#surface = new Surface(this.#canvas, "--find-ground");
     colours();
     void this.#box.look();

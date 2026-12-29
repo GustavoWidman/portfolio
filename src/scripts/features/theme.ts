@@ -3,11 +3,15 @@
  * an explicit choice (mirrored in localStorage `theme`) and its absence means `system`.
  * `[data-theme-toggle]` buttons flip the resolved theme.
  *
- * The page takes the other colours at once, and what is drawn on a canvas reads them again at
- * `themechange`. What a visitor sees is one dissolve of the whole window (`dissolve.ts`).
+ * The page goes from one theme to the other through the light between them (`dusk.ts`), and
+ * nothing on it stops or is covered meanwhile. Two events on `document` tell what is drawn:
+ * `themechange` comes once, when the styles are those of the other theme and before any of it is
+ * seen; `light` comes at every step on the way, the last one included, to read the colours again.
  */
 import { THEME_STORAGE_KEY } from "../../lib/config";
-import { dissolve } from "../dissolve";
+import { mix, onFrame, smoothstep } from "../clock";
+import { cast, lightNow, settle, shade } from "../dusk";
+import { calm, onCalm } from "../motion";
 import { closest, store } from "../util";
 
 export type Theme = "light" | "dark";
@@ -37,7 +41,7 @@ function syncButtons(): void {
 
 /** The browser's own bars, where it takes their colour from the page's head. */
 function syncHead(): void {
-  const ground = getComputedStyle(root).getPropertyValue("--bg").trim();
+  const ground = getComputedStyle(document.body).getPropertyValue("--bg").trim();
   const color = themeChoice() === "system" ? undefined : ground;
   for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
     meta.dataset.own ??= meta.content;
@@ -45,28 +49,80 @@ function syncHead(): void {
   }
 }
 
-/**
- * Runs `flip`, which turns the theme. The strips behind Safari's own bars are not part of the
- * window: they go along with <body>, which fades from the one colour of both (`--was`).
- */
-async function change(flip: () => void): Promise<void> {
-  const { body } = document;
-  const was = getComputedStyle(body).getPropertyValue("--strips");
-  await dissolve(() => {
-    body.style.setProperty("--was", was);
-    root.dataset.dusk = "";
-    flip();
-    announce();
-  });
-  delete root.dataset.dusk;
-  body.style.removeProperty("--was");
+/** How long the change takes, in seconds. */
+const DUSK = 0.48;
+
+/** The light of the page: 0 by day, 1 by night, and how much of a change is still to come. */
+export const light = { night: 0, left: 0 };
+
+let stop: (() => void) | undefined;
+let lift: (() => void) | undefined;
+
+function tell(): void {
+  syncHead();
+  document.dispatchEvent(new Event("light"));
 }
 
-/** Tells what is drawn to read its colours again. */
+/** The page is in the light of its theme. */
+function arrive(): void {
+  stop?.();
+  stop = undefined;
+  settle();
+  lift?.();
+  delete root.dataset.dusk;
+  light.night = resolveTheme() === "dark" ? 1 : 0;
+  light.left = 0;
+  tell();
+}
+
+/** The theme is another one, all at once. */
 function announce(): void {
   syncButtons();
-  syncHead();
   document.dispatchEvent(new Event("themechange"));
+  arrive();
+}
+
+/** Runs `flip`, which turns the theme, and takes the page there from the light it is in. */
+function change(flip: () => void): void {
+  if (calm()) {
+    flip();
+    announce();
+    return;
+  }
+  const from = lightNow();
+  const { night } = light;
+  stop?.();
+  settle();
+  lift?.();
+  root.dataset.dusk = "";
+  flip();
+  const to = lightNow();
+  lift = shade();
+  const end = resolveTheme() === "dark" ? 1 : 0;
+  light.left = 1;
+  syncButtons();
+  document.dispatchEvent(new Event("themechange"));
+  cast(from, to, 0);
+
+  let spent = 0;
+  let rest = 0;
+  // Before everything else in a frame, so that all of it is drawn in the same light.
+  stop = onFrame((_, step) => {
+    spent += step;
+    rest -= step;
+    if (spent >= DUSK) return arrive();
+    if (rest > 0) return;
+    const began = performance.now();
+    const share = smoothstep(0, DUSK, spent);
+    light.night = mix(night, end, share);
+    light.left = 1 - share;
+    cast(from, to, share);
+    tell();
+    // The browser works out the styles for a step. That takes a third of the time at most, and
+    // the rest is for what moves.
+    void document.body.offsetHeight;
+    rest = ((performance.now() - began) / 1000) * 2;
+  }, -1);
 }
 
 function apply(choice: ThemeChoice): void {
@@ -79,7 +135,7 @@ function setTheme(choice: ThemeChoice): void {
   if (resolveTheme(choice) === resolveTheme()) {
     apply(choice);
     announce();
-  } else void change(() => apply(choice));
+  } else change(() => apply(choice));
 }
 
 /** The choice stored by this or another page of the site. */
@@ -93,10 +149,12 @@ function storedChoice(): ThemeChoice {
 }
 
 export function init(): void {
+  light.night = resolveTheme() === "dark" ? 1 : 0;
   syncButtons();
   syncHead();
   // Under the system choice the page follows an OS change while open; so does the button.
   system.addEventListener("change", announce);
+  onCalm((still) => still && stop && arrive());
   // A page shown again from the back/forward cache takes a choice made on another page since.
   addEventListener("pageshow", (event) => {
     if (!event.persisted || storedChoice() === themeChoice()) return;

@@ -143,7 +143,7 @@ export function mount(root: HTMLElement, page: Page): void {
     { signal },
   );
   addEventListener("resize", () => (surface.resize(), reach()), { signal });
-  document.addEventListener("themechange", () => surface.resize(), { signal });
+  document.addEventListener("light", () => surface.resize(), { signal });
   signal.addEventListener("abort", () => {
     surface.stop();
     drift.light(undefined);
