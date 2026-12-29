@@ -20,8 +20,6 @@ export interface Line {
   size: number;
   /** Seconds before the pen reaches it. */
   wait: number;
-  /** How far the water runs along it, where that is further than its end. */
-  reach?: number;
 }
 
 export interface Block {
@@ -152,14 +150,14 @@ export function pass(
   { element, lines }: Block,
   way: Way,
   at: (line: Line) => number,
-  soft = SOFT,
+  soft: (line: Line) => number = () => SOFT,
 ): boolean {
   const { style } = element;
   const sizes: string[] = [];
   const places: string[] = [];
   let done = true;
   for (const line of lines) {
-    const whole = line.width + PAD * 2 + soft;
+    const whole = line.width + PAD * 2 + soft(line);
     const run = clamp(at(line), 0, whole);
     if (run < whole) done = false;
     const shown = way === "in" ? run : whole - run;
@@ -174,10 +172,15 @@ export function pass(
 }
 
 /** Lays a mask over a text whose edge is `soft` pixels wide. */
-export function cover({ element, lines }: Block, way: Way, soft = SOFT): void {
-  const edge = `linear-gradient(${way === "in" ? 90 : 270}deg,#000 calc(100% - ${soft}px),transparent)`;
+export function cover(
+  { element, lines }: Block,
+  way: Way,
+  soft: (line: Line) => number = () => SOFT,
+): void {
+  const edge = (line: Line): string =>
+    `linear-gradient(${way === "in" ? 90 : 270}deg,#000 calc(100% - ${soft(line).toFixed(1)}px),transparent)`;
   const { style } = element;
-  style.maskImage = lines.map(() => edge).join();
+  style.maskImage = lines.map(edge).join();
   style.maskRepeat = "no-repeat";
   style.maskClip = "no-clip";
 }
