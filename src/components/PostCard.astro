@@ -20,11 +20,9 @@ interface Props {
   lang: Language;
   /** Heading level of the title inside its list. */
   level?: 2 | 3;
-  /** The newest post says so. */
-  newest?: boolean;
 }
 
-const { post, host, lang, level = 2, newest } = Astro.props;
+const { post, host, lang, level = 2 } = Astro.props;
 const Heading = `h${level}` as "h2" | "h3";
 const textLang = post.lang === lang ? undefined : htmlLang(post.lang);
 const { readingMinutes } = await preparePost(post);
@@ -36,7 +34,7 @@ const [before, words, after] = lightUp(post.slug, post.lang, post.excerpt);
   <Heading class="pr-title" lang={textLang}><a href={postHref(host, post.slug)} data-title={post.slug}>{post.title}</a></Heading>
   <p class="pr-ex" lang={textLang}>{before}{words && <em class="hl">{words}</em>}{after}</p>
   <p class="pr-when">
-    {newest && <>{t(lang).blog.newest}<span class="sep" aria-hidden="true">·</span></>}<time datetime={post.published.toISOString()}
+    <time datetime={post.published.toISOString()}
       >{formatDate(post.published, lang)}</time
     ><span class="sep" aria-hidden="true">·</span>{t(lang).post.readingTime(readingMinutes)}
   </p>
