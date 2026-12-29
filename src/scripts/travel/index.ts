@@ -6,7 +6,7 @@
  *
  * Every link keeps working without this script. With motion off, places and pages change at once.
  */
-import { delay } from "../clock";
+import { delay, onFrame } from "../clock";
 import { glide, jump } from "../features/scroll";
 import { calm } from "../motion";
 import { currentPage, leavePage, openPage } from "../page";
@@ -327,6 +327,28 @@ export function go(url: URL): void {
   void visit(url);
 }
 
+/**
+ * Holds a page that has just been opened at `place` while it takes its size: the stage makes it
+ * longer, and Safari on iOS lays its bars over it, after the browser went to the target of the
+ * address. It is over once the visitor does something, or the page has been there for a while.
+ */
+function hold(place: () => number): void {
+  depart();
+  const stay = trip;
+  onFrame(
+    () => {
+      const top = place();
+      if (Math.abs(top - scrollY) > 1) jump(top);
+    },
+    0,
+    stay.signal,
+  );
+  const over = (): void => stay.abort();
+  addEventListener("load", () => setTimeout(over, 3000), { signal: stay.signal });
+  for (const type of ["touchstart", "pointerdown", "wheel", "keydown", "click", "popstate"])
+    addEventListener(type, over, { signal: stay.signal, passive: true });
+}
+
 export function init(): void {
   // The site puts the window back itself, after a reload too (`layouts/Base.astro`).
   history.scrollRestoration = "manual";
@@ -338,6 +360,10 @@ export function init(): void {
     if (target && Math.abs(placeOf(target) - scrollY) < 2) jump(left!);
   };
   addEventListener("load", () => requestAnimationFrame(again), { once: true });
+  const end = (): number => root.scrollHeight - innerHeight;
+  // Where a `spot` was kept, the stage takes the page back to it.
+  if (left !== undefined && !("spot" in entry())) hold(() => Math.min(left, end()));
+  else if (left === undefined && targetOf(location.hash) === foot()) hold(end);
 
   document.addEventListener("click", (event) => {
     const link = linkOf(event);
