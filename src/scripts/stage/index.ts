@@ -82,13 +82,16 @@ function start(stage: HTMLElement, { signal }: Page): void {
   let long = 0;
   let current = -1;
   let front = -1;
+  const hues = panels.map((panel) => token("--hue", panel));
+  /** The ground of every project, as `home.css` mixes it, whatever light a panel is in. */
   let tints: string[] = [];
   let stop: (() => void) | undefined;
 
   const colours = (): void => {
     const line = token("--water");
     // After the last project comes the ground of the page.
-    tints = [...panels.map((panel) => token("--tint", panel)), token("--bg")];
+    const [lightness, chroma] = [token("--tint-l"), token("--tint-c")];
+    tints = [...hues.map((hue) => `oklch(${lightness} ${chroma} ${hue})`), token("--bg")];
     first.colours(tints[0]!, line);
     last.colours(token("--bg"), line);
     front = -1;
@@ -383,7 +386,7 @@ function start(stage: HTMLElement, { signal }: Page): void {
     },
     { once: true },
   );
-  document.addEventListener("themechange", colours, { signal });
+  document.addEventListener("light", colours, { signal });
   // The names of the other language do not say which project is on stage, and the text above it
   // is longer or shorter. The markup has no title that comes with the water, so it went, too. The
   // reader was held in place already.
