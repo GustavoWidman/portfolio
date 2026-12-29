@@ -26,6 +26,13 @@
   letter-spacing: -0.05em;
 }
 
+.opening__lede {
+  margin-top: clamp(20px, 3.8svh, 36px);
+  font-size: clamp(20px, 1.95vw, 32px);
+  line-height: 1.38;
+  letter-spacing: -0.015em;
+}
+
 .opening__new {
   margin-top: 14px;
   color: var(--fg-2);
