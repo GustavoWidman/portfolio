@@ -2,6 +2,10 @@
  * The river and the room it takes. It is the ground the page stands on: its canvases, and that
  * of the salmon, lie behind the whole of <main> and never take a press. The tall gaps it
  * crosses exist only where it can run (`js`, and not `dry`).
+ *
+ * It is cut on all four sides, though nothing reaches past its top and end. Safari takes a box
+ * that is cut at its sides only for millions of pixels tall, works out where its layers are with
+ * such numbers, and the page stands up to a pixel off while a view transition runs.
  */
 .course {
   position: relative;
@@ -9,7 +13,7 @@
   flex: 1 0 auto;
   width: 100%;
   background: var(--bg);
-  overflow-x: clip;
+  overflow: clip;
 }
 
 .river {

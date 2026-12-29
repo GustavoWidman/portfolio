@@ -1,14 +1,14 @@
 /**
  * Language toggle. `a[data-lang-switch]` is a plain `?lang=` link; here a click stores the choice
- * (localStorage and the `portfolio_lang` cookie) and the page changes its words where it stands,
- * the old ones dissolving into the new.
+ * (localStorage and the `portfolio_lang` cookie) and the page changes its words where it stands:
+ * the current runs down it once and writes the new ones over the old (`travel/rewrite.ts`).
  */
 import { COOKIE_DOMAINS, LANG_STORAGE_KEY } from "../../lib/config";
-import { dissolve } from "../dissolve";
 import { currentPage, leavePage, openPage } from "../page";
 import { announce, revisit, underWay } from "../travel";
 import { language, load, readIn, readsIn, takeHead } from "../travel/pages";
 import { retell } from "../travel/retell";
+import { rewrite } from "../travel/rewrite";
 import { closest, store } from "../util";
 import { jump } from "./scroll";
 
@@ -88,7 +88,7 @@ async function switchLanguage(lang: string): Promise<void> {
     return;
   }
   if (late()) return;
-  await dissolve(() => {
+  await rewrite(() => {
     if (!late()) say(next, lang, page.kind === "home");
   });
 }
