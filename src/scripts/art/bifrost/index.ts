@@ -5,7 +5,8 @@
 import { BIFROST, COMMANDS, FIRST, HOURS, ZONE, nameBridge } from "../../../data/bifrost";
 import { pick } from "../../../data/types";
 import { clamp, damp, mix } from "../../clock";
-import { monoReady, rgb, token } from "../ink";
+import { blend, monoReady, rgb, token } from "../ink";
+import type { Colour } from "../ink";
 import { press } from "../press";
 import { COLOURS, LIGHT } from "./light";
 import type { Localized } from "../../../data/types";
@@ -66,12 +67,10 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
   if (!env.calm) say(BIFROST.shut, false);
 
   const theme = (): void => {
-    const pairs = COLOURS[env.dark ? "dark" : "light"];
+    const now = (i: number, k: 0 | 1): Colour =>
+      blend(rgb(COLOURS.light[i]![k]), rgb(COLOURS.dark[i]![k]), env.night);
     picture.inks([
-      ...pairs.flatMap(([dim, bright]) => [
-        { color: rgb(dim) },
-        { color: rgb(bright), bold: true },
-      ]),
+      ...COLOURS.dark.flatMap((_, i) => [{ color: now(i, 0) }, { color: now(i, 1), bold: true }]),
       { color: rgb(token("--fg", root)), bold: true },
       { color: rgb(token("--water-2", root)) },
     ]);

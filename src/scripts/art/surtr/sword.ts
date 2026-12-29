@@ -99,7 +99,7 @@ uniform sampler2D sword;
 uniform float time;
 uniform vec3 place;   // foot of the blade in samples, and how many of them one of the fire's is
 uniform vec2 heat;    // how high the fire reaches, and how much is to be seen
-uniform bool paper;
+uniform float paper;  // how much of a sheet of paper the ground is, or else of a screen
 float here[15],burn[15];int nth,made;bool burning;float hot;
 float grit(float x,float y){return noise(vec2(x,y)/16.);}
 float fire(vec2 p){
@@ -125,7 +125,7 @@ void prepare(ivec2 at){
     ivec2 s=low+ivec2(k%3,4-k/3);vec4 t=texelFetch(sword,s,0);
     votes[int(t.g*4.+.5)]++;
     // On paper the ink is the shadow, not the light.
-    here[k]=t.a*t.b*(paper?clamp((t.g>.9?.5:1.02)-1.12*t.r,.05,1.):t.r);all+=here[k];
+    here[k]=t.a*t.b*mix(t.r,clamp((t.g>.9?.5:1.02)-1.12*t.r,.05,1.),paper);all+=here[k];
     if(warm){burn[k]=fire((vec2(s)+.5-place.xy)/place.z);hot+=burn[k];}
   }
   for(int i=1,most=0;i<5;i++)if(votes[i]>most){most=votes[i];made=i;}

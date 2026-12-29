@@ -5,20 +5,9 @@ import type { PhoebeWords } from "../../../data/phoebe-words";
 import { clamp, damp, mix, smoothstep } from "../../clock";
 import { breather } from "../../spare";
 import type { Art, ArtEnv } from "../art";
-import {
-  blend,
-  context,
-  inks,
-  RAMP,
-  settle,
-  sheet,
-  speaker,
-  square,
-  Threads,
-  THREADS,
-} from "../coeus/gl";
-import type { Colour } from "../coeus/gl";
-import { monoReady } from "../ink";
+import { context, inks, RAMP, settle, sheet, speaker, square, Threads, THREADS } from "../coeus/gl";
+import { blend, monoReady } from "../ink";
+import type { Colour } from "../ink";
 import { link } from "../link";
 import type { Program } from "../link";
 import { pace } from "../pace";
@@ -137,11 +126,11 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
     moon.use();
     const set = (name: string, colour: Colour): void => gl.uniform3fv(moon.at(name), colour);
     set("ground", ground);
-    set("paper", env.dark ? blend(mid, ink, 0.32) : light);
-    set("shade", env.dark ? blend(ground, mid, 0.1) : blend(ground, mid, 0.62));
-    set("ink", env.dark ? blend(ink, fg, 0.55) : ink);
+    set("paper", blend(light, blend(mid, ink, 0.32), env.night));
+    set("shade", blend(ground, mid, mix(0.62, 0.1, env.night)));
+    set("ink", blend(ink, fg, 0.55 * env.night));
     set("deep", blend(ink, fg, 0.5));
-    gl.uniform1f(moon.at("dark"), env.dark ? 1 : 0);
+    gl.uniform1f(moon.at("dark"), env.night);
     threads.colours(ink, hot);
   };
 
@@ -227,7 +216,7 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
   const wire = (time: number, shown: number): void => {
     const { nodes } = model;
     const { row } = place;
-    const strung = smoothstep(0.7, 1, shown) * (env.dark ? 0.75 : 0.7);
+    const strung = smoothstep(0.7, 1, shown) * mix(0.7, 0.75, env.night);
     if (!strung) return;
     const count = nodes.length;
     const { up } = model;

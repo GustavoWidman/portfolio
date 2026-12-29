@@ -5,7 +5,8 @@
 import { SYSTEMS, WAIT } from "../../../data/surtr";
 import { pick } from "../../../data/types";
 import { clamp, damp, mix } from "../../clock";
-import { monoReady, rgb, token } from "../ink";
+import { blend, monoReady, rgb, token } from "../ink";
+import type { Colour } from "../ink";
 import { press } from "../press";
 import { BLAZE, FIRE, FOOT, HIGH, HILT, SAMPLES, SOLID } from "./sword";
 import type { Art, ArtEnv } from "../art";
@@ -82,18 +83,20 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
     const [bright, water, dim] = ["--fg", "--water", "--water-2"].map((name) => token(name, root));
     const tint = token("--tint", root);
     const soil = `color-mix(in oklab, ${dim} 78%, ${tint})`;
-    const [dull, glowing, ...fire] = FIRE[env.dark ? "dark" : "light"];
+    const [dull, glowing, ...fire] = FIRE.dark.map((color, i) =>
+      blend(rgb(FIRE.light[i]!), rgb(color), env.night),
+    ) as [Colour, Colour, ...Colour[]];
     picture.inks([
       { color: rgb(dim!) },
       { color: rgb(water!) },
       { color: rgb(bright!), bold: true },
-      { color: rgb(dull) },
-      { color: rgb(glowing), bold: true },
+      { color: dull },
+      { color: glowing, bold: true },
       { color: rgb(soil) },
       { color: rgb(dim!) },
-      { color: rgb(dull) },
-      { color: rgb(glowing) },
-      ...fire.map((color, i) => ({ color: rgb(color), bold: i > 2 })),
+      { color: dull },
+      { color: glowing },
+      ...fire.map((color, i) => ({ color, bold: i > 2 })),
     ]);
   };
   theme();
@@ -148,7 +151,7 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
         gl.uniform1f(at("time"), env.calm ? POSED.time : time % ROUND);
         gl.uniform3fv(at("place"), place);
         gl.uniform2f(at("heat"), mix(EMBERS, HILT, heat), seen);
-        gl.uniform1i(at("paper"), env.dark ? 0 : 1);
+        gl.uniform1f(at("paper"), 1 - env.night);
       });
     },
   };

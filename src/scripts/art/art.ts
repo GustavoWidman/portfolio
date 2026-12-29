@@ -8,7 +8,7 @@
  * motion is off, except once to draw a still picture.
  */
 import { onFrame } from "../clock";
-import { resolveTheme } from "../features/theme";
+import { light, resolveTheme } from "../features/theme";
 import { calm, onCalm } from "../motion";
 import { onSight } from "../sight";
 import { spare } from "../spare";
@@ -16,6 +16,8 @@ import { retellable } from "../travel/retell";
 
 export interface ArtEnv {
   dark: boolean;
+  /** How far the light is: 0 by day, 1 by night, and between them while the theme changes. */
+  night: number;
   /** Motion is off: draw the resting picture, no loops. */
   calm: boolean;
   /** The main pointer is a finger. */
@@ -35,8 +37,16 @@ export interface Art {
    * leaves, driven by the scroll inside the stage; 1 is the piece at rest.
    */
   frame?(time: number, step: number, shown: number): void;
-  /** Colours changed; `env.dark` is already the new value. */
-  theme?(dark: boolean): void;
+  /**
+   * The colours are other ones than before. While the theme changes this comes at every step, and
+   * `env.night` says how far the light is.
+   */
+  theme?(): void;
+  /**
+   * New colours take this piece long. It gets those of the other theme once, and its last picture
+   * lies over the new one and goes out with the light.
+   */
+  slow?: true;
   /**
    * The page is in the other language, as `env.lang` is, and so is every word of the markup that
    * is still there. A piece that has written words of its own writes them again.
@@ -52,6 +62,22 @@ const shownBy = new WeakMap<Element, number>();
 /** The stage tells how much of a panel has arrived. */
 export function setShown(panel: Element, shown: number): void {
   shownBy.set(panel, shown);
+}
+
+/** Puts what a canvas shows on one of its own above it, together with the last one that lay there. */
+function leave(canvas: HTMLCanvasElement): HTMLCanvasElement {
+  const ghost = canvas.cloneNode(false) as HTMLCanvasElement;
+  const pen = ghost.getContext("2d")!;
+  pen.drawImage(canvas, 0, 0);
+  const last = canvas.nextElementSibling;
+  if (last instanceof HTMLCanvasElement && "ghost" in last.dataset) {
+    pen.globalAlpha = Number(last.style.opacity);
+    pen.drawImage(last, 0, 0);
+    last.remove();
+  }
+  ghost.dataset.ghost = "";
+  canvas.after(ghost);
+  return ghost;
 }
 
 /** Runs a mounted piece until its signal is aborted. */
@@ -74,8 +100,9 @@ function run(root: HTMLElement, art: Art, env: ArtEnv): void {
   };
   const drawNow = (): void => draw(performance.now() / 1000, 0);
   const recolour = (): void => {
-    stale = false;
-    art.theme?.(env.dark);
+    // On the way from one theme to the other there are no colours yet that would last.
+    stale = Boolean(art.slow && light.left);
+    art.theme?.();
   };
   env.redraw = (): void => {
     if (queued || signal.aborted || !env.calm) return;
@@ -110,25 +137,35 @@ function run(root: HTMLElement, art: Art, env: ArtEnv): void {
     sync();
   });
   sight.observe(root);
-  document.addEventListener(
-    "themechange",
-    () => {
-      const dark = resolveTheme() === "dark";
-      if (dark === env.dark) return;
-      env.dark = dark;
-      const inPanel = panel ? (shownBy.get(panel) ?? 1) > 0.001 : true;
-      if (visible && inPanel) {
-        recolour();
-        drawNow();
-      } else {
-        // Out of sight there is time: the colours are made when the piece is next looked at.
-        stale = true;
-        if (env.calm)
-          void spare().then(() => stale && !signal.aborted && (recolour(), env.redraw()));
-      }
-    },
-    { signal },
-  );
+  const inSight = (): boolean => visible && !(panel && (shownBy.get(panel) ?? 1) <= 0.001);
+  let ghosts: HTMLCanvasElement[] = [];
+  const turned = (): void => {
+    env.dark = resolveTheme() === "dark";
+    if (!art.slow || !inSight()) return;
+    if (light.left)
+      ghosts = [...root.querySelectorAll<HTMLCanvasElement>("canvas:not([data-ghost])")].map(leave);
+    recolour();
+    stale = false;
+    drawNow();
+  };
+  const lit = (): void => {
+    env.night = light.night;
+    for (const ghost of ghosts) {
+      if (light.left) ghost.style.opacity = String(light.left);
+      else ghost.remove();
+    }
+    if (!light.left) ghosts = [];
+    if (!inSight()) {
+      // Out of sight there is time: the colours are made when the piece is next looked at.
+      stale = true;
+      if (env.calm) void spare().then(() => stale && !signal.aborted && (recolour(), env.redraw()));
+    } else if (!art.slow || (stale && !light.left)) {
+      recolour();
+      if (!stop) drawNow();
+    }
+  };
+  document.addEventListener("themechange", turned, { signal });
+  document.addEventListener("light", lit, { signal });
   onCalm((now) => {
     env.calm = now;
     sync();
@@ -199,6 +236,7 @@ async function start(root: HTMLElement, page: AbortSignal, lives = LIVES): Promi
   );
   const env: ArtEnv = {
     dark: resolveTheme() === "dark",
+    night: light.night,
     calm: calm(),
     touch: matchMedia("(pointer: coarse)").matches,
     lang: pageLanguage(),

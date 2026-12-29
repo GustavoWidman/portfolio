@@ -4,12 +4,12 @@ import type { CoeusWords } from "../../../data/coeus-words";
 import { clamp, damp, mix, smoothstep } from "../../clock";
 import { breather } from "../../spare";
 import type { Art, ArtEnv } from "../art";
-import { monoReady } from "../ink";
+import { blend, monoReady } from "../ink";
+import type { Colour } from "../ink";
 import { link } from "../link";
 import { pace } from "../pace";
 import { Fleet } from "./fleet";
 import {
-  blend,
   context,
   inks,
   instances,
@@ -21,7 +21,6 @@ import {
   Threads,
   THREADS,
 } from "./gl";
-import type { Colour } from "./gl";
 import type { Program } from "../link";
 import { WALLS, WATER } from "./shaders";
 
@@ -218,14 +217,14 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
     walls.use();
     const set = (name: string, colour: Colour): void => gl.uniform3fv(walls.at(name), colour);
     set("ground", ground);
-    set("paper", env.dark ? blend(ground, mid, 0.85) : light);
-    set("shade", env.dark ? blend(ground, mid, 0.12) : blend(ground, mid, 0.5));
+    set("paper", blend(light, blend(ground, mid, 0.85), env.night));
+    set("shade", blend(ground, mid, mix(0.5, 0.12, env.night)));
     set("ink", ink);
-    set("deep", env.dark ? blend(ground, [0, 0, 0], 0.45) : blend(ink, fg, 0.25));
+    set("deep", blend(blend(ink, fg, 0.25), blend(ground, [0, 0, 0], 0.45), env.night));
     set("hot", hot);
-    gl.uniform1f(walls.at("dark"), env.dark ? 1 : 0);
+    gl.uniform1f(walls.at("dark"), env.night);
     water.use();
-    gl.uniform3fv(water.at("ink"), env.dark ? blend(ink, mid, 0.5) : blend(ink, mid, 0.6));
+    gl.uniform3fv(water.at("ink"), blend(ink, mid, mix(0.6, 0.5, env.night)));
     threads.colours(ink, hot);
   };
 
@@ -310,7 +309,7 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
         Math.atan2(y1 - y0, x1 - x0),
         size * (1 + near * 0.55),
         near > 0.45 ? PULSE_GLYPH : ROPE_GLYPH,
-        tight * tight * mix(env.dark ? 0.75 : 0.85, 0.36, line.dim) + near * 0.4,
+        tight * tight * mix(mix(0.85, 0.75, env.night), 0.36, line.dim) + near * 0.4,
         near,
       );
       x0 = x1;
