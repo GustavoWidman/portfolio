@@ -10,6 +10,7 @@
 import { monoReady, rgb, token } from "../art/ink";
 import { link, onLoss, webgl } from "../art/link";
 import { clamp } from "../clock";
+import { light } from "../features/theme";
 import { currentPage } from "../page";
 import { MARK, MARKS } from "../river/fish";
 import { GLYPHS as FISH } from "../river/glyphs";
@@ -89,8 +90,10 @@ export class Shore {
   #dpr = 1;
   #fill = "";
   #stroke = "";
-  /** The sheet of characters is of another size or colour. */
+  #salmon = "";
+  /** The sheet of characters is of another size, or was cut in another colour. */
   #stale = true;
+  #faded = false;
   #waves = new Float32Array(0);
   #edge = new Float32Array(0);
   #marks = new Float32Array(0);
@@ -205,9 +208,10 @@ export class Shore {
 
   /** The ground below the waves and the colour of the characters. */
   colours(fill: string, stroke: string): void {
-    this.#stale ||= stroke !== this.#stroke;
+    this.#faded ||= stroke !== this.#stroke;
     this.#fill = fill;
     this.#stroke = stroke;
+    this.#salmon = token("--salmon");
   }
 
   /** Sides of the boxes the characters of the water and of the fish are cut in. */
@@ -215,12 +219,14 @@ export class Shore {
     return Math.round(this.#line * 1.4 * this.#dpr);
   }
 
-  /** Cuts the characters in their own colours, since the browser draws dark text heavier than light. */
+  /**
+   * Cuts the characters in their own colours, since the browser draws dark text heavier than
+   * light. Not while the theme changes: the shader has the colours as they are now.
+   */
   #cut({ gl, letters, family }: Graphics, font: number): void {
     const dpr = this.#dpr;
     const box = this.#box;
     const fine = Math.ceil(font * 1.5 * dpr * FINE);
-    const salmon = token("--salmon");
     const sheet = document.createElement("canvas");
     sheet.width = Math.max(box, fine) * GLYPHS.length;
     sheet.height = box + 2 * fine;
@@ -230,7 +236,7 @@ export class Shore {
     ink.font = `400 ${this.#cell * dpr * 1.66}px ${family}`;
     ink.fillStyle = this.#stroke;
     GLYPHS.forEach((glyph, i) => ink.fillText(glyph, (i + 0.5) * box, box / 2));
-    ink.fillStyle = salmon;
+    ink.fillStyle = this.#salmon;
     [400, 700].forEach((weight, row) => {
       FISH.forEach(({ char, size }, i) => {
         ink.font = `${weight} ${font * size * dpr * FINE}px ${family}`;
@@ -241,9 +247,7 @@ export class Shore {
     letters.use();
     gl.uniform2f(letters.at("uSheet"), sheet.width, sheet.height);
     gl.uniform2f(letters.at("uBox"), box, fine);
-    gl.uniform3fv(letters.at("uInk"), rgb(this.#stroke));
-    gl.uniform3fv(letters.at("uSalmon"), rgb(salmon));
-    this.#stale = false;
+    this.#stale = this.#faded = false;
   }
 
   /** Height of the swell at `x`, in lines. */
@@ -278,7 +282,8 @@ export class Shore {
     this.#time = time;
     if (!this.#graphics || !this.#width || !this.#stroke || !(salmon || this.#seen)) return;
     const { gl, ground, letters, edge, marks, edgeData, markData } = this.#graphics;
-    if (this.#stale) this.#cut(this.#graphics, salmon?.font ?? this.#cell * 1.66);
+    if (this.#stale || (this.#faded && !light.left))
+      this.#cut(this.#graphics, salmon?.font ?? this.#cell * 1.66);
     const { width, height } = this.canvas;
 
     gl.viewport(0, 0, width, height);
@@ -300,6 +305,8 @@ export class Shore {
     if (salmon) this.#fish(salmon);
     letters.use();
     gl.uniform2f(letters.at("uSize"), width, height);
+    gl.uniform3fv(letters.at("uInk"), rgb(this.#stroke));
+    gl.uniform3fv(letters.at("uSalmon"), rgb(this.#salmon));
     gl.bindVertexArray(marks);
     gl.bindBuffer(gl.ARRAY_BUFFER, markData);
     gl.bufferData(gl.ARRAY_BUFFER, this.#marks, gl.DYNAMIC_DRAW, 0, this.#count * FIELDS);
