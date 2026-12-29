@@ -6,7 +6,7 @@
 import { COOKIE_DOMAINS, LANG_STORAGE_KEY } from "../../lib/config";
 import { currentPage, leavePage, openPage } from "../page";
 import { announce, revisit, underWay } from "../travel";
-import { language, load, readIn, readsIn, takeHead } from "../travel/pages";
+import { language, load, readIn, readsIn, takeHead, takeMain } from "../travel/pages";
 import { retell } from "../travel/retell";
 import { rewrite } from "../travel/rewrite";
 import { closest, store } from "../util";
@@ -78,7 +78,6 @@ async function switchLanguage(lang: string, from = 0): Promise<void> {
   const late = (): boolean => signal.aborted || underWay() || page !== currentPage();
   let next: Document;
   try {
-    if (page.kind === "not-found") throw new Error("not a page");
     next = await load(new URL(location.href), lang);
   } catch {
     if (late()) return;
@@ -102,7 +101,7 @@ function say(next: Document, lang: string, home: boolean): void {
     document.dispatchEvent(new CustomEvent("retell", { detail: fresh }));
   } else {
     leavePage();
-    old.replaceWith(document.adoptNode(fresh));
+    takeMain(next);
   }
   for (const part of [".skip-link", "[data-bar]", "#contact"])
     retell(document.querySelector(part)!, next.querySelector(part)!);

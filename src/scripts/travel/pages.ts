@@ -16,7 +16,11 @@ const key = (url: URL, lang: string): string => `${url.pathname}?lang=${lang}`;
 
 async function fetchPage(url: URL, lang: string): Promise<Document> {
   const response = await fetch(key(url, lang), { headers: { Accept: "text/html" } });
-  if (!response.ok || !response.headers.get("content-type")?.startsWith("text/html"))
+  // The page that says there is none is one as well.
+  if (
+    !(response.ok || response.status === 404) ||
+    !response.headers.get("content-type")?.startsWith("text/html")
+  )
     throw new Error(`${url.pathname}: ${response.status}`);
   if (new URL(response.url).pathname !== url.pathname) throw new Error("moved");
   return new DOMParser().parseFromString(await response.text(), "text/html");
@@ -88,4 +92,17 @@ export function takeHead(next: Document): void {
   const style = document.querySelector("style[data-page-style]");
   const css = next.querySelector("style[data-page-style]")?.textContent ?? "";
   if (style && style.textContent !== css) style.textContent = css;
+}
+
+/** Puts the content of `next` in the place of that of this page, and runs the scripts in it. */
+export function takeMain(next: Document): HTMLElement {
+  const fresh = document.adoptNode(next.querySelector<HTMLElement>("#content")!);
+  document.querySelector("#content")!.replaceWith(fresh);
+  for (const script of fresh.querySelectorAll("script:not([src])")) {
+    // One that was fetched with its page never runs. A new one does.
+    const again = document.createElement("script");
+    again.textContent = script.textContent;
+    script.replaceWith(again);
+  }
+  return fresh;
 }
