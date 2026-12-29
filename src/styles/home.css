@@ -12,7 +12,8 @@
 }
 
 .hero h1 {
-  margin-left: -0.045em;
+  margin: 0 0 -0.14em -0.045em;
+  padding-bottom: 0.14em; /* a mask ends with the box, and the g goes below its line */
   font-size: var(--fs-display);
   line-height: 0.92;
   letter-spacing: -0.05em;
