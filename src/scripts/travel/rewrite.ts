@@ -26,9 +26,17 @@ const BELOW = 160;
 const AWAY = 0.5;
 const GLIDE = 0.55;
 /** The stretch of water: its part of the window's width, and its least and greatest length. */
-const STRETCH = { part: 0.4, least: 130, most: 260 };
+const STRETCH = { part: 0.4, least: 130, most: 260, word: 70 };
 /** Pixels it covers in a second, for each pixel of the window's width. */
 const SPEED = { part: 2.3, least: 900, most: 1700 };
+/** Seconds that a word takes to change at least, however short it is. */
+const WORD = 0.5;
+/** Pixels that a text may move and still be in its place. */
+const NEAR = 2;
+/** Pixels between two texts that share their water. */
+const GAP = 48;
+/** The old letters go under at once: over so many pixels. The new ones come up slowly. */
+const EDGE = 22;
 
 /** A picture or another box, and how far it was from its new place. */
 interface Box {
@@ -43,8 +51,21 @@ interface Box {
   wait: number;
 }
 
+/** What one stretch of water runs through, and its place: that of one of the lines in it. */
+interface Row {
+  line: Line;
+  text: Text;
+  left: number;
+  right: number;
+  /** The width of its longest text. */
+  widest: number;
+  wait: number;
+  stretch: number;
+  speed: number;
+}
+
 interface Text extends Block {
-  /** What it says and where. One in a box moves with the picture there, so its box is enough. */
+  /** Its box and what it says. */
   key: string;
   box: Box | undefined;
   /** It stays with the window when the page is scrolled. */
@@ -75,13 +96,12 @@ function read(): { boxes: Box[]; texts: Text[] } {
     .flatMap((part) => blocks(part, BELOW))
     .filter(({ element }) => seen(element))
     .map((block) => {
-      const { element, lines } = block;
+      const { element } = block;
       const at = boxes.findLastIndex((box) => box.element.contains(element));
-      const place = at < 0 ? [lines[0]!.left, lines[0]!.top].map(Math.round) : `box ${at}`;
       return {
         ...block,
         box: boxes[at],
-        key: `${place}|${element.textContent}`,
+        key: `${at}|${element.textContent}`,
         held: element.closest("[data-bar], [data-stage][data-on]") !== null,
       };
     });
@@ -181,23 +201,38 @@ class Copies {
   }
 }
 
-/** Where water runs: along every line that is new, and every old one that has none in its place. */
-function beds(fresh: Text[], gone: Text[]): { line: Line; text: Text }[] {
-  const all = (texts: Text[]): { line: Line; text: Text }[] =>
-    texts.flatMap((text) => text.lines.map((line) => ({ line, text })));
-  const now = all(fresh);
-  const alone = all(gone).filter(({ line: { left, top, width, height } }) => {
-    const over = now.find(
-      ({ line }) =>
-        Math.abs(line.top + line.height / 2 - top - height / 2) < line.height / 4 &&
-        left < line.left + line.width &&
-        left + width > line.left,
+/**
+ * Lines that stand beside each other, old and new, are one row, and one stretch of water runs
+ * through all of it. So does a menu: each word would be over in a blink by itself.
+ */
+function rows(fresh: Text[], gone: Text[], most: number, fast: number): Map<Line, Row> {
+  const now = new Set(fresh);
+  const all = [...fresh, ...gone].flatMap((text) => text.lines.map((line) => ({ line, text })));
+  const found: Row[] = [];
+  const of = new Map<Line, Row>();
+  for (const { line, text } of all.sort((a, b) => a.line.left - b.line.left)) {
+    const { left, top, width, height, size } = line;
+    const mate = found.find(
+      ({ line: other, text: { held, box }, right }) =>
+        Math.abs(other.top + other.height / 2 - top - height / 2) < height / 4 &&
+        left - right < GAP &&
+        Math.max(size, other.size) / Math.min(size, other.size) < 1.4 &&
+        held === text.held &&
+        box?.element === text.box?.element,
     );
-    // It runs on to the end of the longer one.
-    if (over) over.line.reach = Math.max(over.line.reach ?? 0, left + width - over.line.left);
-    return !over;
-  });
-  return [...now, ...alone];
+    const row = mate ?? { line, text, left, right: 0, widest: 0, wait: 0, stretch: 0, speed: 0 };
+    if (!mate) found.push(row);
+    // The new text knows where its picture goes.
+    if (now.has(text) && !now.has(row.text)) [row.line, row.text] = [line, text];
+    row.right = Math.max(row.right, left + width);
+    row.widest = Math.max(row.widest, width);
+    of.set(line, row);
+  }
+  for (const row of found) {
+    row.stretch = clamp((row.right - row.left) * 0.6, STRETCH.word, most);
+    row.speed = Math.min(fast, (row.widest + row.stretch) / WORD);
+  }
+  return of;
 }
 
 /** Changes the words of the page with `change`, and shows how, from the height `from` on. */
@@ -213,14 +248,20 @@ export async function rewrite(
   const after = read();
   const at = scrollY;
 
-  const stays = new Set(after.texts.map(({ key }) => key));
-  const stayed = new Set(before.texts.filter(({ key }) => stays.has(key)).map(({ key }) => key));
-  const fresh = after.texts.filter(({ key }) => !stayed.has(key));
-  const gone = before.texts.filter(({ key }) => !stayed.has(key));
+  /** The texts that go on, each with what it was before: in its place, or anywhere in its box. */
+  const same = new Map<Text, Text>();
+  const gone = [...before.texts];
+  for (const text of after.texts) {
+    const i = gone.findIndex(({ key, lines: [was] }) => {
+      const [is] = text.lines;
+      const near = Math.hypot(is!.left - was!.left, is!.top - was!.top) < NEAR;
+      return key === text.key && (near || text.box);
+    });
+    if (i >= 0) same.set(text, gone.splice(i, 1)[0]!);
+  }
+  const fresh = after.texts.filter((text) => !same.has(text));
 
   const waits = (y: number): number => (Math.abs(y - from) / innerHeight) * AWAY;
-  for (const { lines } of [...fresh, ...gone])
-    for (const line of lines) line.wait = waits(line.top + line.height / 2);
   const moving = after.boxes.filter((box, i) => {
     const was = before.boxes[i];
     if (before.boxes.length !== after.boxes.length || !was) return false;
@@ -236,40 +277,45 @@ export async function rewrite(
     return true;
   });
   // A text that goes on inside a box may have another place in there.
-  const were = new Map<string, Text[]>();
-  for (const text of before.texts)
-    if (text.box && stayed.has(text.key)) were.set(text.key, [...(were.get(text.key) ?? []), text]);
-  for (const { key, box, element, lines } of after.texts) {
-    const was = were.get(key)?.shift();
-    if (!was || !box || getComputedStyle(element).display === "inline") continue;
+  for (const [{ box, element, lines }, was] of same) {
+    if (!box || getComputedStyle(element).display === "inline") continue;
     let dx = was.lines[0]!.left - lines[0]!.left;
     let dy = was.lines[0]!.top - lines[0]!.top;
     for (let one: Box | undefined = box; one; one = one.within)
       [dx, dy] = [dx - one.dx, dy - one.dy];
     if (Math.hypot(dx, dy) >= 0.5) moving.push({ ...box, element, within: box, dx, dy });
   }
-  const water = beds(fresh, gone);
   const old = copies.show(gone);
 
   const wide = document.documentElement.clientWidth;
-  const stretch = clamp(wide * STRETCH.part, STRETCH.least, STRETCH.most);
-  const speed = clamp(wide * SPEED.part, SPEED.least, SPEED.most);
-  /** The old letters go under at once, the new ones come up slowly. */
-  const edge = { out: 22, in: stretch * 0.5 };
+  const row = rows(
+    fresh,
+    gone,
+    clamp(wide * STRETCH.part, STRETCH.least, STRETCH.most),
+    clamp(wide * SPEED.part, SPEED.least, SPEED.most),
+  );
+  const water = [...new Set(row.values())];
+  for (const one of water) one.wait = waits(one.line.top + one.line.height / 2);
   /** The water of the page goes under the bar. */
   const bar = document.querySelector("[data-bar]")!;
   const roof = seen(bar) ? bar.getBoundingClientRect().bottom : 0;
   let time = 0;
-  const head = ({ wait }: Line): number => (time - wait) * speed;
-  const tail = (line: Line): number => head(line) - stretch * 0.4;
+  /** How far the water has come along a row, and what has passed of a line by then. */
+  const front = ({ wait, speed }: Row): number => (time - wait) * speed - EDGE;
+  const head = (line: Line): number => {
+    const one = row.get(line)!;
+    return front(one) + one.left - line.left + PAD;
+  };
+  const tail = (line: Line): number => head(line) - row.get(line)!.stretch * 0.4;
+  const rise = (line: Line): number => row.get(line)!.stretch * 0.5;
   const away = ({ dx, dy, wait }: Box): [number, number] => {
     const left = 1 - smoothstep(0, GLIDE, time - wait);
     return [dx * left, dy * left];
   };
   const step = (): boolean => {
     let done = true;
-    for (const text of old) if (!pass(text, "out", head, edge.out)) done = false;
-    for (const text of fresh) if (!pass(text, "in", tail, edge.in)) done = false;
+    for (const text of old) if (!pass(text, "out", head, () => EDGE)) done = false;
+    for (const text of fresh) if (!pass(text, "in", tail, rise)) done = false;
     for (const box of moving) {
       const [x, y] = away(box);
       box.element.style.translate = `${x.toFixed(2)}px ${y.toFixed(2)}px`;
@@ -277,8 +323,8 @@ export async function rewrite(
     }
     return done;
   };
-  for (const text of old) cover(text, "out", edge.out);
-  for (const text of fresh) cover(text, "in", edge.in);
+  for (const text of old) cover(text, "out", () => EDGE);
+  for (const text of fresh) cover(text, "in", rise);
   step();
 
   const to = sheet.open();
@@ -298,7 +344,8 @@ export async function rewrite(
       time += passed;
       const done = step();
       to.clearRect(0, 0, innerWidth, innerHeight);
-      water.forEach(({ line, text }, i) => {
+      water.forEach((one, i) => {
+        const { line, text } = one;
         let [x, y] = [0, 0];
         for (let box = text.box; box; box = box.within) {
           const [dx, dy] = away(box);
@@ -307,7 +354,7 @@ export async function rewrite(
         }
         const scrolled = text.held ? 0 : scrollY - at;
         const under = !bar.contains(text.element) && line.top + line.height + y - scrolled < roof;
-        if (!under) run(to, line, i, head(line) - PAD, stretch, time, x, y - scrolled);
+        if (!under) run(to, one, i, front(one), time, x, y - scrolled);
       });
       to.globalAlpha = 1;
       if (done) end();
@@ -316,18 +363,17 @@ export async function rewrite(
   });
 }
 
-/** Draws the stretch of water whose head is `head` pixels along a line. */
+/** Draws the stretch of water whose head is `head` pixels along a row. */
 function run(
   to: CanvasRenderingContext2D,
-  line: Line,
+  { line, left, right, stretch }: Row,
   row: number,
   head: number,
-  stretch: number,
   time: number,
   x: number,
   y: number,
 ): void {
-  const width = Math.max(line.width, line.reach ?? 0);
+  const width = right - left;
   if (head < 0 || head - stretch > width) return;
   const step = line.size * 0.6;
   const middle = line.top + line.height * 0.54 + y;
@@ -339,7 +385,7 @@ function run(
     to.globalAlpha = (1 - behind) ** 0.8;
     to.fillText(
       WATER[(cell * 5 + row * 3 + tick * ((cell % 3) + 1)) % WATER.length]!,
-      line.left + x + (cell + 0.5) * step,
+      left + x + (cell + 0.5) * step,
       middle + Math.sin(cell * 0.7 - time * 16 + row) * line.size * 0.14,
     );
   }
