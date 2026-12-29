@@ -27,8 +27,6 @@ const chosen = START_HERE.flatMap((slug) => released.find((post) => post.slug ==
 /** Released posts by year, both newest first. */
 const years = [...Map.groupBy(released, (post) => yearOf(post.published))];
 const [newest] = released;
-/** The opening names the newest post, unless it is one of those right below it. */
-const fresh = newest && !chosen.includes(newest) ? newest : undefined;
 for (const post of released) lightUp(post.slug, post.lang, post.excerpt); // also those not shown must be right
 ---
 
@@ -38,10 +36,10 @@ for (const post of released) lightUp(post.slug, post.lang, post.excerpt); // als
       <div class="bank" data-bank="hero">
         <h1>{dict.blog.heading}</h1>
         {
-          fresh && (
+          newest && (
             <p class="opening__new">
               {dict.blog.newest}:{" "}
-              <a class="ul" href={postHref(host, fresh.slug)} data-title={fresh.slug} lang={fresh.lang === lang ? undefined : htmlLang(fresh.lang)}>{fresh.title}</a>
+              <a class="ul" href={postHref(host, newest.slug)} data-title={newest.slug} lang={newest.lang === lang ? undefined : htmlLang(newest.lang)}>{newest.title}</a>
             </p>
           )
         }
@@ -63,7 +61,7 @@ for (const post of released) lightUp(post.slug, post.lang, post.excerpt); // als
             <ol class="plist bank">
               {chosen.map((post) => (
                 <li>
-                  <PostCard post={post} host={host} lang={lang} level={3} newest={post === newest} />
+                  <PostCard post={post} host={host} lang={lang} level={3} />
                 </li>
               ))}
             </ol>
