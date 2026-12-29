@@ -1,11 +1,12 @@
 /**
  * The bar at the top. The opening of the home page has the window to itself: there the bar waits
- * until the page moves, a pointer comes near the top edge, or the keyboard reaches one of its
- * links. The name appears once the large one has scrolled away, and the mark under the links
- * glides to the section being read. On other pages the mark rests under the link that leads to
- * where the page belongs.
+ * until the page moves, a pointer comes near the top edge, a finger asks for it (`beckon.ts`), or
+ * the keyboard reaches one of its links. The name appears once the large one has scrolled away,
+ * and the mark under the links glides to the section being read. On other pages the mark rests
+ * under the link that leads to where the page belongs.
  */
 import { onPage, currentPage } from "../page";
+import { beckon } from "./beckon";
 import type { Page } from "../page";
 
 const LINE = 0.4; // the section crossing this height of the window is the one being read
@@ -26,6 +27,8 @@ export function init(): void {
   let page: Page;
   let current: HTMLElement | undefined;
   let hovered = false;
+  /** A finger has asked for it, and the page has not moved on since. */
+  let called = false;
   /** Where the links began in the window, and the mark among them. */
   let left = 0;
   let at = 0;
@@ -51,7 +54,8 @@ export function init(): void {
   };
   const rest = (): void => {
     const away = bar.hasAttribute("data-rest") ? scrollY < COME : scrollY < GO;
-    bar.toggleAttribute("data-rest", page.kind === "home" && away && !hovered);
+    if (scrollY >= COME) called = false;
+    bar.toggleAttribute("data-rest", page.kind === "home" && away && !hovered && !called);
     bar.toggleAttribute("data-away", scrollY > 8);
   };
   const read = (): void => {
@@ -79,15 +83,23 @@ export function init(): void {
     place();
   };
   const size = new ResizeObserver(measure);
+  const finger = {
+    away: () => bar.hasAttribute("data-rest"),
+    call(here: boolean): void {
+      called = here;
+      rest();
+    },
+  };
   const enter = (next: Page): void => {
     page = next;
+    called = false;
     size.disconnect();
     size.observe(document.querySelector("main")!);
     size.observe(nav);
     if (page.kind !== "home") {
       bar.setAttribute("data-named", "");
       choose(links.find((link) => link.hasAttribute("aria-current")));
-    }
+    } else beckon(finger, page.signal);
     measure();
   };
   enter(currentPage());
