@@ -10,11 +10,11 @@ import { delay, onFrame } from "../clock";
 import { glide, jump } from "../features/scroll";
 import { claimGround } from "../ground";
 import { calm } from "../motion";
-import { currentPage, leavePage, openPage } from "../page";
+import { leavePage, openPage } from "../page";
 import { surge } from "../river/surge";
 import { carry, drop, lift } from "./letters";
 import { blocks, uncover, washOut, writeIn } from "./lines";
-import { load, ready, takeHead } from "./pages";
+import { load, ready, takeHead, takeMain } from "./pages";
 import { retell } from "./retell";
 import type { Letters } from "./letters";
 import type { Block } from "./lines";
@@ -287,8 +287,7 @@ async function visit(url: URL, left?: number): Promise<void> {
   for (const part of spoken ? ["[data-bar]", "#contact"] : ["[data-bar]"])
     retell(document.querySelector(part)!, next.querySelector(part)!);
   document.body.dataset.page = next.body.dataset.page;
-  const fresh = document.adoptNode(next.querySelector<HTMLElement>("#content")!);
-  main().replaceWith(fresh);
+  const fresh = takeMain(next);
   jump(0);
   openPage();
   if (spoken) document.dispatchEvent(new Event("languagechange"));
@@ -341,10 +340,6 @@ const linkOf = (event: Event): HTMLAnchorElement | null =>
 
 /** Follows an address of the site. */
 export function go(url: URL): void {
-  if (currentPage().kind === "not-found") {
-    location.assign(url);
-    return;
-  }
   remember();
   void visit(url);
 }
@@ -397,7 +392,6 @@ export function init(): void {
       if (toTarget(url)) event.preventDefault();
       return;
     }
-    if (currentPage().kind === "not-found") return;
     event.preventDefault();
     go(url);
   });
@@ -419,7 +413,7 @@ export function init(): void {
 
   // A page is fetched as soon as its link is pointed at.
   const { connection } = navigator as { connection?: { saveData?: boolean } };
-  if (connection?.saveData || currentPage().kind === "not-found") return;
+  if (connection?.saveData) return;
   const early = (event: Event): void => {
     const link = linkOf(event);
     if (!link || !leads(link) || link.pathname === location.pathname) return;
