@@ -561,9 +561,9 @@ async function start(
     hold();
     anew();
   });
-  document.addEventListener("themechange", () => {
+  document.addEventListener("light", () => {
     recolour();
-    draw();
+    if (!stop) draw();
   });
   onCalm(sync);
   onSurge((way) => {

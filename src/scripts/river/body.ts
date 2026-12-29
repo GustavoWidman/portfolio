@@ -3,6 +3,7 @@
  * scrolls the page by itself and tells the script late, at times only nine times a second, so a
  * fish that was given a place in the window would hang beside its river until then.
  */
+import { blend, css } from "../art/ink";
 import { MARK, MARKS, NODES, paintFish } from "./fish";
 import { GLYPHS } from "./glyphs";
 import type { Above, Build } from "./fish";
@@ -22,15 +23,12 @@ interface Place {
 /** The two warmths a mark can have: the line along the back, and everything else. */
 const WARMTHS = [0.42, 1] as const;
 
-const css = (from: readonly number[], to: readonly number[], t: number): string =>
-  `rgb(${from.map((v, i) => Math.round((v + (to[i]! - v) * t) * 255)).join(" ")})`;
-
 export class Body {
   /** Behind the page's text; and above the sea, behind the text there. */
   readonly #layers: readonly HTMLCanvasElement[];
   readonly #pens: readonly CanvasRenderingContext2D[];
   #on = 0;
-  /** Glyphs across, regular and bold down, once in white and once in each warmth. */
+  /** Glyphs across, regular and bold down for each warmth: once in white and once in colour. */
   readonly #shapes = document.createElement("canvas");
   readonly #sheet = document.createElement("canvas");
   readonly #marks = new Float32Array(MARKS * MARK);
@@ -54,8 +52,7 @@ export class Body {
     }
     const cell = (this.#cell = Math.ceil(font * 1.7 * dpr));
     this.#shapes.width = this.#sheet.width = cell * GLYPHS.length;
-    this.#shapes.height = cell * 2;
-    this.#sheet.height = cell * 2 * WARMTHS.length;
+    this.#shapes.height = this.#sheet.height = cell * 2 * WARMTHS.length;
     const ink = this.#shapes.getContext("2d")!;
     ink.fillStyle = "#fff";
     [400, 700].forEach((weight, row) =>
@@ -70,27 +67,22 @@ export class Body {
         );
       }),
     );
+    ink.drawImage(this.#shapes, 0, cell * 2);
   }
 
   colours({ deep, salmon }: Inks): void {
     const ink = this.#sheet.getContext("2d")!;
-    const { width, height } = this.#shapes;
-    if (!width) return;
+    const { width } = this.#shapes;
+    const height = this.#cell * 2;
+    if (!height) return;
     ink.globalCompositeOperation = "copy";
-    ink.fillStyle = css(deep, salmon, WARMTHS[0]);
+    ink.fillStyle = css(blend(deep, salmon, WARMTHS[0]));
     ink.fillRect(0, 0, width, height);
     ink.globalCompositeOperation = "source-over";
-    ink.fillStyle = css(deep, salmon, WARMTHS[1]);
+    ink.fillStyle = css(blend(deep, salmon, WARMTHS[1]));
     ink.fillRect(0, height, width, height);
     ink.globalCompositeOperation = "destination-in";
-    // one image for the whole sheet: what it leaves out would be cleared
-    const mask = document.createElement("canvas");
-    mask.width = width;
-    mask.height = height * 2;
-    const both = mask.getContext("2d")!;
-    both.drawImage(this.#shapes, 0, 0);
-    both.drawImage(this.#shapes, 0, height);
-    ink.drawImage(mask, 0, 0);
+    ink.drawImage(this.#shapes, 0, 0);
   }
 
   /** Puts the salmon on the layer of the river (0) or that of the sea (1), and takes it off the other. */

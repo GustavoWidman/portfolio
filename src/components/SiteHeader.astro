@@ -31,7 +31,7 @@ const links = [
 const other = LANGUAGES.find((code) => code !== lang)!;
 ---
 
-<div class="bar" role="banner" data-bar data-rest={page === "home" || page === "blog" ? "" : undefined}>
+<header class="bar" data-bar data-rest={page === "home" || page === "blog" ? "" : undefined}>
   <div class="frame bar__in">
     <a class="bar__name" href={page === "home" ? "#top" : home} aria-label={dict.nav.brand}>{dict.site.title}</a>
     <nav class="bar__nav" aria-label={dict.nav.label}>
@@ -74,4 +74,4 @@ const other = LANGUAGES.find((code) => code !== lang)!;
       </button>
     </div>
   </div>
-</div>
+</header>

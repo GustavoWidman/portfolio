@@ -42,16 +42,6 @@
   inherits: false;
 }
 
-@property --ground-top {
-  syntax: "*";
-  inherits: false;
-}
-
-@property --strips {
-  syntax: "*";
-  inherits: false;
-}
-
 :root {
   color-scheme: light dark;
   --sans:
@@ -82,7 +72,6 @@
   --dur-2: 240ms;
   --dur-3: 480ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-in-out: cubic-bezier(0.4, 0, 0.5, 1);
 
   --bg: #f3f6f5;
   --bg-sheet: #fafcfb;
@@ -976,64 +965,11 @@ html:not(.js) .bar__search {
 
 /* ------------------------------------------------------------ motion */
 /*
- * The page changes its colours or its language (`src/scripts/dissolve.ts`): the browser holds a
- * picture of the window over the new page and lets it go. A press reaches the page all along.
+ * The theme changes (`features/theme.ts`): the tokens go to their new values step by step, and
+ * what would follow them at its own pace takes them as they come.
  */
-::view-transition {
-  pointer-events: none;
-}
-
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: var(--dur-3);
-  animation-timing-function: var(--ease-in-out);
-}
-
-/* What would take the new colours at its own pace has them at once. */
 :root[data-dusk] :not(.bar__bite) {
   transition: none !important;
-}
-
-/*
- * The strips behind Safari's own bars are outside the picture. The lower one has the ground of
- * <body>, and so has the upper one while the bar, which it goes by, is hidden: Safari does not
- * look at the bar through the picture, unless it is a <header>, whose last colour it would keep.
- * Where the ends of the window stand on two grounds, both strips have the colour between them.
- */
-body {
-  --strips: color-mix(in oklab, var(--ground-top, var(--bg)), var(--ground, var(--bg)));
-}
-
-:root[data-dusk] body {
-  background-color: var(--strips);
-  animation: dusk var(--dur-3) var(--ease-in-out);
-}
-
-@keyframes dusk {
-  from {
-    background-color: var(--was);
-  }
-}
-
-/* It is back a moment before the end, or Safari looks for it one frame too early. */
-:root[data-dusk] .bar {
-  animation: aside calc(var(--dur-3) - 50ms);
-}
-
-@keyframes aside {
-  from,
-  to {
-    visibility: hidden;
-  }
-}
-
-:root[data-dusk] .bar > *,
-:root[data-dusk] .bar::before {
-  visibility: visible;
-}
-
-:root[data-dusk] .bar::before {
-  background-color: inherit;
 }
 
 /*
@@ -1041,17 +977,17 @@ body {
  * (a view transition), and the script cuts it along the front of the water. The page is there as
  * it is, and a press reaches it all along.
  */
-:root[data-telling]::view-transition {
+::view-transition {
   pointer-events: none;
 }
 
-:root[data-telling]::view-transition-group(*),
-:root[data-telling]::view-transition-old(*),
-:root[data-telling]::view-transition-new(*) {
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
   animation: none;
 }
 
-:root[data-telling]::view-transition-old(root) {
+::view-transition-old(root) {
   display: none;
 }
 
