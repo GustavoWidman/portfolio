@@ -97,19 +97,22 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
   const due = pace();
 
   const status = root.querySelector<HTMLElement>("[data-say]")!;
-  const speak = speaker(root.querySelector("[role=status]")!, env.signal);
+  const spoken = root.querySelector<HTMLElement>("[role=status]")!;
+  const speak = speaker(spoken, env.signal);
   // Every line gets time to be read; of those that pile up, the oldest is dropped.
-  const queue: string[] = [];
+  const queue: (() => string)[] = [];
+  let told: (() => string) | undefined;
   let dwell = 0;
-  const say = (line: string, aloud: boolean): void => {
+  const say = (line: () => string, aloud: boolean): void => {
     queue.push(line);
     if (queue.length > (env.calm ? 1 : 2)) queue.shift();
-    if (aloud) speak(line);
+    if (aloud) speak(line());
   };
   const tell = (step: number): void => {
     dwell -= step;
     if (!queue.length || (dwell > 0 && !env.calm)) return;
-    const line = queue.shift()!;
+    told = queue.shift()!;
+    const line = told();
     dwell = DWELL;
     if (line === status.textContent) return;
     status.textContent = line;
@@ -371,6 +374,12 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
   theme();
   return {
     theme,
+    retell() {
+      Object.assign(words, JSON.parse(root.dataset.words!));
+      if (!told) return;
+      status.textContent = told();
+      if (spoken.textContent) speak(told());
+    },
     resize(w, h, dpr) {
       width = w;
       const ratio = Math.min(dpr, w < 480 ? 3 : 2);

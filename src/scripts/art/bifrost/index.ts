@@ -42,7 +42,9 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
   let place = new Float32Array(3);
   let [fade, over] = [0, 1];
 
+  let told: Localized | undefined;
   const say = (text: Localized, aloud: boolean): void => {
+    told = text;
     answer.textContent = open ? `${name}.${ZONE}` : pick(text, env.lang);
     command.textContent = open ? COMMANDS.close(name) : COMMANDS.open;
     if (aloud) status.textContent = pick(text, env.lang);
@@ -104,6 +106,7 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
 
   return {
     theme,
+    retell: () => told && say(told, status.textContent !== ""),
     resize(width, _height, dpr) {
       // Beside the text the beam comes down from the top of the window.
       const panel = root.closest("[data-panel]");

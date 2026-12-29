@@ -117,6 +117,11 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
 
   return {
     theme,
+    retell() {
+      const text = pick(SYSTEMS[chosen]!.up, env.lang);
+      if (started) up.textContent = text;
+      if (status.textContent) status.textContent = text;
+    },
     resize(_width, _height, dpr) {
       const { clientWidth: width, clientHeight: height } = scene;
       const unit = Math.min(width / ACROSS, height / (ABOVE + BELOW));

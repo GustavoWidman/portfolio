@@ -99,15 +99,19 @@ export const mount: MountArt = async (root, env) => {
   /** Seconds until the water is at the end of an arm. */
   const arrival = (flow: number): number =>
     ARRIVE * (flowOf(order[0]!) / Math.max(flow, 0.1)) ** NARROWER;
+  const say = (): void => {
+    caption.textContent = measured(cpu)[env.lang];
+    rows.forEach((row, i) => {
+      row.manner.textContent = manner(STREAMS[i]!, cpu)?.[env.lang] ?? "";
+      if (row.said) row.number.textContent = row.said = formatNumber(row.flow, env.lang, 2);
+    });
+  };
   const choose = (next: number): void => {
     cpu = next;
     order = ranked(cpu);
     cpus.forEach((name, i) => name.setAttribute("aria-pressed", String(i === cpu)));
-    caption.textContent = measured(cpu)[env.lang];
-    rows.forEach(({ element, manner: how }, i) => {
-      element.hidden = !flowOf(i);
-      how.textContent = manner(STREAMS[i]!, cpu)?.[env.lang] ?? "";
-    });
+    rows.forEach(({ element }, i) => (element.hidden = !flowOf(i)));
+    say();
     list.append(...order.map((i) => rows[i]!.element)); // read out in the order it is seen
     env.redraw();
   };
@@ -187,6 +191,7 @@ export const mount: MountArt = async (root, env) => {
       placed = false;
     },
     theme: inks,
+    retell: say,
     frame(time, step) {
       if (!worth(time, step, haste > 1.05)) return;
       const passed = Math.min(0.1, step);

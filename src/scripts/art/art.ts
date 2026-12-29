@@ -12,6 +12,7 @@ import { resolveTheme } from "../features/theme";
 import { calm, onCalm } from "../motion";
 import { onSight } from "../sight";
 import { spare } from "../spare";
+import { retellable } from "../travel/retell";
 
 export interface ArtEnv {
   dark: boolean;
@@ -36,6 +37,11 @@ export interface Art {
   frame?(time: number, step: number, shown: number): void;
   /** Colours changed; `env.dark` is already the new value. */
   theme?(dark: boolean): void;
+  /**
+   * The page is in the other language, as `env.lang` is, and so is every word of the markup that
+   * is still there. A piece that has written words of its own writes them again.
+   */
+  retell?(): void;
 }
 
 export type MountArt = (root: HTMLElement, env: ArtEnv) => Art | Promise<Art>;
@@ -158,7 +164,16 @@ function keep(root: HTMLElement): void {
   root.dataset.kept = "";
 }
 
-const lifeOf = new WeakMap<Element, AbortController>();
+interface Life {
+  end(): void;
+  /** Tells a piece its markup in the other language; false when that has another shape. */
+  retell(fresh: HTMLElement): boolean;
+}
+
+const lifeOf = new WeakMap<Element, Life>();
+
+const pageLanguage = (): "en" | "pt" =>
+  document.documentElement.lang.startsWith("pt") ? "pt" : "en";
 
 /** How often a piece may lose its graphics before it stays with its markup. */
 const LIVES = 3;
@@ -169,7 +184,9 @@ const LIVES = 3;
  * time it is on screen.
  */
 async function start(root: HTMLElement, page: AbortSignal, lives = LIVES): Promise<void> {
-  const markup = root.cloneNode(true) as HTMLElement;
+  let markup = root.cloneNode(true) as HTMLElement;
+  const tell = retellable(root);
+  let art: Art | undefined;
   const life = new AbortController();
   const { signal } = life;
   page.addEventListener("abort", () => life.abort(), { once: true, signal });
@@ -180,15 +197,25 @@ async function start(root: HTMLElement, page: AbortSignal, lives = LIVES): Promi
     },
     { once: true },
   );
-  lifeOf.set(root, life);
   const env: ArtEnv = {
     dark: resolveTheme() === "dark",
     calm: calm(),
     touch: matchMedia("(pointer: coarse)").matches,
-    lang: document.documentElement.lang.startsWith("pt") ? "pt" : "en",
+    lang: pageLanguage(),
     signal,
     redraw: () => {},
   };
+  lifeOf.set(root, {
+    end: () => life.abort(),
+    retell(fresh) {
+      if (!tell(fresh)) return false;
+      markup = fresh;
+      env.lang = pageLanguage();
+      art?.retell?.();
+      env.redraw();
+      return true;
+    },
+  });
   try {
     const { mount } = await PIECES[`./${root.dataset.art}/index.ts`]!();
     if (signal.aborted) return;
@@ -199,8 +226,11 @@ async function start(root: HTMLElement, page: AbortSignal, lives = LIVES): Promi
       else keep(markup);
     };
     root.addEventListener("webglcontextlost", lost, { capture: true, once: true, signal });
-    const art = await mount(root, env);
-    if (!signal.aborted) run(root, art, env);
+    const { lang } = env;
+    art = await mount(root, env);
+    if (signal.aborted) return;
+    if (env.lang !== lang) art.retell?.();
+    run(root, art, env);
   } catch (error) {
     // A piece that cannot start (no WebGL) leaves its markup, which says the same.
     keep(root);
@@ -259,55 +289,26 @@ export function hostArt(page: AbortSignal): void {
     return observer;
   };
   const near = comes(1, (root) => void once(root));
-  let close = false;
   const soon = comes(3, (stage) => {
-    close = true;
     void oneByOne(stage.querySelectorAll<HTMLElement>("[data-art]"));
   });
   for (const root of document.querySelectorAll("[data-art]")) near.observe(root);
   for (const stage of document.querySelectorAll("[data-stage]")) soon.observe(stage);
 
-  // In another language a piece starts over from its new markup: the one in sight first.
-  const swap = (old: HTMLElement, fresh: HTMLElement): void => {
-    old.replaceWith(fresh);
-    lifeOf.get(old)?.abort();
-  };
-  const seen = (root: HTMLElement): boolean => {
-    const { top, bottom } = root.getBoundingClientRect();
-    const panel = root.closest("[data-panel]");
-    return bottom > 0 && top < innerHeight && (!panel || (shownBy.get(panel) ?? 1) > 0.001);
-  };
-  /** The newest words for a piece that is fading out. */
-  const newest = new WeakMap<HTMLElement, HTMLElement>();
+  // In another language a piece goes on with its new words. One that has not started is still as
+  // its markup has it.
   document.addEventListener(
     "retell",
     (event) => {
       const words = (event as CustomEvent<Element>).detail.querySelectorAll("[data-art]");
-      const later: HTMLElement[] = [];
       document.querySelectorAll<HTMLElement>("main [data-art]").forEach((old, i) => {
         const fresh = document.importNode(words[i]!, true) as HTMLElement;
-        if (!started.has(old)) {
-          swap(old, fresh);
-          near.observe(fresh);
-          if (close && fresh.closest("[data-stage]")) later.push(fresh);
-        } else if (newest.has(old)) {
-          newest.set(old, fresh);
-        } else if (!seen(old) || calm()) {
-          swap(old, fresh);
-          later.push(fresh);
-        } else {
-          newest.set(old, fresh);
-          const gone = old.animate({ opacity: [1, 0] }, { duration: 220, fill: "forwards" });
-          void gone.finished.then(() => {
-            const next = newest.get(old)!;
-            if (page.aborted) return;
-            swap(old, next);
-            next.animate({ opacity: [0, 1] }, { duration: 420 });
-            void once(next);
-          });
-        }
+        const life = lifeOf.get(old);
+        if ((life?.retell ?? retellable(old))(fresh)) return;
+        old.replaceWith(fresh);
+        life?.end();
+        near.observe(fresh);
       });
-      void oneByOne(later);
     },
     { signal: page },
   );
