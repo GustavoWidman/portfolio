@@ -965,6 +965,11 @@ html:not(.js) .bar__search {
 }
 
 /* ------------------------------------------------------------ motion */
+/* On a trip the ground changes as the places do (`travel/index.ts`). */
+:root[data-travel] body {
+  transition: background-color 260ms;
+}
+
 /*
  * The theme changes (`features/theme.ts`): the tokens go to their new values step by step, and
  * what would follow them at its own pace takes them as they come.
