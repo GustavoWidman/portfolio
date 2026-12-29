@@ -76,11 +76,18 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
 
   const note = root.querySelector<HTMLElement>("[data-note]")!;
   const [first, then] = [...note.children] as [HTMLElement, HTMLElement];
-  const speak = speaker(root.querySelector("[role=status]")!, env.signal);
+  const spoken = root.querySelector<HTMLElement>("[role=status]")!;
+  const speak = speaker(spoken, env.signal);
   const words = JSON.parse(root.dataset.words!) as PhoebeWords;
-  const say = (key: Saying, values: Values, aloud: boolean): void => {
+  let told: [key: Saying, values: Values] | undefined;
+  const phrase = (key: Saying, values: Values): [string, string] => {
     const counted = { ...values, up: words.count[values.up]!, all: words.count[values.all]! };
     const [a, b = ""] = words[key].map((text) => fill(text!, counted)) as [string, string?];
+    return [a, b];
+  };
+  const say = (key: Saying, values: Values, aloud: boolean): void => {
+    told = [key, values];
+    const [a, b] = phrase(key, values);
     if (first.textContent !== a) {
       first.textContent = a;
       then.textContent = b;
@@ -323,6 +330,12 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
   theme();
   return {
     theme,
+    retell() {
+      Object.assign(words, JSON.parse(root.dataset.words!));
+      if (!told) return;
+      const [a, b] = ([first.textContent, then.textContent] = phrase(...told));
+      if (spoken.textContent) speak(`${a} ${b}`.trim());
+    },
     resize(width, height, dpr) {
       const ratio = Math.min(dpr, width < 480 ? 3 : 2);
       canvas.width = Math.round(width * ratio);

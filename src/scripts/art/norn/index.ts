@@ -7,6 +7,7 @@ import { finish, unhurried } from "./engrave";
 import { labelsFor } from "./labels";
 import { drawSheet, stamp } from "./sheet";
 import { ALL, LAYERS, engrave, plant } from "./tree";
+import type { Localized } from "../../../data/types";
 import type { Art, ArtEnv } from "../art";
 import type { Work } from "./engrave";
 import type { Sheet } from "./sheet";
@@ -56,6 +57,8 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
   const picture = root.querySelector<HTMLElement>(".norn__picture")!;
   const canvas = root.querySelector("canvas")!;
   const line = root.querySelector<HTMLElement>(".norn__line")!;
+  /** What the line says, once a service has gone or come back. */
+  let told: Localized | undefined;
   const pen = canvas.getContext("2d")!;
   const font = await monoReady();
 
@@ -102,10 +105,8 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
       settled = false;
       self.alive = !self.alive;
       button.setAttribute("aria-pressed", String(self.alive));
-      line.textContent = pick(
-        self.alive ? NORN_LINES.back(service) : NORN_LINES.gone(service),
-        env.lang,
-      );
+      told = self.alive ? NORN_LINES.back(service) : NORN_LINES.gone(service);
+      line.textContent = pick(told, env.lang);
       env.redraw();
     });
     const light = (on: boolean) => () => {
@@ -292,6 +293,9 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
   return {
     resize: () => void grow(),
     theme: ink,
+    retell() {
+      if (told) line.textContent = pick(told, env.lang);
+    },
     frame(_time, step, shown) {
       if (!tree || !sheet || !grid) return;
       if (shown < 0.02 && reached && !env.calm) {

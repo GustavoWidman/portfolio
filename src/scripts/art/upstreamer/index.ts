@@ -49,7 +49,7 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
   const label = more.firstElementChild!;
   const tabs = [...root.querySelectorAll<HTMLButtonElement>("[data-tab]")];
   const ink = canvas.getContext("2d")!;
-  const copy = COPY[env.lang];
+  let copy = COPY[env.lang];
   const family = await monoReady();
 
   let benchmark = BENCHMARKS[0]!;
@@ -182,28 +182,34 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
     env.redraw();
   };
 
+  /** What the lanes and the note say of the benchmark. */
+  const say = (): void => {
+    note.textContent = benchmark.note[env.lang];
+    const most = benchmark.results[0]![1];
+    for (const lane of lanes) {
+      const value = benchmark.results.find(([server]) => server === lane.server)?.[1];
+      lane.value.textContent =
+        value === undefined ? (benchmark.absent?.why[env.lang] ?? "") : written(value, env.lang);
+      if (value !== undefined)
+        lane.hit.ariaLabel = `${SUBJECT}: ${written(most / value, env.lang, 1).replace(/\D0$/, "")}\u00d7 ${copy.times(lane.server)}`;
+    }
+  };
+
   const show = (id: string): void => {
     benchmark = BENCHMARKS.find((item) => item.id === id) ?? benchmark;
     compare(undefined);
     for (const tab of tabs)
       tab.setAttribute("aria-pressed", String(tab.dataset.tab === benchmark.id));
-    note.textContent = benchmark.note[env.lang];
-    const most = benchmark.results[0]![1];
+    say();
     const order = benchmark.results.map(([server]) => server);
     let behind = order.length;
     for (const lane of lanes) {
       const rank = order.indexOf(lane.server);
-      const value = benchmark.results[rank]?.[1];
-      lane.rank = value === undefined ? behind++ : rank;
-      lane.value.textContent =
-        value === undefined ? (benchmark.absent?.why[env.lang] ?? "") : written(value, env.lang);
-      lane.item.toggleAttribute("data-absent", value === undefined);
-      if (value !== undefined) {
-        lane.hit.ariaLabel = `${SUBJECT}: ${written(most / value, env.lang, 1).replace(/\D0$/, "")}\u00d7 ${copy.times(lane.server)}`;
-      }
+      lane.rank = rank < 0 ? behind++ : rank;
+      lane.item.toggleAttribute("data-absent", rank < 0);
     }
     list.append(...[...lanes].sort((a, b) => a.rank - b.rank).map((lane) => lane.item));
-    count.target = most;
+    count.target = benchmark.results[0]![1];
     if (names) {
       measure();
       place(env.calm);
@@ -318,6 +324,14 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
       place(true);
     },
     theme: () => void colours(),
+    retell() {
+      copy = COPY[env.lang];
+      say();
+      headline();
+      if (!names) return;
+      measure();
+      place(env.calm);
+    },
     frame(_time, step, shown) {
       ink.clearRect(0, 0, canvas.width, canvas.height);
       if (count.value !== count.target) {

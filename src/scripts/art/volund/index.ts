@@ -23,10 +23,12 @@ export const mount: MountArt = async (root, env) => {
     "--water",
     "--salmon",
   ]);
-  const number = new Intl.NumberFormat(env.lang === "pt" ? "pt-BR" : "en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+  const numbers = (): Intl.NumberFormat =>
+    new Intl.NumberFormat(env.lang === "pt" ? "pt-BR" : "en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  let number = numbers();
   const best = RUNS.reduce((top, run, i) => (run.final > RUNS[top]!.final ? i : top), 0);
   let drawn = 0;
   let started = env.calm;
@@ -101,6 +103,10 @@ export const mount: MountArt = async (root, env) => {
     resize(width, _height, dpr) {
       pen.resize(plot.clientWidth, plot.clientHeight, dpr, width > 560 ? 12 : 10);
       dirty = true;
+      if (read >= 0) show(read);
+    },
+    retell() {
+      number = numbers();
       if (read >= 0) show(read);
     },
     theme() {

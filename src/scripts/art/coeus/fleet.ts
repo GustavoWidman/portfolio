@@ -49,7 +49,7 @@ export class Fleet {
   constructor(
     count: number,
     private readonly words: CoeusWords,
-    private readonly say: (line: string, aloud: boolean) => void,
+    private readonly say: (line: () => string, aloud: boolean) => void,
     private readonly splash: (rack: number, force: number) => void,
   ) {
     this.racks = Array.from({ length: count }, () => ({
@@ -65,7 +65,7 @@ export class Fleet {
     this.pass("rest", FIRST_VERSION, 0, false);
   }
 
-  /** Says one of the sentences, filled in. */
+  /** Says one of the sentences, filled in when it is told: the language may be another by then. */
   private pass(
     key: Exclude<keyof CoeusWords, "racks">,
     v: number,
@@ -73,11 +73,10 @@ export class Fleet {
     aloud: boolean,
     left = 0,
   ): void {
-    const values: Record<string, string | number> = { rack: this.words.racks[i] ?? "", v, left };
-    this.say(
-      this.words[key].replace(/\{(\w+)\}/g, (_, name: string) => String(values[name])),
-      aloud,
-    );
+    this.say(() => {
+      const values: Record<string, string | number> = { rack: this.words.racks[i] ?? "", v, left };
+      return this.words[key].replace(/\{(\w+)\}/g, (_, name: string) => String(values[name]));
+    }, aloud);
   }
 
   private tell(key: Exclude<keyof CoeusWords, "racks">, v = this.version, i = 0, left = 0): void {
