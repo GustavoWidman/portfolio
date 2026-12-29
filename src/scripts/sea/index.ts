@@ -11,11 +11,11 @@
  * lose its graphics when the page asks for too many: it then starts over, on another canvas,
  * once the visitor comes near.
  */
-import { monoReady, rgb } from "../art/ink";
+import { blend, css, monoReady, rgb } from "../art/ink";
 import { link, onLoss, webgl } from "../art/link";
 import { pace } from "../art/pace";
 import { clamp, damp, mix, onFrame, smoothstep } from "../clock";
-import { resolveTheme } from "../features/theme";
+import { light } from "../features/theme";
 import { claimGround } from "../ground";
 import { calm, onCalm } from "../motion";
 import { cell as cellFor, inks, NARROW } from "../river/look";
@@ -36,11 +36,10 @@ import {
   RINGS,
   WATER_GLYPHS,
 } from "./water";
+import type { Colour } from "../art/ink";
 import type { Program } from "../art/link";
 import type { Sea } from "../river/tide";
 import type { Theme } from "../features/theme";
-
-type Color = readonly [number, number, number];
 
 /** What the tokens do not have: the two grounds of the water and the colours of the light. */
 const PALETTE = {
@@ -63,6 +62,9 @@ const PALETTE = {
     stretch: 2,
   },
 } as const;
+type Shade = "ground" | "deep" | "glint" | "ember" | "washed";
+/** The texture units of the sun and the moon. */
+const SKIES = { light: 1, dark: 2 };
 /** The moment shown while motion is off. */
 const STILL_TIME = 41.5;
 /** What pulls the drops down, in pixels. */
@@ -110,7 +112,6 @@ export async function start(root: HTMLElement): Promise<void> {
   let atlas: WebGLTexture;
   /** Size of the characters on the atlas, in device pixels. */
   let cut = 0;
-  let skies: Record<Theme, WebGLTexture>;
 
   let width = 0;
   let height = 0;
@@ -180,30 +181,38 @@ export async function start(root: HTMLElement): Promise<void> {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, sheet);
   };
 
+  /** A colour of the water or of the light on it, as it is now. */
+  const own = (name: Shade): Colour =>
+    blend(rgb(PALETTE.light[name]), rgb(PALETTE.dark[name]), light.night);
+
+  /** The colours at the top of the water and at its end. */
+  const ends = (): [string, string] => [css(own("ground")), css(own("deep"))];
+  let grounds = ends();
+
   const colours = (): void => {
-    const theme = resolveTheme();
-    const own = PALETTE[theme];
     const { deep, pale } = inks();
+    const { night } = light;
+    const wash = mix(PALETTE.light.wash, PALETTE.dark.wash, night);
+    const stretch = mix(PALETTE.light.stretch, PALETTE.dark.stretch, night);
     // A program ignores the colours it has no place for.
-    const set = (at: WebGLUniformLocation | null, color: Color): void => gl.uniform3f(at, ...color);
+    const set = (at: WebGLUniformLocation | null, color: Colour): void => gl.uniform3fv(at, color);
     each((at) => {
-      set(at("uGround"), rgb(own.ground));
-      set(at("uDeep"), rgb(own.deep));
-      set(at("uGlint"), rgb(own.glint));
-      set(at("uEmber"), rgb(own.ember));
-      set(at("uWashed"), rgb(own.washed));
+      set(at("uGround"), own("ground"));
+      set(at("uDeep"), own("deep"));
+      set(at("uGlint"), own("glint"));
+      set(at("uEmber"), own("ember"));
+      set(at("uWashed"), own("washed"));
       set(at("uLine"), deep);
       set(at("uFaint"), pale);
-      gl.uniform1f(at("uWash"), own.wash);
-      gl.uniform4f(at("uDisc"), disc.x, disc.y, disc.r, own.stretch);
+      gl.uniform1f(at("uWash"), wash);
+      gl.uniform4f(at("uDisc"), disc.x, disc.y, disc.r, stretch);
+      gl.uniform1f(at("uNight"), night);
     });
-    gl.activeTexture(gl.TEXTURE1);
-    gl.bindTexture(gl.TEXTURE_2D, skies[theme]);
+    grounds = ends();
   };
 
-  const paintSky = (sky: WebGLTexture, data: Uint8Array): void => {
-    gl.activeTexture(gl.TEXTURE1);
-    gl.bindTexture(gl.TEXTURE_2D, sky);
+  const paintSky = (unitIndex: number, data: Uint8Array): void => {
+    texture(unitIndex);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, DISC, DISC, 0, gl.RED, gl.UNSIGNED_BYTE, data);
     gl.generateMipmap(gl.TEXTURE_2D);
@@ -264,7 +273,8 @@ export async function start(root: HTMLElement): Promise<void> {
       gl.uniform4fv(at("uClear"), clearData);
       gl.uniform2f(at("uCell"), cell, line);
       gl.uniform1i(at("uCols"), columns);
-      gl.uniform1i(at("uSky"), 1);
+      gl.uniform1i(at("uDay"), SKIES.light);
+      gl.uniform1i(at("uDark"), SKIES.dark);
       gl.uniform1i(at("uAtlas"), 0);
       gl.uniform1f(at("uCount"), WATER_GLYPHS.length + LIGHT_GLYPHS.length);
     });
@@ -293,9 +303,8 @@ export async function start(root: HTMLElement): Promise<void> {
     [ground, glyphs, drops] = programs as [Program, Program, Program];
     atlas = texture(0);
     cut = 0;
-    skies = { dark: texture(1), light: texture(1) };
-    paintSky(skies.dark, dark);
-    paintSky(skies.light, light);
+    paintSky(SKIES.dark, dark);
+    paintSky(SKIES.light, light);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.bindVertexArray(gl.createVertexArray());
@@ -389,7 +398,7 @@ export async function start(root: HTMLElement): Promise<void> {
    * the colour the water goes down into.
    */
   const claim = (): void => {
-    const { ground: top, deep } = PALETTE[resolveTheme()];
+    const [top, deep] = grounds;
     const over = scrollY + BAR >= bottom - height + FADE;
     claimGround("sea", over ? top : undefined, deep);
   };
@@ -494,11 +503,11 @@ export async function start(root: HTMLElement): Promise<void> {
   });
   onCalm(sync, signal);
   const recolour = (): void => {
+    if (!ready) return;
     colours();
-    if (stop) draw(performance.now() / 1000);
-    else sync();
+    if (!stop) sync();
   };
-  document.addEventListener("themechange", recolour, { signal });
+  document.addEventListener("light", recolour, { signal });
 
   const place = (x: number, y: number): [number, number] => {
     const box = root.getBoundingClientRect();
