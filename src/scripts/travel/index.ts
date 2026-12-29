@@ -8,6 +8,7 @@
  */
 import { delay, onFrame } from "../clock";
 import { glide, jump } from "../features/scroll";
+import { claimGround } from "../ground";
 import { calm } from "../motion";
 import { currentPage, leavePage, openPage } from "../page";
 import { surge } from "../river/surge";
@@ -57,8 +58,13 @@ function remember(kept: Entry = {}): void {
   }
 }
 
-/** Fades what the visitor is carried away from, or what they come to, from however it shows now. */
+/**
+ * Fades what the visitor is carried away from, or what they come to, from however it shows now.
+ * The window stands on the ground of all pages meanwhile, and not on that of a place that cannot
+ * be seen.
+ */
 function fade(to: 0 | 1, ms: number, parts: HTMLElement[]): void {
+  claimGround("trip", to ? undefined : "var(--bg)");
   for (const part of parts) {
     const old = part.getAnimations().filter(({ id }) => id === "trip");
     if (to && !old.length) continue;
@@ -217,6 +223,10 @@ export function revisit(): boolean {
   return true;
 }
 
+/** The end of the page stays from one to the next, but what of it is in the window goes and comes with them. */
+const endInSight = (): boolean => foot().getBoundingClientRect().top < innerHeight;
+const texts = (content: HTMLElement): Block[] => [...blocks(content), ...blocks(foot())];
+
 /** Goes to another page of the site, or back to one, where the window was at `left`. */
 async function visit(url: URL, left?: number): Promise<void> {
   const still = calm();
@@ -227,6 +237,7 @@ async function visit(url: URL, left?: number): Promise<void> {
   let letters: Letters | undefined;
   let title: HTMLElement | undefined;
   let washed: Block[] = [];
+  const wash = new AbortController();
   /** The visitor stays after all: the page gets back what the current has taken. */
   const stay = (): void => {
     going = undefined;
@@ -238,18 +249,16 @@ async function visit(url: URL, left?: number): Promise<void> {
     fade(1, 200, [main(), foot()]);
   };
   signal.addEventListener("abort", stay, { once: true });
+  signal.addEventListener("abort", () => wash.abort(), { once: true });
   if (!still) {
     root.dataset.travel = "";
     surge(left === undefined ? 1 : -1);
     const slug = [slugOf(url.pathname), here].find(titled) ?? "";
     title = titled(slug);
     if (title) letters = lift(title, slug);
-    washed = blocks(main()).filter(({ element }) => !says(element, title));
-    void washOut(washed, signal);
-    fade(0, OUT_MS, [
-      main(),
-      ...(foot().getBoundingClientRect().top < innerHeight ? [foot()] : []),
-    ]);
+    washed = texts(main()).filter(({ element }) => !says(element, title));
+    void washOut(washed, wash.signal);
+    fade(0, OUT_MS, endInSight() ? [main(), foot()] : [main()]);
   }
   let next: Document;
   try {
@@ -266,6 +275,9 @@ async function visit(url: URL, left?: number): Promise<void> {
 
   signal.removeEventListener("abort", stay);
   going = undefined;
+  // The end of the page is that of the next one too.
+  wash.abort();
+  washed.forEach(uncover);
   if (left === undefined) history.pushState({ seen: true }, "", url);
   path = url.pathname;
   here = slugOf(path);
@@ -293,6 +305,7 @@ async function visit(url: URL, left?: number): Promise<void> {
 
   surge(0);
   fresh.style.opacity = "0";
+  if (endInSight()) fade(0, 0, [foot()]);
   await delay(0); // the new page has been laid out and drawn once
   fresh.style.removeProperty("opacity");
   fade(1, 260, [foot()]);
@@ -302,7 +315,7 @@ async function visit(url: URL, left?: number): Promise<void> {
   }
   const there = letters && titled(letters.slug);
   const same = there?.textContent === letters?.text ? there : undefined;
-  const text = blocks(fresh).filter(({ element }) => !says(element, same));
+  const text = texts(fresh).filter(({ element }) => !says(element, same));
   fresh.animate({ opacity: [0, 1] }, { duration: 260, easing: "ease-out" });
   if (letters && !same) drop(letters);
   await Promise.all([
