@@ -551,7 +551,7 @@ table {
     transform var(--dur-3) var(--ease-out);
 }
 
-/* The opening of a page has the window to itself (`features/bar.ts`). The links stay within
+/* The opening of the home page has the window to itself (`features/bar.ts`). The links stay within
    reach of the keyboard, which brings the bar back. */
 .js .bar[data-rest]:not(:focus-within) {
   opacity: 0;
