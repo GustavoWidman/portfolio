@@ -14,7 +14,7 @@ const { lang } = Astro.props;
 ---
 
 <div class="surtr" data-art="surtr">
-  <div class="surtr__scene" role="img" aria-label={pick(SURTR.figure, lang)}>
+  <div class="surtr__scene" data-foot role="img" aria-label={pick(SURTR.figure, lang)}>
     <pre class="surtr__still" aria-hidden="true" set:text={sword} />
     <pre class="surtr__still surtr__still--fire" aria-hidden="true" set:text={fire} />
     <canvas data-blank aria-hidden="true"></canvas>
@@ -31,7 +31,7 @@ const { lang } = Astro.props;
         ))
       }
     </ul>
-    <p class="surtr__wait" aria-hidden="true">
+    <p class="surtr__wait" data-words aria-hidden="true">
       {pick(SURTR.wait, lang)} <span data-seconds>{WAIT}</span>
     </p>
     <div class="surtr__up">

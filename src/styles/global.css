@@ -793,6 +793,7 @@ html:not(.js) .bar__search {
 /* ------------------------------------------------------------ end of the page */
 .foot {
   position: relative;
+  overflow-x: clip; /* the salmon swims up to the edge */
   outline: none;
   /* A link to it rests at the end of the page. */
   scroll-margin-top: 0;
@@ -970,35 +971,6 @@ html:not(.js) .bar__search {
  */
 :root[data-dusk] :not(.bar__bite) {
   transition: none !important;
-}
-
-/*
- * A change of language (`src/scripts/travel/rewrite.ts`) holds a picture of the old words alone
- * (a view transition), and the script cuts it along the front of the water. The page is there as
- * it is, and a press reaches it all along.
- */
-::view-transition {
-  pointer-events: none;
-}
-
-::view-transition-group(*),
-::view-transition-old(*),
-::view-transition-new(*) {
-  animation: none;
-}
-
-::view-transition-old(root) {
-  display: none;
-}
-
-/*
- * Safari on iOS would show nothing of it behind its lower bar, so there it stays out of the
- * transition. Chrome then loses all that is fixed to the window, once the page is scrolled far.
- */
-@supports (-webkit-touch-callout: none) {
-  :root[data-telling] {
-    view-transition-name: none;
-  }
 }
 
 /* The one place that turns motion off. */

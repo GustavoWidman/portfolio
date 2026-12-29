@@ -1,7 +1,7 @@
 /**
  * Language toggle. `a[data-lang-switch]` is a plain `?lang=` link; here a click stores the choice
- * (localStorage and the `portfolio_lang` cookie) and the page changes its words where it stands:
- * the current runs down it once and writes the new ones over the old (`travel/rewrite.ts`).
+ * (localStorage and the `portfolio_lang` cookie) and the page changes its words where it stands,
+ * with water running through every line (`travel/rewrite.ts`).
  */
 import { COOKIE_DOMAINS, LANG_STORAGE_KEY } from "../../lib/config";
 import { currentPage, leavePage, openPage } from "../page";
@@ -67,8 +67,8 @@ function anchor(): { top: number; element: Element; index: number } | undefined 
 
 let changing = new AbortController();
 
-/** Shows the page in `lang`. */
-async function switchLanguage(lang: string): Promise<void> {
+/** Shows the page in `lang`, starting from the height `from` of the window. */
+async function switchLanguage(lang: string, from = 0): Promise<void> {
   choose(lang);
   changing.abort();
   if (revisit()) return;
@@ -88,9 +88,7 @@ async function switchLanguage(lang: string): Promise<void> {
     return;
   }
   if (late()) return;
-  await rewrite(() => {
-    if (!late()) say(next, lang, page.kind === "home");
-  });
+  await rewrite(() => say(next, lang, page.kind === "home"), from, signal);
 }
 
 /** Makes the page say what `next` says, the same page for who reads in `lang`. */
@@ -120,6 +118,8 @@ function say(next: Document, lang: string, home: boolean): void {
 
 export function init(): void {
   readIn(cookieLanguage() ?? language());
+  // Words that are still on their way are there at once when the visitor goes somewhere else.
+  document.addEventListener("depart", () => changing.abort());
   // A page shown again from the back/forward cache was served before a later language choice.
   addEventListener("pageshow", (event) => {
     const chosen = cookieLanguage();
@@ -131,7 +131,7 @@ export function init(): void {
     const pressed = link(event);
     if (!pressed || event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;
     event.preventDefault();
-    void switchLanguage(pressed.dataset.langSwitch ?? "en");
+    void switchLanguage(pressed.dataset.langSwitch ?? "en", event.detail ? event.clientY : 0);
   });
   // The other language is fetched as soon as the pointer comes to the toggle.
   for (const type of ["pointerover", "touchstart", "focusin"])

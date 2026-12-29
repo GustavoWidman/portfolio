@@ -12,15 +12,15 @@ const { lang } = Astro.props;
 ---
 
 <div class="bifrost" data-art="bifrost">
-  <div class="bifrost__scene" role="img" aria-label={pick(BIFROST.figure, lang)}>
+  <div class="bifrost__scene" data-foot role="img" aria-label={pick(BIFROST.figure, lang)}>
     <pre class="bifrost__still" aria-hidden="true" set:text={still} />
     <canvas data-blank aria-hidden="true"></canvas>
   </div>
-  <div class="bifrost__shell">
+  <div class="bifrost__shell" data-foot>
     <button type="button">
       <span aria-hidden="true">$ </span><span class="ul" data-command>{COMMANDS.close(FIRST)}</span>
     </button>
-    <p aria-hidden="true">
+    <p data-words aria-hidden="true">
       <span data-answer>{FIRST}.{ZONE}</span>
       <span data-left>{pick(BIFROST.left, lang).replace("{h}", String(HOURS))}</span>
     </p>

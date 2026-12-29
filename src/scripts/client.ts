@@ -4,7 +4,7 @@
  * `feature` and starts on every page that has an element for it.
  *
  * Features own their elements and talk to each other through exported functions and document
- * events (`themechange`, `light`, `languagechange`, `mailcopied`), never through each other's DOM.
+ * events (`themechange`, `light`, `languagechange`, `depart`, `mailcopied`), never through each other's DOM.
  */
 import { init as bar } from "./features/bar";
 import { init as code } from "./features/code";
