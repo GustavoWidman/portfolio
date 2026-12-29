@@ -385,9 +385,11 @@ function start(stage: HTMLElement, { signal }: Page): void {
   );
   document.addEventListener("themechange", colours, { signal });
   // The names of the other language do not say which project is on stage, and the text above it
-  // is longer or shorter. The reader was held in place already.
+  // is longer or shorter. The markup has no title that comes with the water, so it went, too. The
+  // reader was held in place already.
   const translated = (): void => {
     current = -1;
+    rider.dataset.rider = "";
     if (stop) measure();
     note();
   };
