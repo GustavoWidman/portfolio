@@ -47,11 +47,11 @@ function syncHead(): void {
 
 /**
  * Runs `flip`, which turns the theme. The strips behind Safari's own bars are not part of the
- * window: they go along with the ground of <body>, which fades from the colour it had (`--was`).
+ * window: they go along with <body>, which fades from the one colour of both (`--was`).
  */
 async function change(flip: () => void): Promise<void> {
   const { body } = document;
-  const was = getComputedStyle(body).backgroundColor;
+  const was = getComputedStyle(body).getPropertyValue("--strips");
   await dissolve(() => {
     body.style.setProperty("--was", was);
     root.dataset.dusk = "";
