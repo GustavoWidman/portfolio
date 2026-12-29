@@ -72,6 +72,7 @@
   --dur-2: 240ms;
   --dur-3: 480ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.5, 1);
 
   --bg: #f3f6f5;
   --bg-sheet: #fafcfb;
@@ -966,22 +967,50 @@ html:not(.js) .bar__search {
 
 /* ------------------------------------------------------------ motion */
 /*
- * The light changes (`features/theme.ts`): the colour tokens go from one theme to the other by
- * themselves, and what would follow them at its own pace takes them as they come. The ground
- * that a part of the page has claimed is not a token, so it takes the same time here.
+ * The page changes its colours or its language (`src/scripts/dissolve.ts`): the browser holds a
+ * picture of the window over the new page and lets it go. A press reaches the page all along.
  */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur-3);
+  animation-timing-function: var(--ease-in-out);
+}
+
+/* What would take the new colours at its own pace has them at once. */
 :root[data-dusk] :not(.bar__bite) {
   transition: none !important;
 }
 
-:root[data-dusk] :is(body, .bar)[style*="--ground"] {
-  transition: background-color 620ms cubic-bezier(0.45, 0.05, 0.35, 1) !important;
+/*
+ * The strips behind Safari's own bars are outside the picture. The lower one has the ground of
+ * <body>, and so has the upper one while the bar, which it goes by, is hidden: Safari does not
+ * look at the bar through the picture, unless it is a <header>, whose last colour it would keep.
+ */
+:root[data-dusk] body {
+  animation: dusk var(--dur-3) var(--ease-in-out);
 }
 
-/* Out of sight meanwhile (`dusk.ts`). */
-[data-asleep] {
-  content-visibility: hidden;
-  height: var(--tall);
+@keyframes dusk {
+  from {
+    background-color: var(--was);
+  }
+}
+
+:root[data-dusk] .bar {
+  visibility: hidden;
+}
+
+:root[data-dusk] .bar > *,
+:root[data-dusk] .bar::before {
+  visibility: visible;
+}
+
+:root[data-dusk] .bar::before {
+  background-color: inherit;
 }
 
 /* The one place that turns motion off. */

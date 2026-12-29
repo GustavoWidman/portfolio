@@ -8,7 +8,6 @@
  * motion is off, except once to draw a still picture.
  */
 import { onFrame } from "../clock";
-import { fadeOver } from "../dusk";
 import { resolveTheme } from "../features/theme";
 import { calm, onCalm } from "../motion";
 import { onSight } from "../sight";
@@ -35,10 +34,7 @@ export interface Art {
    * leaves, driven by the scroll inside the stage; 1 is the piece at rest.
    */
   frame?(time: number, step: number, shown: number): void;
-  /**
-   * Colours changed; `env.dark` is already the new value. The host fades from the old picture
-   * to the next frame, so a piece takes the new colours at once.
-   */
+  /** Colours changed; `env.dark` is already the new value. */
   theme?(dark: boolean): void;
 }
 
@@ -115,12 +111,10 @@ function run(root: HTMLElement, art: Art, env: ArtEnv): void {
       if (dark === env.dark) return;
       env.dark = dark;
       const inPanel = panel ? (shownBy.get(panel) ?? 1) > 0.001 : true;
-      if (visible && inPanel)
-        fadeOver(root.querySelectorAll("canvas"), drawNow, () => {
-          recolour();
-          drawNow();
-        });
-      else {
+      if (visible && inPanel) {
+        recolour();
+        drawNow();
+      } else {
         // Out of sight there is time: the colours are made when the piece is next looked at.
         stale = true;
         if (env.calm)

@@ -29,24 +29,9 @@ function resolve(color: string): Color {
   return [r / 255, g / 255, b / 255];
 }
 
-const root = document.documentElement;
-const read = (name: string, element: Element): string =>
-  getComputedStyle(element).getPropertyValue(name).trim();
-
-/**
- * While the theme changes (`data-dusk`) the page's tokens are on their way from the old values
- * to the new ones. They are the new ones at `themechange`, and are kept from then.
- */
-const settled = new Map<string, string>();
-document.addEventListener("themechange", () => {
-  for (const name of settled.keys()) settled.set(name, read(name, root));
-});
-
 /** The value of a colour token (`--fg`, `--water`, `--tint`, …) as it applies at `element`. */
-export function token(name: string, element: Element = root): string {
-  if (element !== root) return read(name, element);
-  if (!("dusk" in root.dataset) || !settled.has(name)) settled.set(name, read(name, root));
-  return settled.get(name)!;
+export function token(name: string, element: Element = document.documentElement): string {
+  return getComputedStyle(element).getPropertyValue(name).trim();
 }
 
 const FAMILY = '"Commit Mono", ui-monospace, Menlo, monospace';
