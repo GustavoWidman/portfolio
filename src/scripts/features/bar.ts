@@ -26,14 +26,18 @@ export function init(): void {
   let page: Page;
   let current: HTMLElement | undefined;
   let hovered = false;
+  /** Where the links began in the window, and the mark among them. */
+  let left = 0;
+  let at = 0;
 
   const place = (): void => {
     const shown = current && current.getClientRects().length > 0;
     mark.toggleAttribute("data-on", Boolean(shown));
     if (!shown || !current) return;
     const box = current.getBoundingClientRect();
-    const from = nav.getBoundingClientRect().left;
-    mark.style.setProperty("--x", `${box.left - from}px`);
+    left = nav.getBoundingClientRect().left;
+    at = box.left - left;
+    mark.style.setProperty("--x", `${at}px`);
     mark.style.setProperty("--w", `${box.width}`);
   };
   const choose = (link: HTMLElement | undefined): void => {
@@ -89,9 +93,15 @@ export function init(): void {
   };
   enter(currentPage());
   onPage(enter);
-  // The bar of the other language does not say which section is being read.
   document.addEventListener("languagechange", () => {
+    // The bar of the other language does not say which section is being read.
     if (page.kind === "home") current?.setAttribute("aria-current", "true");
+    // The links begin elsewhere, and the mark glides from where it was in the window.
+    mark.style.transition = "none";
+    mark.style.setProperty("--x", `${at + left - nav.getBoundingClientRect().left}px`);
+    void mark.offsetWidth;
+    mark.style.removeProperty("transition");
+    place();
   });
   addEventListener("scroll", read, { passive: true });
   addEventListener(
