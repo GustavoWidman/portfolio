@@ -1,8 +1,8 @@
 /**
  * The river behind the pages. `survey` lays its course through the text, a worker solves the
  * water, `Water` draws the part of it in the window, and `Swimmer` is the salmon in it. They
- * stay when a page takes the place of another: the old water thins out where it was, the new
- * one comes through, and the salmon swims on.
+ * stay when a page takes the place of another: the old water thins out where it was, and the new
+ * one comes through with the salmon in its place.
  *
  * The water is on two canvases that lie on the page and scroll with the text by themselves
  * (`sheets.ts`).
@@ -203,6 +203,8 @@ async function start(
   let build = salmon(innerWidth);
   let fish = new Swimmer(build.length);
   let placed = false;
+  /** The page has just taken the place of another: the salmon comes with its water. */
+  let fresh = false;
   let stroke = 0;
   let stir = new Stir(innerWidth < NARROW);
   let screen = innerHeight;
@@ -240,8 +242,8 @@ async function start(
     light: 1,
   };
 
-  /** Tells the water where the body is. */
-  const embody = (shift: number): void => {
+  /** Tells the water where the body is, and how much of it shows. */
+  const embody = (shift: number, light: number): void => {
     const { segments, radii, box } = scene;
     const { spine, away, above } = fish;
     const length = fish.length * (away?.grown ?? 1);
@@ -270,7 +272,7 @@ async function start(
     // The water closes over what is under it.
     for (let i = 0; i < SEGMENTS * 2; i++) {
       const node = (i + 1) >> 1;
-      const left = fish.light * (above ? visible(node / SEGMENTS, above) : 1);
+      const left = light * (above ? visible(node / SEGMENTS, above) : 1);
       if (left < 1) radii[i] = Math.max(0.5, radii[i]! * left);
     }
   };
@@ -288,7 +290,10 @@ async function start(
       !rush.alpha;
     body.hide(Boolean(covered));
     if (covered) return;
-    const { away, spine, light } = fish;
+    const { away, spine } = fish;
+    // It goes under the rapids with the river, and comes up with it.
+    const open = 1 - rush.alpha;
+    const light = fish.light * open * (fresh ? (now?.alpha ?? 0) : 1);
     // The sea comes in over the end of the river: from there on it is above that water.
     let low = -Infinity;
     for (let i = 1; i < NODES * 2; i += 2) low = Math.max(low, spine[i]!);
@@ -303,8 +308,7 @@ async function start(
     guest.light = light;
     scene.hand = stir.hand;
     scene.eddies = stir.eddies;
-    embody(flow.shift);
-    const open = 1 - rush.alpha;
+    embody(flow.shift, light);
     sheets.draw(scene, { here, screen, pace, margin }, (water, sheet, from, to) => {
       for (const one of [now, gone]) {
         if (!one || one.alpha * open < 0.02) continue;
@@ -333,6 +337,7 @@ async function start(
     scene.time += step;
     scene.slots += step * PACE;
     if (now && now.alpha < 1) now.alpha = Math.min(1, now.alpha + step / BLEND);
+    if (now?.alpha === 1) fresh = false;
     now?.words?.step(step);
     if (gone) {
       gone.alpha -= step / BLEND;
@@ -357,7 +362,6 @@ async function start(
       step,
       top: here - shift,
       hand,
-      rapids: rush,
     });
     const beat = Math.floor(fish.beat / Math.PI);
     if (beat !== stroke) {
@@ -553,6 +557,8 @@ async function start(
       const by = moved();
       sheets.turns.move(by);
       letGo(by);
+      placed = false;
+      fresh = true;
     }
     path = location.pathname;
     anew();
@@ -566,11 +572,13 @@ async function start(
     if (!stop) draw();
   });
   onCalm(sync);
-  onSurge((way) => {
+  onSurge((way, to) => {
     if (calm()) return;
     if (way) {
       if (rush.alpha < 0.05) rush.x = clamp(fish.spine[0]!, width * 0.2, width * 0.8);
       rush.way = way;
+    } else if (to !== undefined && now) {
+      fish.place(now.route, scrollY - now.shift, to - now.shift);
     }
     rush.on = way !== 0;
   });

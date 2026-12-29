@@ -1,7 +1,7 @@
 /**
  * Going somewhere. A place close by is glided to. For one further away the river takes over:
- * the text is washed out, the water runs in rapids with the salmon in it, and the new place
- * comes up out of them, whether it is on this page or on another. A page is fetched and takes
+ * the text is washed out and the river goes under in rapids, with the salmon in it, and the new
+ * place comes up out of them, whether it is on this page or on another. A page is fetched and takes
  * the place of `<main>`; the bar, the river and the sea stay.
  *
  * Every link keeps working without this script. With motion off, places and pages change at once.
@@ -119,7 +119,7 @@ export async function travel(top: number): Promise<void> {
   jump(end - way * Math.min(innerHeight * 0.55, Math.abs(end - scrollY) / 2));
   await delay(90); // what is there gets a moment to draw itself
   if (signal.aborted) return;
-  surge(0);
+  surge(0, end);
   fade(1, IN_MS * 0.7, parts);
   await glide(end, IN_MS, easeOut);
   arrive(signal);
