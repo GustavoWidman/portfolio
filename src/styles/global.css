@@ -1016,8 +1016,16 @@ body {
   }
 }
 
+/* It is back a moment before the end, or Safari looks for it one frame too early. */
 :root[data-dusk] .bar {
-  visibility: hidden;
+  animation: aside calc(var(--dur-3) - 50ms);
+}
+
+@keyframes aside {
+  from,
+  to {
+    visibility: hidden;
+  }
 }
 
 :root[data-dusk] .bar > *,
