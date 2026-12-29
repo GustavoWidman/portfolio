@@ -229,6 +229,7 @@ import type { Language } from "./config";
 - Code listings are coloured from tokens too (`--t-kw`, `--t-ty`, `--t-str`, `--t-num`, `--t-com`, `--t-attr`, light and dark values in `global.css`): `CODE_THEME` in `src/lib/markdown/code.ts` maps TextMate scopes to `var(--t-*)`, so one Shiki theme serves both color schemes.
 - Touch layouts (up to 720px wide) give every control outside running text a hit area of at least 40px each way, without overlapping a neighbour's; `.ul` links get theirs from a `::before`.
 - iOS Safari draws its bars over the page: a scene that must fill the window is `100lvh` high, its text stays within `100svh`. The strips behind its bars take the background of the bar at the top and of `<body>`, but only from the element itself, and not from one with a `backdrop-filter`. Whoever covers the window with another colour says so with `claimGround()` (`src/scripts/ground.ts`).
+- An app on an iPhone may open a link in a window of its own and lay its buttons over the page without a word: `env(safe-area-inset-bottom)` stays 0 there. The head script marks such a window with `data-app` on `<html>` (its user agent does not name Safari), and the footer leaves room for the buttons.
 - `[data-asleep]` leaves a part of the page out of the style and paint work while the theme changes (`sleep()` in `src/scripts/dusk.ts`).
 - Print: the projects are one below the other; the bar, the end of the page, canvases, tables of contents, copy buttons and prev/next are hidden and code wraps instead of scrolling.
 
