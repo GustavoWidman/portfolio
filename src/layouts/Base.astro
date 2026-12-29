@@ -46,8 +46,6 @@ const PAGE_STYLES: Record<Props["page"], string[]> = {
   post: [blogCss],
   "not-found": [quirksCss],
 };
-/** The river runs through every page but the one that is not there. */
-const flows = page !== "not-found";
 ---
 
 <!doctype html>
@@ -59,13 +57,13 @@ const flows = page !== "not-found";
     <a class="skip-link" href="#content">{dict.site.skipToContent}</a>
     <SiteHeader lang={lang} host={host} page={page} />
     <div class="course">
-      {flows && <River />}
+      <River />
       <main id="content">
         <slot />
       </main>
     </div>
     <SiteFooter lang={lang} host={host}>
-      {flows && <Sea slot="sea" />}
+      <Sea slot="sea" />
     </SiteFooter>
     {/* After a reload, or a way back from another site, the window is where it was from the first paint on. */}
     <script is:inline>
