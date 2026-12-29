@@ -1,13 +1,40 @@
-/* The 404 page: a river bed without water. */
+/* The 404 page: the river crosses under what it says, and goes on to the sea. */
 .nf {
-  padding-top: calc(var(--bar) + clamp(48px, 14svh, 150px));
+  display: flex;
+  flex-direction: column;
+  padding-top: calc(var(--bar) + clamp(40px, 11svh, 130px));
+}
+
+.nf .bank {
+  width: 100%;
+}
+
+.nf .reach {
+  flex: 1;
+}
+
+@media screen {
+  .js:not(.dry) .nf {
+    min-height: 100lvh;
+  }
+
+  .js:not(.dry) .nf .reach {
+    min-height: clamp(230px, 34svh, 380px);
+  }
 }
 
 .nf h1 {
-  margin-left: -0.04em;
-  font-size: var(--fs-name);
+  margin: 0 0 -0.14em -0.04em;
+  padding-bottom: 0.14em; /* a mask ends with the box, and the g goes below its line */
+  font-size: min(var(--fs-name), 14.8vw); /* two lines on every phone */
   line-height: 0.96;
   letter-spacing: -0.05em;
+}
+
+.nf__lead {
+  margin-top: 26px;
+  color: var(--fg-2);
+  font-size: var(--fs-lead);
 }
 
 .nf dl {
@@ -54,10 +81,22 @@
   inset: -8px -6px;
 }
 
-.nf__bed {
-  margin: clamp(56px, 12svh, 120px) 0 0;
-  overflow: hidden;
-  color: var(--water-2);
-  font-size: var(--fs-ui);
-  line-height: 1.25;
+/* The river comes into the first window of a phone, too. */
+@media (max-width: 899px) {
+  .nf {
+    padding-top: calc(var(--bar) + clamp(20px, 6svh, 60px));
+  }
+
+  .nf__lead {
+    margin-top: 20px;
+  }
+
+  .nf dl {
+    gap: 14px;
+    margin-top: 26px;
+  }
+
+  .nf__links {
+    margin-top: 18px;
+  }
 }

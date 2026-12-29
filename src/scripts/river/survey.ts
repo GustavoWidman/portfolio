@@ -6,6 +6,7 @@
  */
 import { blog } from "./courses/blog";
 import { home } from "./courses/home";
+import { lost } from "./courses/lost";
 import { post } from "./courses/post";
 import { cell, NARROW } from "./look";
 import type { PageKind } from "../page";
@@ -66,6 +67,7 @@ const COURSES: Partial<Record<PageKind, (ground: Ground) => Plan | undefined>> =
   home,
   blog,
   post,
+  "not-found": lost,
 };
 /** The text the river meets. */
 const TEXT = ".bank, .work__head > *, [data-bank]";

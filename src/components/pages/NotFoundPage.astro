@@ -16,64 +16,52 @@ interface Props {
 
 const { lang, host, epoch } = Astro.props;
 const nf = t(lang).notFound;
-/** Released posts as `[slug, title, href]`, for the nearest-post suggestion. */
-const posts = servedPosts(await getPosts(), epoch, lang).map((post) => [
-  post.slug,
-  post.title,
-  postHref(host, post.slug),
-]);
-/**
- * A dry river bed: grit on the surface, larger stones the deeper the row, and no water. The
- * same bed on every page, from a hash of the position.
- */
-const STRATA = [".,", ".,.o", ".o,c.", "o.co0", "oO0co", "O0oO@", "0O@OQ"];
-const chance = (x: number, y: number): number => {
-  const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
-  return n - Math.floor(n);
-};
-const bed = STRATA.map((stones, y) =>
-  Array.from({ length: 300 }, (_, x) => {
-    // The surface rises and falls: a stone shows once its row is under it.
-    const depth = y + 0.4 - 2.6 * (0.5 + 0.32 * Math.sin(x * 0.047 + 1) + 0.18 * Math.sin(x * 0.13));
-    const fill = Math.min(0.82, 0.16 + depth * 0.15);
-    return depth > 0 && chance(x, y) < fill ? stones[Math.floor(chance(y + 9, x) * stones.length)] : " ";
-  }).join(""),
-).join("\n");
+/** One of them may be the one that was meant. */
+const posts = servedPosts(await getPosts(), epoch, lang);
 ---
 
 <Base lang={lang} host={host} meta={notFoundMeta(lang)} page="not-found">
-  <section class="nf frame" aria-labelledby="nf-title">
-    <h1 id="nf-title">{nf.heading}</h1>
-    <dl>
-      <div data-nf-path hidden>
-        <dt>{nf.path}</dt>
-        <dd></dd>
-      </div>
-      <div data-nf-near hidden>
-        <dt>{nf.nearest}</dt>
-        <dd><a class="ul"></a></dd>
-      </div>
-    </dl>
-    <p class="nf__links">
-      <a class="ul" href={homeHref(host)}>{nf.home}</a>{" "}
-      <a class="ul" href={blogIndexHref(host)}>{nf.blog}</a>
-    </p>
+  <section class="nf" aria-labelledby="nf-title">
+    <div class="frame bank">
+      <h1 id="nf-title">{nf.heading}</h1>
+      <p class="nf__lead">{nf.message}</p>
+      <dl>
+        <div data-nf-path hidden>
+          <dt>{nf.path}</dt>
+          <dd></dd>
+        </div>
+        <div data-nf-near hidden>
+          <dt>{nf.nearest}</dt>
+          {
+            posts.map(({ slug, title }) => (
+              <dd data-slug={slug} hidden>
+                <a class="ul" href={postHref(host, slug)}>{title}</a>
+              </dd>
+            ))
+          }
+        </div>
+      </dl>
+      <p class="nf__links">
+        <a class="ul" href={homeHref(host)}>{nf.home}</a>{" "}
+        <a class="ul" href={blogIndexHref(host)}>{nf.blog}</a>
+      </p>
+    </div>
+    <div class="reach" data-reach="hero"></div>
   </section>
-  <pre class="nf__bed" aria-hidden="true">{bed}</pre>
+  <div class="reach" data-reach="mouth"></div>
   {
     /* The page is served for every missing path, so the path and the nearest post are read in
-       the browser. */
+       the browser, before the first paint. */
   }
-  <script is:inline type="application/json" id="nf-posts" set:html={JSON.stringify(posts).replace(/</g, "\\u003c")} />
   <script is:inline>
-    document.addEventListener("DOMContentLoaded", function () {
-      var d = document, row = d.querySelector("[data-nf-path]"), path = location.pathname, seg;
+    (function () {
+      var row = document.querySelector("[data-nf-path]"), path = location.pathname, seg;
       try { path = decodeURI(path); } catch (e) {}
       row.lastElementChild.textContent = path;
       row.hidden = false;
       seg = (path.split("/").filter(Boolean).pop() || "").toLowerCase();
-      var data = d.getElementById("nf-posts"), best, bestCost = 1e9;
-      if (!seg || !data) return;
+      var near = document.querySelector("[data-nf-near]"), best, bestCost = 1e9;
+      if (!seg) return;
       function cost(a, b) {
         var prev = [], cur, i, j;
         for (j = 0; j <= b.length; j++) prev[j] = j;
@@ -85,18 +73,15 @@ const bed = STRATA.map((stones, y) =>
         }
         return prev[b.length];
       }
-      JSON.parse(data.textContent).forEach(function (post) {
-        var c = post[0].indexOf(seg) >= 0 && seg.length > 2 ? 0 : cost(seg, post[0]);
-        if (c < bestCost && c <= Math.max(2, post[0].length / 3)) {
+      near.querySelectorAll("[data-slug]").forEach(function (post) {
+        var slug = post.dataset.slug;
+        var c = slug.indexOf(seg) >= 0 && seg.length > 2 ? 0 : cost(seg, slug);
+        if (c < bestCost && c <= Math.max(2, slug.length / 3)) {
           best = post;
           bestCost = c;
         }
       });
-      if (!best) return;
-      var near = d.querySelector("[data-nf-near]"), link = near.querySelector("a");
-      link.href = best[2];
-      link.textContent = best[1];
-      near.hidden = false;
-    });
+      if (best) near.hidden = best.hidden = false;
+    })();
   </script>
 </Base>
