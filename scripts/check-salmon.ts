@@ -11,6 +11,9 @@
  * frame to the next, and is there when the visitor rests. Where the window has no place for it, it
  * does not wait to be carried off by the page: it swims out, and stays away.
  *
+ * They also follow links to places far away. The salmon is in its place there when the page comes
+ * to rest, looks the way they came, and stays.
+ *
  * At the end they come down slowly, at once or in steps, turn round, go back and forth, and copy
  * the address. The salmon does not turn round before they do. Whatever they do, it keeps its
  * body, moves without a jump where it can be seen, is at sea when they rest at the end, clear of
@@ -445,6 +448,53 @@ for (const [river, bends] of Object.entries(RIVERS))
     );
   }
 
+/** Seconds and windows that the page glides at the end of a trip (`travel/index.ts`). */
+const GLIDES = 0.62;
+const COMES = 0.55;
+let trips = 0;
+for (const [river, bends] of Object.entries(RIVERS))
+  for (const [width, screen] of PAGES)
+    for (let place = 0; place < 7.9; place += 0.13)
+      for (const [way, late] of [1, -1].flatMap((way) => [1, 7].map((n) => [way, n] as const))) {
+        const from = place - way * COMES;
+        if (from < 0 || from > 7.9) continue;
+        const label = `${river}, a trip ${way > 0 ? "down" : "up"} to ${place.toFixed(2)}, ${width}x${screen}${late > 1 ? ", told late" : ""}`;
+        Object.assign(globalThis, { innerWidth: width, innerHeight: screen });
+        const { route, line, length } = winding(bends, width, screen);
+        const at = (time: number): number =>
+          screen * (place - way * COMES * (1 - Math.min(1, time / GLIDES)) ** 3.2);
+        const fish = new Swimmer(length);
+        const to = place * screen;
+        fish.place(route, at(0), to);
+        const rests = route.rests(to);
+        let told = at(0);
+        for (let i = 0; i < 3 / STEP; i++) {
+          const time = i * STEP;
+          const top = at(time);
+          if (i % late === 0) told = top;
+          fish.swim(route, { time, step: STEP, top: told });
+          const { spine } = fish;
+          let inside = 0;
+          for (let k = 0; k < NODES * 2; k += 2) {
+            const [x, y] = [spine[k]!, spine[k + 1]!];
+            if (x > 0 && x < width && y > top && y < top + screen) inside++;
+          }
+          const light = afloat(fish);
+          if (rests && time > GLIDES)
+            assert.ok(
+              inside > NODES * 0.8 && light === 1,
+              `${label}: is not there at ${time.toFixed(2)} s`,
+            );
+          else if (!rests && time > 2.8)
+            assert.ok(inside === 0 || light < 0.12, `${label}: is still there at the end`);
+          const ahead = nearest(line, spine[0]!, spine[1]!)[0];
+          const behind = nearest(line, spine.at(-2)!, spine.at(-1)!)[0];
+          if (rests && inside > 0 && light > 0.12)
+            assert.ok((ahead - behind) * way > 0, `${label}: turns round at ${time.toFixed(2)} s`);
+        }
+        if (rests) trips++;
+      }
+
 /** What the sea hears when it goes under and comes up again. */
 const DIP = "in out ";
 
@@ -647,6 +697,7 @@ assert.ok(stale < shown * 0.005, `a canvas moves in sight in ${stale} of ${shown
 console.log(
   `${followed} frames on the way down a page, never further than ${widest.toFixed(0)} px over the bank, cut by a side for ${longest.toFixed(2)} s, tail first for ${backed.toFixed(2)} of its length, still without a place for ${stood.toFixed(2)} s, looking the other way for ${heeded.toFixed(2)} s`,
 );
+console.log(`${trips} trips, and it lies in its place at the end of each`);
 console.log(
   `${count} frames at the end of a page, at most ${quickest.toFixed(0)} px in one of them, never nearer to the light than ${clear.toFixed(0)} px`,
 );
