@@ -21,7 +21,8 @@ uniform vec4 uDisc; // centre, radius, stretch of the scattered light
 uniform vec4 uRing[${RINGS}]; // centre, radius, strength
 uniform vec4 uClear[${CLEAR}]; // left, top, right, bottom of the text
 uniform float uTime, uScatter, uUnit, uFade;
-uniform sampler2D uSky;
+uniform sampler2D uDay, uDark; // the sun and the moon
+uniform float uNight;
 // The salmon, as the river tells of it, on the page; this water begins at uTop.
 uniform vec4 uSeg[${SEGMENTS}]; // both ends of its parts
 uniform vec2 uRad[${SEGMENTS}]; // the room they take
@@ -102,7 +103,10 @@ float open(vec2 p) {
 float sky(vec2 p, float lod) {
   vec2 d = (p - uDisc.xy) / uDisc.z;
   d.y /= mix(1., uDisc.w, uScatter);
-  return textureLod(uSky, d * .47 + .5, lod).r;
+  d = d * .47 + .5;
+  float by_day = uNight < 1. ? textureLod(uDay, d, lod).r : 0.;
+  float by_night = uNight > 0. ? textureLod(uDark, d, lod).r : 0.;
+  return mix(by_day, by_night, uNight);
 }
 
 /** How far a point is from the salmon, 1 where the room it takes ends. */
