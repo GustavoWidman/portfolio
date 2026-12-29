@@ -113,12 +113,19 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
     unit.textContent = label;
   };
 
-  /** The field gives way to the note under it, which can take a second line. */
+  /**
+   * The field gives way to the note under it, which can take a second line. The canvas goes on
+   * below it as far as there are lanes, on their way into a field that has become lower.
+   */
   const measure = (): void => {
     width = field.clientWidth;
     height = field.clientHeight;
+    let deep = height;
+    for (const { y, height, ink } of lanes)
+      if (ink.value > 0) deep = Math.max(deep, y.value + height.value);
+    canvas.style.height = `${deep}px`;
     canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
+    canvas.height = Math.round(deep * dpr);
   };
 
   /** Where every lane belongs for the benchmark and the size of the field. */
@@ -332,11 +339,13 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
       const next = fit(ratio);
       dpr = next.dpr;
       names = parseFloat(getComputedStyle(root).getPropertyValue("--names"));
+      const was = width;
       measure();
       const same = next.cell === metrics.cell && next.dpr === metrics.dpr;
       metrics = next;
       if (!same) void colours();
-      place(true);
+      // Only its height changes with the words around it: the lanes swim to their new places.
+      place(env.calm || width !== was);
     },
     theme: tint,
     retell() {

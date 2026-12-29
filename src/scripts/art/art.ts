@@ -80,8 +80,11 @@ function leave(canvas: HTMLCanvasElement): HTMLCanvasElement {
   return ghost;
 }
 
-/** Runs a mounted piece until its signal is aborted. */
-function run(root: HTMLElement, art: Art, env: ArtEnv): void {
+/**
+ * Runs a mounted piece until its signal is aborted. What it returns has the piece take the room
+ * it has now, before the page is drawn again.
+ */
+function run(root: HTMLElement, art: Art, env: ArtEnv): () => void {
   const { signal } = env;
   const panel = root.closest("[data-panel]");
   let stop: (() => void) | undefined;
@@ -123,14 +126,22 @@ function run(root: HTMLElement, art: Art, env: ArtEnv): void {
       if (env.calm) env.redraw();
     }
   };
+  /** The size the piece was given last, and whether it had it before the browser told. */
+  let given = "";
+  let ahead = false;
+  const room = (): string => `${root.clientWidth}x${root.clientHeight}`;
   const measure = (): void => {
     const { clientWidth, clientHeight } = root;
     if (!clientWidth || !clientHeight || signal.aborted) return;
+    given = room();
     art.resize?.(clientWidth, clientHeight, Math.min(devicePixelRatio || 1, 3));
     env.redraw();
   };
   measure();
-  const size = new ResizeObserver(measure);
+  const size = new ResizeObserver(() => {
+    if (!ahead || room() !== given) measure();
+    ahead = false;
+  });
   size.observe(root);
   const sight = new IntersectionObserver((entries) => {
     visible = entries.at(-1)?.isIntersecting ?? false;
@@ -186,6 +197,12 @@ function run(root: HTMLElement, art: Art, env: ArtEnv): void {
     },
     { once: true },
   );
+  return () => {
+    if (room() === given) return;
+    ahead = true;
+    measure();
+    if (inSight()) drawNow();
+  };
 }
 
 /** Gives the memory and the graphics of a piece back now instead of when it is collected. */
@@ -224,6 +241,7 @@ async function start(root: HTMLElement, page: AbortSignal, lives = LIVES): Promi
   let markup = root.cloneNode(true) as HTMLElement;
   const tell = retellable(root);
   let art: Art | undefined;
+  let settle: (() => void) | undefined;
   const life = new AbortController();
   const { signal } = life;
   page.addEventListener("abort", () => life.abort(), { once: true, signal });
@@ -250,6 +268,7 @@ async function start(root: HTMLElement, page: AbortSignal, lives = LIVES): Promi
       markup = fresh;
       env.lang = pageLanguage();
       art?.retell?.();
+      settle?.();
       env.redraw();
       return true;
     },
@@ -268,7 +287,7 @@ async function start(root: HTMLElement, page: AbortSignal, lives = LIVES): Promi
     art = await mount(root, env);
     if (signal.aborted) return;
     if (env.lang !== lang) art.retell?.();
-    run(root, art, env);
+    settle = run(root, art, env);
   } catch (error) {
     // A piece that cannot start (no WebGL) leaves its markup, which says the same.
     keep(root);
