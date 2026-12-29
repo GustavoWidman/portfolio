@@ -1,7 +1,6 @@
 /**
  * Text as the current writes it: line by line, with a few characters of water at the point
- * that writes. `washOut` takes the text in the window away, `writeIn` brings new text, and
- * `rewrite` does both at once where one text takes the place of another.
+ * that writes. `washOut` takes the text in the window away and `writeIn` brings new text.
  *
  * The lines are uncovered with a mask on the element that holds them, so nothing is measured
  * or laid out again while they run, and the text is there for a reader or a search all along.
@@ -38,15 +37,12 @@ const WATER = ["~", "-", "=", "/", "~", "\\", "-", "'"];
 /** What holds text but is not written: drawn by itself, or out of sight. */
 const SKIP = "[aria-hidden='true'], .visually-hidden, script, style, svg, canvas, button[hidden]";
 
-/**
- * The elements with text of their own under `root` that are in the window, with their lines,
- * without what is inside `except`.
- */
-export function blocks(root: HTMLElement, except = "script"): Block[] {
+/** The elements with text of their own under `root` that are in the window, with their lines. */
+export function blocks(root: HTMLElement): Block[] {
   const found: Block[] = [];
   const range = document.createRange();
   const walk = (element: HTMLElement): void => {
-    if (element.matches(SKIP) || element.matches(except)) return;
+    if (element.matches(SKIP)) return;
     const box = element.getBoundingClientRect();
     const near = box.bottom > 0 && box.top < innerHeight;
     const own = [...element.childNodes].some(
@@ -180,31 +176,24 @@ function pens(to: CanvasRenderingContext2D, lines: Iterable<Line>, time: number)
   }
 }
 
-/** Runs the pens over `parts` until every line is done. */
-function run(
-  parts: { block: Block; way: Way; keep?: boolean }[],
-  signal: AbortSignal,
-): Promise<void> {
-  const all = parts.filter(({ block }) => block.lines.length);
+/** Runs the pens over `list` until every line is done. Text that went stays gone. */
+function run(list: Block[], way: Way, signal: AbortSignal): Promise<void> {
+  const all = list.filter(({ lines }) => lines.length);
   if (!all.length) return Promise.resolve();
   const to = water();
   writers++;
   let time = 0;
-  for (const { block, way } of all) {
+  for (const block of all) {
     cover(block, way);
     mask(block, way, 0);
   }
-  // One pen for each line, also where an old and a new text share it.
-  const drawn = all.filter(({ way }) => way === "in").length
-    ? all.filter(({ way }) => way === "in")
-    : all;
-  const lines = drawn.flatMap(({ block }) => block.lines);
+  const lines = all.flatMap((block) => block.lines);
   return new Promise((resolve) => {
     let stop = (): void => {};
     const end = (): void => {
       stop();
       signal.removeEventListener("abort", end);
-      for (const { block, keep } of all) if (!keep) uncover(block);
+      if (way === "in") all.forEach(uncover);
       if (!--writers) sheet?.remove();
       resolve();
     };
@@ -213,7 +202,7 @@ function run(
       time += step;
       to.clearRect(0, 0, innerWidth, innerHeight);
       let done = true;
-      for (const { block, way } of all) if (!mask(block, way, time)) done = false;
+      for (const block of all) if (!mask(block, way, time)) done = false;
       pens(to, lines, time);
       to.globalAlpha = 1;
       if (done) end();
@@ -232,35 +221,11 @@ function inOrder(list: Block[], next: number, last: number, from = 0): void {
 /** Takes the text away; it stays gone until `uncover`, since what holds it is about to go too. */
 export function washOut(list: Block[], signal: AbortSignal): Promise<void> {
   inOrder(list, 0.012, 0.12);
-  return run(
-    list.map((block) => ({ block, way: "out", keep: true })),
-    signal,
-  );
+  return run(list, "out", signal);
 }
 
 /** Writes new text, after `wait` seconds. */
 export function writeIn(list: Block[], signal: AbortSignal, wait = 0): Promise<void> {
   inOrder(list, NEXT, LAST, wait);
-  return run(
-    list.map((block) => ({ block, way: "in" })),
-    signal,
-  );
-}
-
-/** `old` goes as `fresh` comes, in a wave that starts at `from`, a height of the window. */
-export function rewrite(
-  old: Block[],
-  fresh: Block[],
-  from: number,
-  signal: AbortSignal,
-): Promise<void> {
-  for (const { lines } of [...old, ...fresh])
-    for (const line of lines) line.wait = (Math.abs(line.top - from) / innerHeight) * 0.42;
-  return run(
-    [
-      ...old.map((block) => ({ block, way: "out" as const, keep: true })),
-      ...fresh.map((block) => ({ block, way: "in" as const })),
-    ],
-    signal,
-  );
+  return run(list, "in", signal);
 }

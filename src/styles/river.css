@@ -79,24 +79,6 @@
   }
 }
 
-/* The page in its last language, over the new one until its words are gone. */
-.ghost {
-  position: absolute;
-  z-index: 3;
-  top: 0;
-  left: 0;
-  width: 100%;
-  pointer-events: none;
-}
-
-.ghost :is(canvas, img, svg, [data-art]) {
-  visibility: hidden;
-}
-
-.ghost .panel {
-  background: none;
-}
-
 /* The points that write a text or take it away (`src/scripts/travel/lines.ts`). */
 .pens {
   position: fixed;
