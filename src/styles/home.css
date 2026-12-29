@@ -511,11 +511,6 @@ html[data-walk]:not([data-travel]) {
   scroll-snap-type: y mandatory;
 }
 
-/* The copy of the page that a change of language washes away must not hold the window. */
-.ghost .stop {
-  display: none;
-}
-
 /* ------------------------------------------------------------ a prompt for the reader's agent */
 .adopt {
   padding-top: 120px;
@@ -551,10 +546,6 @@ html[data-walk]:not([data-travel]) {
   border-radius: var(--radius);
   background: var(--bg-inset);
   transition: background-color var(--dur-2);
-}
-
-.ghost .adopt__prompt {
-  background: none;
 }
 
 .adopt__prompt[data-press="ready"] {
