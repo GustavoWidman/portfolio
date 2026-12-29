@@ -10,8 +10,7 @@
 import { monoReady } from "../art/ink";
 import { onLoss } from "../art/link";
 import { spare } from "../spare";
-import { clamp, damp, mix, onFrame, smoothstep } from "../clock";
-import { DUSK_MS } from "../dusk";
+import { clamp, damp, onFrame, smoothstep } from "../clock";
 import { calm, onCalm } from "../motion";
 import { currentPage, onPage } from "../page";
 import { lightOf } from "../sea/light";
@@ -29,7 +28,6 @@ import { tide } from "./tide";
 import { passage } from "./voyage";
 import { SEGMENTS } from "./water";
 import type { Build } from "./fish";
-import type { Inks } from "./look";
 import type { Job, Reach } from "./solve";
 import type { Survey } from "./survey";
 import type { Load, Scene, Water } from "./water";
@@ -223,8 +221,6 @@ async function start(
 
   /** The rapids: where they carry the visitor (1 down, -1 up), and how much of them shows. */
   const rush = { way: 0, on: false, alpha: 0, run: 0, x: 0 };
-  /** The colours as drawn, on their way from one theme to the other. */
-  const light: { from: Inks; to: Inks; at: number } = { from: inks(), to: inks(), at: 1 };
 
   const scene: Scene = {
     top: 0,
@@ -328,23 +324,14 @@ async function start(
   };
 
   const recolour = (): void => {
-    const { from, to, at } = light;
-    const blend = (key: keyof Inks): Inks[keyof Inks] => {
-      const [a, b] = [from[key], to[key]];
-      return [mix(a[0], b[0], at), mix(a[1], b[1], at), mix(a[2], b[2], at)];
-    };
-    const inks = { deep: blend("deep"), pale: blend("pale"), salmon: blend("salmon") };
-    sheets.colours(inks);
-    body.colours(inks);
+    const colours = inks();
+    sheets.colours(colours);
+    body.colours(colours);
   };
 
   const frame = (_: number, step: number): void => {
     scene.time += step;
     scene.slots += step * PACE;
-    if (light.at < 1) {
-      light.at = Math.min(1, light.at + (step * 1000) / DUSK_MS);
-      recolour();
-    }
     if (now && now.alpha < 1) now.alpha = Math.min(1, now.alpha + step / BLEND);
     now?.words?.step(step);
     if (gone) {
@@ -394,7 +381,7 @@ async function start(
     if (!now) return;
     release(gone);
     gone = undefined;
-    now.alpha = light.at = 1;
+    now.alpha = 1;
     rush.on = false;
     rush.alpha = 0;
     recolour();
@@ -574,20 +561,10 @@ async function start(
     hold();
     anew();
   });
-  const dusk = (): void => {
-    light.from = {
-      deep: light.from.deep.map((v, i) => mix(v, light.to.deep[i]!, light.at)) as Inks["deep"],
-      pale: light.from.pale.map((v, i) => mix(v, light.to.pale[i]!, light.at)) as Inks["pale"],
-      salmon: light.from.salmon.map((v, i) =>
-        mix(v, light.to.salmon[i]!, light.at),
-      ) as Inks["salmon"],
-    };
-    light.to = inks();
-    light.at = stop ? 0 : 1;
+  document.addEventListener("themechange", () => {
     recolour();
-    if (!stop) draw();
-  };
-  document.addEventListener("themechange", dusk);
+    draw();
+  });
   onCalm(sync);
   onSurge((way) => {
     if (calm()) return;

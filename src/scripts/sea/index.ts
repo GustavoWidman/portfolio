@@ -16,7 +16,6 @@ import { link, onLoss, webgl } from "../art/link";
 import { pace } from "../art/pace";
 import { clamp, damp, mix, onFrame, smoothstep } from "../clock";
 import { resolveTheme } from "../features/theme";
-import { fadeOver } from "../dusk";
 import { claimGround } from "../ground";
 import { calm, onCalm } from "../motion";
 import { cell as cellFor, inks, NARROW } from "../river/look";
@@ -495,15 +494,9 @@ export async function start(root: HTMLElement): Promise<void> {
   });
   onCalm(sync, signal);
   const recolour = (): void => {
-    const now = (): void => draw(performance.now() / 1000);
-    if (!stop) {
-      colours();
-      sync();
-    } else
-      fadeOver([canvas], now, () => {
-        colours();
-        now();
-      });
+    colours();
+    if (stop) draw(performance.now() / 1000);
+    else sync();
   };
   document.addEventListener("themechange", recolour, { signal });
 
