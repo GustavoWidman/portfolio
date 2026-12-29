@@ -80,6 +80,7 @@ let trip = new AbortController();
 /** Ends the trip under way, if there is one, and starts another. */
 function depart(): AbortSignal {
   trip.abort();
+  document.dispatchEvent(new Event("depart"));
   delete root.dataset.travel;
   trip = new AbortController();
   return trip.signal;
@@ -192,6 +193,14 @@ function titled(slug: string): HTMLElement | undefined {
   return undefined;
 }
 
+/** Whether what `element` says is the title, or a part of it. */
+function says(element: HTMLElement, title: HTMLElement | undefined): boolean {
+  if (!title) return false;
+  const whole =
+    element.contains(title) && element.textContent?.trim() === title.textContent?.trim();
+  return whole || title.contains(element);
+}
+
 /** The language the bar offers, which is the one the page is not in. */
 const offers = (from: Document): string | undefined =>
   from.querySelector<HTMLElement>("[data-bar] [data-lang-switch]")?.dataset.langSwitch;
@@ -235,7 +244,7 @@ async function visit(url: URL, left?: number): Promise<void> {
     const slug = [slugOf(url.pathname), here].find(titled) ?? "";
     title = titled(slug);
     if (title) letters = lift(title, slug);
-    washed = blocks(main()).filter(({ element }) => !title?.contains(element));
+    washed = blocks(main()).filter(({ element }) => !says(element, title));
     void washOut(washed, signal);
     fade(0, OUT_MS, [
       main(),
@@ -293,7 +302,7 @@ async function visit(url: URL, left?: number): Promise<void> {
   }
   const there = letters && titled(letters.slug);
   const same = there?.textContent === letters?.text ? there : undefined;
-  const text = blocks(fresh).filter(({ element }) => !same?.contains(element));
+  const text = blocks(fresh).filter(({ element }) => !says(element, same));
   fresh.animate({ opacity: [0, 1] }, { duration: 260, easing: "ease-out" });
   if (letters && !same) drop(letters);
   await Promise.all([

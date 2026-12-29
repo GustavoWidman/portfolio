@@ -2,10 +2,6 @@
  * The river and the room it takes. It is the ground the page stands on: its canvases, and that
  * of the salmon, lie behind the whole of <main> and never take a press. The tall gaps it
  * crosses exist only where it can run (`js`, and not `dry`).
- *
- * It is cut on all four sides, though nothing reaches past its top and end. Safari takes a box
- * that is cut at its sides only for millions of pixels tall, works out where its layers are with
- * such numbers, and the page stands up to a pixel off while a view transition runs.
  */
 .course {
   position: relative;
@@ -13,7 +9,7 @@
   flex: 1 0 auto;
   width: 100%;
   background: var(--bg);
-  overflow: clip;
+  overflow-x: clip;
 }
 
 .river {
@@ -83,14 +79,44 @@
   }
 }
 
-/* The points that write a text or take it away (`src/scripts/travel/lines.ts`). */
+/*
+ * The points that write a text or take it away (`src/scripts/travel/lines.ts`). Behind its lower
+ * bar Safari shows the page only while nothing fixed to the window comes down to the edge.
+ */
 .pens {
   position: fixed;
   z-index: 55;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  top: 0;
+  left: 0;
   pointer-events: none;
+}
+
+/*
+ * The words of the other language (`src/scripts/travel/rewrite.ts`), until the current has taken
+ * them: those of the page below the bar, and those that stay with the window.
+ */
+.ghost {
+  position: absolute;
+  z-index: 39;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.ghost[data-held] {
+  position: fixed;
+  z-index: 41;
+  bottom: auto;
+  overflow: visible;
+}
+
+.ghost [data-around] {
+  display: contents !important;
+}
+
+.ghost [data-around]::before,
+.ghost [data-around]::after {
+  content: none !important;
 }
 
 /* A title on its way from one page to the next (`src/scripts/travel/letters.ts`). */

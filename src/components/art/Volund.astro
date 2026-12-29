@@ -47,7 +47,7 @@ const stairs = (run: (typeof RUNS)[number]): string => {
       {RUNS.map((run) => <polyline class:list={[run.final === best && "best"]} points={stairs(run)} />)}
     </svg>
     <canvas aria-hidden="true"></canvas>
-    <span class="volund__start" style={`top:${percent(down(1))}`} aria-hidden="true">
+    <span class="volund__start" style={`top:${percent(down(1))}`} data-words aria-hidden="true">
       {pick(VOLUND_WORDS.start, lang)}
     </span>
     {
@@ -56,6 +56,7 @@ const stairs = (run: (typeof RUNS)[number]): string => {
           class:list={["volund__final", run.final === best && "volund__final--best"]}
           style={`top:${percent(down(run.final))}`}
           data-final
+          data-words
           aria-hidden="true"
         >
           {number.format(run.final)}×

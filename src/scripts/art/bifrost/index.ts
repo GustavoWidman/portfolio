@@ -44,12 +44,14 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
   let [fade, over] = [0, 1];
 
   let told: Localized | undefined;
+  const remaining = (hours: number): string =>
+    pick(BIFROST.left, env.lang).replace("{h}", String(hours));
   const say = (text: Localized, aloud: boolean): void => {
     told = text;
     answer.textContent = open ? `${name}.${ZONE}` : pick(text, env.lang);
     command.textContent = open ? COMMANDS.close(name) : COMMANDS.open;
     if (aloud) status.textContent = pick(text, env.lang);
-    if (!open) left.textContent = "";
+    left.textContent = open && hours >= 0 ? remaining(hours) : "";
     hours = -1;
   };
   const turn = (to: boolean, text: Localized, aloud: boolean): void => {
@@ -139,7 +141,7 @@ export async function mount(root: HTMLElement, env: ArtEnv): Promise<Art> {
         const now = Math.max(0, HOURS - Math.floor(since));
         if (now !== hours) {
           hours = now;
-          left.textContent = pick(BIFROST.left, env.lang).replace("{h}", String(now));
+          left.textContent = remaining(now);
         }
       }
       draw(time);

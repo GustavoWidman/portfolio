@@ -22,7 +22,7 @@ const { bars, caption, lang } = Astro.props;
 const longest = Math.max(...bars.map(({ value }) => value));
 ---
 
-<figure class="bars">
+<figure class="bars" data-foot>
   <ul>
     {
       bars.map(({ name, by, value, extra }, k) => (
