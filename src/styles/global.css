@@ -42,6 +42,16 @@
   inherits: false;
 }
 
+@property --ground-top {
+  syntax: "*";
+  inherits: false;
+}
+
+@property --strips {
+  syntax: "*";
+  inherits: false;
+}
+
 :root {
   color-scheme: light dark;
   --sans:
@@ -989,8 +999,14 @@ html:not(.js) .bar__search {
  * The strips behind Safari's own bars are outside the picture. The lower one has the ground of
  * <body>, and so has the upper one while the bar, which it goes by, is hidden: Safari does not
  * look at the bar through the picture, unless it is a <header>, whose last colour it would keep.
+ * Where the ends of the window stand on two grounds, both strips have the colour between them.
  */
+body {
+  --strips: color-mix(in oklab, var(--ground-top, var(--bg)), var(--ground, var(--bg)));
+}
+
 :root[data-dusk] body {
+  background-color: var(--strips);
   animation: dusk var(--dur-3) var(--ease-in-out);
 }
 
